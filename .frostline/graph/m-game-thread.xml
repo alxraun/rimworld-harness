@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/s-scripting.xml -->
+<m-game-thread>
+  <purpose>Schedule scripts, probes and continuations within actual game updates.</purpose>
+  <statements>
+    <context>Invoke script on game thread, install queued SynchronizationContext per segment and restore prior context. Ordinary await returns to game thread. Task.Run and ConfigureAwait(false) are caller controlled. No MainThread helper.</context>
+    <waits>Task RWH.WaitFrames(int count = 1) counts subsequent game updates including paused UI. Task RWH.WaitTicks(int count = 1) counts actual simulation ticks without unpausing. Zero checks cancellation and completes immediately. Negative throws ArgumentOutOfRangeException.</waits>
+    <cancellation>Cancel waits without another tick. Use real game events even headless, report missing sources without timer substitution. Frame wait does not guarantee rendered image.</cancellation>
+    <counting>Verify both methods without an argument and with multiple steps, zero and a negative value. While paused, verify that frame updates continue and that WaitTicks is cancelled by an interrupt or exec timeout without unpausing. Verify multiple ticks per frame, the game thread after await and event availability in -NoWindow and -Headless.</counting>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.RuntimeTicks.GameComponentTick` -> `Engine.Tick` -> `Engine.WaitTicks` => `Task`
+* `RWHRuntime.Game.AfterUpdate` -> `Engine.Frame` -> `Engine.WaitFrames` => `Task`
+* `RWHRuntime.Engine.Pump` -> `SynchronizationContext` == `main`]]>
+  </codemap>
+</m-game-thread>

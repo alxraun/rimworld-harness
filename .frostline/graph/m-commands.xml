@@ -1,0 +1,23 @@
+<!-- parents: @.frostline/graph/s-cli.xml -->
+<m-commands>
+  <purpose>Parse command lines and dispatch independent client requests.</purpose>
+  <statements>
+    <options>Accept --help, --version, --json, -v or --verbose and --config FILE before or after the command before --. With --help and no command, one operand selects a reference topic (cli, configuration, cs-scripting) or a command; any other operand is INVALID_ARGUMENT. --version stands alone and reports the build. Help and --version perform no operation. No sandbox override or network switch.</options>
+    <init>init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE] prepares or refreshes game, Skill and declared remote dependencies.</init>
+    <run>run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [-- ARG...] waits for readiness, never for game exit.</run>
+    <arguments>Append literal arguments after -- to game.args preserving order without shell expansion. Visible by default. Reject combined -NoWindow and -Headless, -mod=, -NoFileLog and other reserved conflicts before acceptance. Preserve mod arguments.</arguments>
+    <control>status and stop require only local stand state even with invalid YAML. Stop waits for finalization.</control>
+    <exec>exec [--timeout SECONDS] [--file FILE | CODE] accepts one source. Without argument or file read redirected stdin to EOF, otherwise fail immediately with INVALID_ARGUMENT.</exec>
+    <update>update-mods [--check] [--steamcmd-path FILE] [ID...] restricts prepared remote sources of effective manifest by packageId. No fetch, --missing or profile selection.</update>
+    <confirm>reset [--yes] and clean [--yes] check busy first. Without explicit --yes warn of save loss and list targets with CONFIRMATION_REQUIRED, no prompt or mutation even with TTY or JSON. Confirmation never bypasses ownership.</confirm>
+    <noninteractive>Run reset and clean without --yes in a terminal and without a TTY. Verify that there is no waiting for input, that CONFIRMATION_REQUIRED is returned, that the list of targets is shown and that files are unchanged. Repeat with --yes on a busy stand and verify STAND_BUSY. On a free stand, compare the list of removed items with the contract and check neighboring directories and links.</noninteractive>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Cli.Parse` -> `RWH.Cli.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
+* `RWH.Cli.Parse` -> `--help` => `RWH.Help.Text` | `--help <topic>` => `RWH.Help.Topic`
+* `RWH.Cli.Parse` -> `--version` => `RWH.Build.Product` + `RWH.Build.Commit` + `RWH.Protocol.Wire.Version`
+* `RWH.Cli.Parse` -> `--json` | `-v` | `--config` -> `RWH.Cli.Options`
+* `RWH.Cli.Options.Args` -> `RWH.Configuration.Manifest.Game.Args` + `RWH.Cli.Options.Args`]]>
+  </codemap>
+</m-commands>

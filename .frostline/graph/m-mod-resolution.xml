@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/s-mod-manager.xml -->
+<m-mod-resolution>
+  <purpose>Determine the active packageIds of a specific Run.</purpose>
+  <statements>
+    <profiles>Independent profiles define ordered user mods without inheritance. By default select the mandatory, possibly empty profiles.default. An unknown profile yields PROFILE_NOT_FOUND.</profiles>
+    <required>Core and the built-in RWH Runtime are mandatory. Reject replacing rwh.runtime or removing mandatory components before creating a Run. For a matching service dependency, an explicit source takes priority.</required>
+    <dlc>game.dlc defaults to empty; all selects the available DLC. All explicitly selected DLC are mandatory after applying CLI.</dlc>
+    <overrides>For a single launch, add new --with entries to the profile in the order specified, then remove --without entries before ordering. Each argument contains one native packageId of a mod or DLC. Equal repeats are idempotent; reject a contradiction before creating a Run.</overrides>
+    <compatibility>Do not resolve missing dependencies of user mods. Report their absence, conflicts, version or order problems in warnings without blocking or automatic correction.</compatibility>
+    <verify-resolution>Verify mandatory DLC, metadata conflicts, repeated and contradictory CLI arguments, root preservation when changing the working directory or --config, and correspondence with the actual game composition.</verify-resolution>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Validate` -> `RWH.Mods.Resolution.Select` -> `RWH.Configuration.Selection` + `RWH.Configuration.Manifest.Profiles` -> `Plan`
+* `RWH.Mods.Resolution.Select` -> `OfficialMods` + `Dlc` + `Users` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `INVALID_ARGUMENT`]]>
+  </codemap>
+</m-mod-resolution>

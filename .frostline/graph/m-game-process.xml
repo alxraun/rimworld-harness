@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-game-process>
+  <purpose>Observe the native game lifetime and collect its original log.</purpose>
+  <statements>
+    <session>Process birth to exit defines session including maps, saves and tests. No automatic restart. Preserve stand state until finalization.</session>
+    <log>Provide concurrent read of original Player.log from startup through exit under numbered logs. Prefer native output, otherwise capture from process start and adapt sharing without losing early records. Failure prevents readiness.</log>
+    <live-log>On a real game, verify the first lines of Player.log, concurrent reading and completion of writing after exit. For an unknown window and the Pickle window, verify that there is no interference. Compare technical readiness with a game scenario that has not yet finished.</live-log>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch` -> `Process`
+* `RWH.Supervisor.Processes.Start` -> `RunState.GamePipe` + `RWH_TOKEN` + `RWH_GROUP` + `RWH_DIRECTORY` -> `start.Environment`
+* `RWH.Supervisor.Owner.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
+* `RWH.Supervisor.Processes.Kill` -> `Process.Id` => `RunState.Forced` == `true`]]>
+  </codemap>
+</m-game-process>

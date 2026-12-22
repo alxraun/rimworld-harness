@@ -1,0 +1,13 @@
+<!-- parents: @.frostline/graph/s-scripting.xml -->
+<m-script-output>
+  <purpose>Route explicit Console streams without mixing executions.</purpose>
+  <statements>
+    <routing>Install TextWriters once preserving original Console.Out and Console.Error outside AsyncLocal script sink. No assembly filtering or change to game logging. Closed sinks cannot deliver late output to another call.</routing>
+    <delivery>Stream separately over IPC even for JSON, aggregate only in CLI for JSON. Detached output after completion not guaranteed.</delivery>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Router` -> `Console.SetOut` + `Console.SetError` -> `Sink` -> `RWH.Protocol.Wire.Send` -> `stdout` + `stderr`
+* `RWHRuntime.Router.Close` -> `Sink.Flush` -> `response`]]>
+  </codemap>
+</m-script-output>

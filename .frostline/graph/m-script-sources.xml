@@ -1,0 +1,15 @@
+<!-- parents: @.frostline/graph/s-scripting.xml, @.frostline/graph/s-cli.xml -->
+<m-script-sources>
+  <purpose>Close the source set on the CLI before transmission.</purpose>
+  <statements>
+    <paths>Support .csx, multiline stdin and argument. Resolve absolute and relative --file and recursive #load with CLI user permissions even outside project. Base is invocation cwd for argument and stdin and containing directory for included files.</paths>
+    <collection>Parse syntax, preserve logical names and line maps, reject cycles, report unavailable path and inclusion site without execution. No #r. Runtime resolves only transmitted links, never reopens host sources.</collection>
+    <external>Verify an external --file, an absolute #load and nested relative includes that traverse .. outside the project. Run from a subdirectory, distinguishing the CLI directory from the file directory. For stdin and an argument, verify the path base relative to the CLI's current directory.</external>
+    <closed-set>When a nested source is unavailable, verify diagnostics and that nothing is transmitted for execution. After assembly, change the source on the host and verify that the transmitted content is used. Verify that RWHR cannot supplement the set by a request to the CLI and that reading a source through the CLI does not open its directory to the game.</closed-set>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Sources.Gather` -> `RWH.Cli.Options.File` | `Console.In` -> `entry` -> `Visit` -> `#load` -> `sources` + `links`
+* `RWH.Sources.Gather` -> `#r` => `COMPILE_ERROR` | `SOURCE_READ_FAILED`]]>
+  </codemap>
+</m-script-sources>

@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-scripting>
+  <purpose>Execute independent trusted C# inside the game with Roslyn Scripting.</purpose>
+  <statements>
+    <scope>No REPL, retained imports or variables, exec journal, automatic serialization or expression printing. Game mutations persist. Operator owns experiment interference, detached work, subscriptions, cleanup of user resources and explicit reflection or Harmony.</scope>
+    <visibility>Use normal C# visibility without exposing private members, custom Reflection wrappers, action registry or loop rewriting.</visibility>
+    <parallel-execution>Verify streaming exec, single JSON, rejection of a concurrent call and cooperative cancellation. Compare input and screenshots in rendering modes and headless diagnostics.</parallel-execution>
+    <context>Compare thread identity before and after an ordinary await. Confirm the absence of automatic access to private members, rejection of #r, access to the loaded mod and isolation of previous scripts. Concurrently emit markers from the script, an independent game task and a completed call. Verify separation of stdout, stderr and normal game output.</context>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Engine.Dispatch` -> `RWHRuntime.Scripting.Compiler.Execute` -> `RWHRuntime.Router` -> `RWH.Protocol.Wire.Send`
+* `RWH.Sources.Gather` -> `RWH.Protocol.Wire` -> `RWHRuntime.Scripting.Packet`
+* `RWHRuntime.Scripting.Compiler.Execute` -> `RWHRuntime.Scripting.Sources` -> `RWHRuntime.Engine.Session`
+* `RWHRuntime.RWH.WaitFrames` + `RWHRuntime.RWH.WaitTicks` -> `RWHRuntime.Engine.Frame` + `RWHRuntime.Engine.Tick`]]>
+  </codemap>
+</s-scripting>

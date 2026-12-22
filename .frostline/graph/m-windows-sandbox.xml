@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-sandbox.xml -->
+<m-windows-sandbox>
+  <purpose>Confine native Windows with AppContainer.</purpose>
+  <statements>
+    <profile>Create or reuse per-project profile, grant SID rights only to managed resources. Include required system and application profile environment.</profile>
+    <process>Limit inherited handles, account for descendants with Job Objects and verify channel ACL, JIT, loaded assemblies and graphics.</process>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Sandbox.Windows.Check` -> `AppContainer` + `Job Object` => `SANDBOX_UNAVAILABLE`
+* `RWH.Sandbox.Windows.Launch` -> `RWH.Sandbox.Windows.Start` -> `RimWorldWin64.exe` + `-savedatafolder`
+* `RWH.Sandbox.Windows.Pipe` -> `RWH_GROUP` -> `RWH.Sandbox.Windows.Start`
+* `RWH.Sandbox.Windows.Find` -> `RWH_GROUP`
+* `RWH.Sandbox.Windows.Clean` -> `RWH.Sandbox.Windows.Release` -> `Windows.Release`]]>
+  </codemap>
+</m-windows-sandbox>

@@ -1,0 +1,14 @@
+<!-- parents: @.frostline/graph/s-workspace.xml -->
+<m-project>
+  <purpose>Discover projects and maintain their owned files.</purpose>
+  <statements>
+    <creation>Normal init without existing project creates rwh.yaml in cwd. Only on creation inspect root About/About.xml and register path . and packageId in mods and profiles.default, otherwise empty.</creation>
+    <repeat>Never rewrite an existing manifest on re-init.</repeat>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Cli.Parse` -> `RWH.Cli.Options.Command` == `init` -> `RWH.Workspace.Init`
+* `RWH.Workspace.Init` -> `File.Exists(rwh.yaml)` => `keep` | `create` -> `About/About.xml` -> `mods` + `profiles.default`
+* `RWH.Workspace.CheckPath` -> `.gitignore` -> `.rwh/`]]>
+  </codemap>
+</m-project>

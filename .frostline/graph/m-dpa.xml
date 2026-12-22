@@ -1,0 +1,28 @@
+<!-- parents: @.frostline/graph/s-runtime.xml -->
+<m-dpa>
+  <purpose>Expose the active Dubs Performance Analyzer's native profiler across scripts and human interaction.</purpose>
+  <statements>
+    <discovery>On first use find the active DPA assembly and verify all required member signatures once per session. Inactive or missing gives DPA_UNAVAILABLE, incompatible gives DPA_INCOMPATIBLE. No installation, activation, heuristic substitution or impact on other functions.</discovery>
+    <state>Use DPA's session state including manual measurements, surviving script success, exception and cancellation. Keep no separate history or automatic report.</state>
+    <busy>Reject any Start during an active measurement with DPA_BUSY before touching targets, mode, native tracking, patches or history, including after Reset.</busy>
+    <type>void Start(Type type, DpaMode mode = DpaMode.Tick) materializes Utility.GetTypeMethods(type) once without extra filtering. Preserve native settings including longFormNames and any skipped or combined overloads.</type>
+    <methods><![CDATA[void Start(MethodInfo method, DpaMode mode = DpaMode.Tick) and void Start(IEnumerable<MethodInfo> methods, DpaMode mode = DpaMode.Tick) pass exact methods to DPA instrumentation. No name resolution, string identifiers or predefined sets.]]></methods>
+    <cycles>Use native profiling over up to the last 2000 completed cycles since reset. Tick counts simulation ticks, Update counts frames. New entries displace the oldest.</cycles>
+    <snapshot>DpaSnapshot Snapshot() returns an independent copy without interruption or output. DpaMode Mode, int Cycles and IReadOnlyList&lt;DpaEntry&gt; Entries represent the measured window, with zero cycles and no entries for an empty window.</snapshot>
+    <entry>Each DpaEntry holds MethodBase Method, string Label, double TotalMs, AverageMs and MaxMs, integral TotalCalls and MaxCalls. Totals span the window. Average includes zero-call cycles. Maxima are per cycle. Sorting, filtering, aggregation and serialization belong to the agent.</entry>
+    <reset>void Reset() clears measurements while retaining instrumentation and targets.</reset>
+    <stop>Task Stop() stops profiling and waits for confirmed cleanup of history and all DPA profiler Harmony patches including UI-started ones. Preserve other mods' patches. Account for work not yet started, allow immediate restart on success, report DPA_CLEANUP_FAILED otherwise. No public Cleanup method.</stop>
+    <diagnostics>Propagate accessible exceptions. DPA may catch errors internally. Preserve native diagnostics in measurements and logs. Do not claim or independently verify instrumentation coverage on Start.</diagnostics>
+    <measurement-check>Across exec calls and each script outcome compare state to native DPA and confirm a new process starts fresh. For Tick and Update measure an actual call in cycle one and verify presence at 2000 and eviction at 2001. Include multiple ticks per frame.</measurement-check>
+    <target-check>Test Calculate(int) and Calculate(string) in independent runs for Type, exact MethodInfo and a LINQ selection. Compare native overload merging and longFormNames. Verify void returns, both compatibility failures and thrown and internally caught errors against game logs.</target-check>
+    <lifecycle-check>Test repeated and changed Start during script and manual measurements and after Reset. Verify retained history and targets, independent snapshots before and after more cycles, Reset and Stop, averaging with idle cycles, preserved foreign patches, immediate restart without late cleanup and a failed cleanup.</lifecycle-check>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.DPA.Start` -> `AnalyzerApi.Discover` -> `ProfileController.Start` -> `DPA_BUSY` | `DPA_UNAVAILABLE`
+* `RWHRuntime.DPA.Snapshot` -> `AnalyzerApi.Snapshot` -> `DpaSnapshot` -> `DpaEntry`
+* `RWHRuntime.DPA.Stop` -> `AnalyzerApi.Stop` -> `CleanupBackground` -> `DPA_CLEANUP_FAILED`
+* `RWHRuntime.DPA.Reset` -> `DpaSnapshot` == `empty`
+* `RWHRuntime.DpaMode` -> `Update` | `Tick`]]>
+  </codemap>
+</m-dpa>

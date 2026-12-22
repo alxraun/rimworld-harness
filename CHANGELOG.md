@@ -1,0 +1,36 @@
+# Changelog
+
+Notable changes to RimWorldHarness. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/). `scripts/release.py` publishes the
+section of the released version as the GitHub release notes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-22
+
+First public release.
+
+### Added
+
+- `rwh` CLI: `init`, `run`, `status`, `stop`, `exec`, `update-mods`, `reset`,
+  `clean` with plain and `--json` output, stable error codes and exit codes.
+- Supervisor owning one Run at a time with numbered Run history, hooks
+  (`beforeRun`, `afterStop`), crash recovery and live `Player.log`.
+- Sandboxed game process on Linux (Bubblewrap); Windows AppContainer and macOS
+  Seatbelt sandboxes are experimental.
+- In-game Runtime: run C# against loaded mods, `WaitFrames`/`WaitTicks`, mouse and
+  keyboard input, screenshots, Dubs Performance Analyzer profiling, cooperative
+  cancellation and `EXEC_BUSY`/`EXEC_TIMEOUT` handling.
+- Mod dependencies from local paths, Steam Workshop (SteamCMD) and GitHub Releases
+  with checksum verification and load-order resolution.
+- Offline help: a one-screen root, a dedicated page per command, `rwh --help cli`,
+  `configuration` and `cs-scripting`, and `rwh --version`.
+- Project-local agent Skill installed by `init` under `.agents/skills/rwh/`.
+- Distribution: self-contained binaries for Linux x86-64, Windows x64, macOS
+  x86-64 and arm64 on GitHub Releases with `checksums.txt`, shell and PowerShell
+  installers (with `--uninstall` / `-Uninstall`), and `scripts/release.py`.
+- Stands seed `Prefs.xml` with Dev Mode, background running and windowed mode on
+  `init` and `reset`; later preference changes persist until the next reset.
+
+[0.1.0]: https://github.com/alxraun/rimworld-harness/releases/tag/v0.1.0

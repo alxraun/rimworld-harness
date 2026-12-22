@@ -1,0 +1,18 @@
+<!-- parents: @.frostline/graph/s-protocol.xml, @.frostline/graph/s-runtime.xml -->
+<m-runtime-server>
+  <purpose>Serve authenticated concurrent game requests.</purpose>
+  <statements>
+    <isolation>Expose only m-messages.game, m-messages.script and cancellation after handshake, never host control. Allow exec before full readiness and during tests when technically available.</isolation>
+    <slot>Atomically reserve one script slot with fresh cancellation source. Expose idle, running or cancelling. Reject competitors immediately with EXEC_BUSY until actual completion even after timeout or disconnect. Game exit discards scripts.</slot>
+    <transitions>When RWHR is available, verify idle before the call, running during execution and cancelling after a cancellation request on a script with a controlled completion delay. In both latter states verify EXEC_BUSY. After actual completion verify idle while the stand is still busy. When there is no session and when the connection is lost during execution, the execState field is present and equals JSON null. After reconnection verify the current state.</transitions>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Engine.Start` -> `RWH.Protocol.Wire.Serve` -> `Engine.Session` -> `Engine.Dispatch`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `readiness` => `Engine.Get`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `exec` -> `RWHRuntime.Scripting.Compiler.Execute`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `probe` => `Engine.Pump`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `cancel` -> `RWH.CancellationToken` -> `Engine.current`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `shutdown` -> `Game.Shutdown`]]>
+  </codemap>
+</m-runtime-server>

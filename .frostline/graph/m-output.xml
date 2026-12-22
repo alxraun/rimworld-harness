@@ -1,0 +1,31 @@
+<!-- parents: @.frostline/graph/s-cli.xml -->
+<m-output>
+  <purpose>Render human or machine results without conflating a command with a Run.</purpose>
+  <statements>
+    <json>Emit exactly one flat UTF-8 JSON object to stdout, no data, ok or success wrapper. Include warnings array of strings if present. Help uses help; --version uses version with commit and interface. Allow new fields and codes.</json>
+    <errors>Keep partial results. Add error and message on failure, details array for multiple reasons with code, message and optional field. Use specific stable codes, INTERNAL_ERROR for unknown faults. Branching uses the code; message text is for reading.</errors>
+    <exit>Return 0 on operation success including status of failed Run, 1 on operational failure, 2 INVALID_ARGUMENT for syntax, options and incompatible CLI inputs, 130 INTERRUPTED on Ctrl+C.</exit>
+    <project-errors>PROJECT_NOT_FOUND, INVALID_CONFIG, DEPENDENCY_MISSING, GAME_NOT_FOUND, GAME_VERSION_MISMATCH, STEAM_AUTH_REQUIRED, SOURCE_UNAVAILABLE, CONFIRMATION_REQUIRED, IO_ERROR.</project-errors>
+    <mod-errors>PROFILE_NOT_FOUND, MOD_NOT_FOUND, ASSET_AMBIGUOUS, ASSET_NOT_FOUND, PACKAGE_ID_MISMATCH, CHECKSUM_MISMATCH, CACHE_INVALID, UPDATE_FAILED.</mod-errors>
+    <run-errors>STAND_BUSY, SANDBOX_UNAVAILABLE, HOOK_FAILED, HOOK_TIMEOUT, HOOK_OUTCOME_UNKNOWN, GAME_START_FAILED, GAME_EXITED_BEFORE_READY, MOD_LIST_MISMATCH, RUN_TIMEOUT, RUN_CANCELLED, STOP_FAILED.</run-errors>
+    <runtime-errors>RUNTIME_UNAVAILABLE, VERSION_MISMATCH, IPC_ERROR, SOURCE_READ_FAILED, EXEC_BUSY, EXEC_TIMEOUT, COMPILE_ERROR, SCRIPT_ERROR, CAPABILITY_UNAVAILABLE, DPA_UNAVAILABLE, DPA_BUSY, DPA_INCOMPATIBLE, DPA_CLEANUP_FAILED.</runtime-errors>
+    <init>Report source, version, game, mods (working), dependencies (stored), skill and changed, empty when unchanged. Describe created, refreshed and unchanged items including Skill, with file detail under verbose.</init>
+    <run>Report run, state, ready and log for accepted attempts. Before acceptance no new number; a preparation failure reports the new attempt number, the failed operation and the rwh.log path, game not started. Include activeRun when busy, exitCode on early exit and expectedMods and actualMods on mismatch. Mark continued background wait at timeout and live mismatched session.</run>
+    <status>Return run, state, busy, ready, responsive, execState, startedAt UTC RFC3339, exitCode and log. Without history state idle, busy and ready false and others null. Include runError with code, message and optional details on technical failures.</status>
+    <stop>Return run, state, reason, forced, exitCode, log and applicable runError. Success means stopped and finalized even for failed Run. Free stand is unchanged with alreadyIdle.</stop>
+    <streams>After acceptance exec JSON always includes stdout and stderr strings, even empty, separate from CLI diagnostics. On disconnect retain available output. Plain mode streams once.</streams>
+    <updates>Return results per packageId with status current, available (current and latest when known), updated, skipped or failed (error and message). Partial failure returns 1.</updates>
+    <maintenance>Return reset or removed resource lists on success and targets plus consequences on missing confirmation.</maintenance>
+    <exit-check>Automatically parse stdout of all eight commands with --json and --verbose, including on failures. Verify exits 0, 1, 2 and 130. Separately verify a successful status for failed with exitCode 0 and for finished with a nonzero exitCode. Submit several YAML errors at once and check details. For two sources, simulate one update failing and preservation of the other result.</exit-check>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.PlainOutput.Write` -> `RWH.PlainOutput.Session` | `RWH.PlainOutput.Updates` | `RWH.PlainOutput.Details`
+* `RWH.Cli.Error` -> `error` + `message` + `details` + `activeRun` -> `Console.Out`
+* `RWH.Supervisor.Client.Describe` -> `run` + `state` + `ready` + `log` + `exitCode` + `expectedMods` + `actualMods` + `activeRun` + `reason` + `forced` + `runError`
+* `RWH.Supervisor.Client.Status` -> `run` + `state` + `busy` + `ready` + `responsive` + `execState` + `startedAt` + `exitCode` + `log` + `runError`
+* `RWH.Supervisor.Client.Exec` -> `stdout` + `stderr` + `error` => `EXEC_TIMEOUT` | `EXEC_BUSY` | `INTERRUPTED`
+* `RWH.Mods.ModManager.Update` -> `results[packageId]` -> `status` == `current` | `available` | `updated` | `skipped` | `failed`
+* `RWH.Cli.Main` => `exit` == `0` | `1` | `2` | `130`]]>
+  </codemap>
+</m-output>

@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-protocol.xml, @.frostline/graph/s-cli.xml -->
+<m-runtime-client>
+  <purpose>Issue direct Runtime calls while preserving host control.</purpose>
+  <statements>
+    <availability>Report incompatible versions without blocking local status or stop. Never infer responsiveness solely from IPC. Runtime loss yields null execState, no replay.</availability>
+    <deadline>Start client execution limit from accepted remainingMs, excluding source collection and transmission. On timeout request cancellation and immediately return EXEC_TIMEOUT with all collected fragments including unterminated text. Interrupt requests cancellation. Preserve game.</deadline>
+    <partial-output>The script writes several fragments to both streams, including Unicode and text without a trailing newline, then delays cancellation handling. Verify that on timeout the CLI initiates cancellation, returns a nonzero code and EXEC_TIMEOUT before the script finishes. In --json mode verify a single valid object and exact matching of stdout and stderr with all output accumulated by the CLI by the timeout. In streaming mode exclude repetition of previously printed text. Verify preservation of the game session, EXEC_BUSY until actual completion and a successful next exec after it.</partial-output>
+    <timing>On a managed stand, set --timeout 10. Delay preparation and source transmission by 12 s before RWHR accepts the request. With compilation taking 3 s and execution taking 5 s, expect success. Repeat with compilation taking 4 s and two consecutive waits of 4 s each. Verify EXEC_TIMEOUT 10 s after acceptance, during the second wait. Separately delay compilation beyond the limit and verify that a cancelled request does not start script execution after compilation ends.</timing>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Client.Exec` -> `RWH.Sources.Gather` -> `RWH.Protocol.Wire.Connect(GamePipe)` -> `exec` -> `stdout` + `stderr` -> `EXEC_TIMEOUT` | `EXEC_BUSY`
+* `RWH.Supervisor.Client.GameCall` -> `RWH.Protocol.Wire.Connect` -> `readiness` | `probe` | `shutdown`
+* `RWH.Supervisor.Client.Exec` -> `Timeouts.Exec` => `cancel` -> `EXEC_TIMEOUT` + `stdout` + `stderr`]]>
+  </codemap>
+</m-runtime-client>

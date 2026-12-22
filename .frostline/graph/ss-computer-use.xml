@@ -1,0 +1,22 @@
+<!-- parents: @.frostline/graph/s-runtime.xml -->
+<ss-computer-use>
+  <purpose>Let scripts interact with the game's native interface and inspect the resulting frame.</purpose>
+  <statements>
+    <coordinates>Use full-frame physical pixels, origin top left, X right and Y down. Convert internally for UI scale. Cropping leaves the input origin unchanged.</coordinates>
+    <validation>Require in-frame points and positive rectangles entirely within the frame. Invalid arguments throw ArgumentException or a subclass.</validation>
+    <capabilities>Unavailable operations report CAPABILITY_UNAVAILABLE without disabling remaining capabilities. No semantic UI inspection, external input emulation or separate CLI commands.</capabilities>
+    <sequence>Insert events into normal game processing and track the last event of each operation. Complete its Task only after the game processes the entire sequence.</sequence>
+    <coexistence>Never take exclusive control, move the system cursor, prioritize one operator or interrupt scripted actions on physical input. Preserve real presses.</coexistence>
+    <release>On normal exit, exception and cancellation, release only virtual inputs held by that script before the next exec, including interrupted gestures and chords.</release>
+    <verification>Check Waylith event phases in all modes. In visible and -NoWindow modes at multiple resolutions and UI scales locate the test target on a full PNG, use those coordinates to click, and verify the next screenshot shows the changed color without an explicit wait. Open vanilla settings and verify that the window appears.</verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Screen.Resolution` -> `(int Width, int Height)`
+* `RWHRuntime.Screen.Screenshot` -> `UnityEngine.ScreenCapture` -> `.rwh/runs/<run>/screenshots/`
+* `RWHRuntime.Mouse.Move` + `RWHRuntime.Mouse.Click` + `RWHRuntime.Mouse.Drag` + `RWHRuntime.Mouse.Scroll` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.Keyboard.Press` + `RWHRuntime.Keyboard.Type` + `RWHRuntime.Keyboard.Down` + `RWHRuntime.Keyboard.Up` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.VirtualInput.Sequence` -> `RWHRuntime.VirtualInput.AfterFrame` => `Task` == `completed`
+* `RWHRuntime.VirtualInput.Release` -> `RWHRuntime.Engine.Frame` => `RWHRuntime.VirtualInput.Change` -> `released`]]>
+  </codemap>
+</ss-computer-use>

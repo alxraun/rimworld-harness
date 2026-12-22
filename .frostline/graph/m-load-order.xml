@@ -1,0 +1,15 @@
+<!-- parents: @.frostline/graph/s-mod-manager.xml -->
+<m-load-order>
+  <purpose>Insert service elements into an immutable user sequence.</purpose>
+  <statements>
+    <constraints>Compute constraints from metadata and technical requirements for Core, selected DLC and Runtime. Block only when no technically valid solution exists.</constraints>
+    <minimum>Minimize the number of violated preferences using dynamic programming over the user prefix length and the set of already inserted service elements. The step cost equals the number of violations relative to already placed mods.</minimum>
+    <ties>On ties, choose deterministically by Core order, DLC in distribution order, Runtime order and insertion position. Diagnose violated preferences.</ties>
+    <verify-order>On a small set, compare with exhaustive enumeration of valid insertions and verify the minimum, repeatability, warnings and preservation of profile and --with order.</verify-order>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Sync` -> `RWH.Mods.Order` -> `ModsConfig.xml` -> `.rwh/game/AppData/Config/ModsConfig.xml`
+* `RWH.Mods.Order` -> `Core` + `DLC` + `RWHRuntime` + `users` => `ExpectedMods`]]>
+  </codemap>
+</m-load-order>

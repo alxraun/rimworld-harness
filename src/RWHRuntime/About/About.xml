@@ -1,0 +1,9 @@
+<!-- parents: @.frostline/graph/m-runtime-bootstrap.xml -->
+<ModMetaData>
+  <name>RWH Runtime</name>
+  <packageId>rwh.runtime</packageId>
+  <author>RimWorldHarness</author>
+  <supportedVersions><li>1.7</li></supportedVersions>
+  <description>In-game C# execution and interaction for RimWorldHarness.</description>
+  <loadAfter><li>Ludeon.RimWorld</li></loadAfter>
+</ModMetaData>

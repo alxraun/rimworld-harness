@@ -1,0 +1,18 @@
+<!-- parents: @.frostline/graph/s-protocol.xml -->
+<m-transport>
+  <purpose>Authenticate and frame local Named Pipes.</purpose>
+  <statements>
+    <encoding>One UTF-8 JSON object per LF, embedded newlines JSON escaped. Preserve partial reads and multiple frames per read.</encoding>
+    <authentication>Separate random channel tokens per Run, protected reconnect data outside logs and CLI. Close malformed, wrong Run or wrong token before execution. Incompatibility returns VERSION_MISMATCH with localVersion and remoteVersion and terminates request.</authentication>
+    <endpoints>Use short owner-only Unix socket paths, expose only game endpoint to sandbox. Windows named pipes cross AppContainer boundary. Never replay after channel loss.</endpoints>
+    <crossing>On Linux verify the Unix socket path when /tmp is separate. On Windows verify the connection across the AppContainer boundary. Seatbelt testing is deferred. Past HTTP tests do not confirm that Named Pipes work.</crossing>
+    <framing>Exercise v1 exchange through both sides of RWH.Protocol. Verify a partially read line, multiple frames per read, a wrong token and Run number, an incompatible version, a disconnect before and after accepted, a late cancel and concurrent status and stop. Verify that a disconnect does not cause re-execution and that the game channel does not accept host control.</framing>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Protocol.Wire.Serve` -> `PipeStream` -> `PipeDir`
+* `RWH.Protocol.Wire.Connect` -> `ConnectPool` | `NamedPipeClientStream` -> `HostPipe` | `GamePipe`
+* `RWH.Protocol.Wire` : `IDisposable`
+* `RWH.Supervisor.Owner.Keys` -> `Host` + `Game` -> `.rwh/state/keys.json`]]>
+  </codemap>
+</m-transport>

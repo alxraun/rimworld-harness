@@ -1,0 +1,25 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-mod-manager>
+  <purpose>Build the expected game composition and manage the project's mod files on the host.</purpose>
+  <statements>
+    <ownership>Only the Mod Manager builds the mod list, synchronizes working Mods and writes the composition and order to AppData. Other game data is preserved until reset or clean.</ownership>
+    <stages>On init without launching the game, and on run before the first beforeRun, prepare all remote entries of the effective manifest, including --config and dependencies outside the selected profile. Synchronize the selected mods after a successful build in beforeRun, before the game starts.</stages>
+    <offline>Reuse healthy prepared dependencies without network. This does not guarantee that the mods and hooks themselves are autonomous.</offline>
+    <shared-sources>Preparation and update-mods use one implementation of sources and storage. Do not introduce a lock file, background updates, a separate synchronization command or an integrations directory.</shared-sources>
+    <ordinary-mods>Pickle, RimLogging, test mods and DPA are included explicitly as ordinary mods. Work with tests, windows, arguments and reports stays with the mod and agent.</ordinary-mods>
+    <update-scope>In update-mods without IDs, take prepared remote sources of the current manifest. Explicit packageIds restrict the selection. No fetch, --missing or --profile.</update-scope>
+    <check-only>With --check, read published metadata without installation. The check is allowed throughout the Run.</check-only>
+    <partial-failure>Continue updating the remaining mods when one fails. Keep results for each selected packageId. On partial failure return UPDATE_FAILED.</partial-failure>
+    <verify-stages>Verify two non-overlapping profiles, availability of a DLL of an inactive dependency after init and of a new dependency in beforeRun, absence of their activation, a repeat without network while monitoring accesses, and availability of check-only in all active phases.</verify-stages>
+    <verify-update>Verify preservation of the old version when an update is interrupted and preservation of another source's successful result on partial failure.</verify-update>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.Storage.Prepare` + `RWH.Mods.LocalSource` + `RWH.Mods.Workshop` + `RWH.Mods.GithubReleases` -> `RWH.Mods.Cache`
+* `RWH.Mods.ModManager.Sync` -> `RWH.Mods.Resolution` + `RWH.Mods.Order` -> `.rwh/game/RimWorld/Mods/` + `ModsConfig.xml`
+* `RWH.Mods.ModManager.Update` -> `RWH.Mods.Storage.Update` -> `results`
+* `RWH.Mods.ModManager.Validate` -> `RWH.Mods.Resolution.Validate` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `PACKAGE_ID_MISMATCH`
+* `RWH.Mods.ModManager.Reset` -> `RWH.Mods.Storage.Reset`
+* `RWH.Workspace.Init` -> `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.ModManager.InstallGame`]]>
+  </codemap>
+</s-mod-manager>

@@ -1,0 +1,18 @@
+<!-- parents: @.frostline/graph/s-mod-manager.xml -->
+<ss-mod-sources>
+  <purpose>Fetch the contents of one mod by its native identifier.</purpose>
+  <statements>
+    <identity>Each mods key defines exactly one source: path, workshop or github, without aliases. Require a safe single directory name without case collisions.</identity>
+    <mandatory>Absence of a mandatory resource, source ambiguity, integrity violation and a packageId mismatch with About/About.xml block the operation even for an inactive mandatory remote entry.</mandatory>
+    <verify-sources>Verify real GitHub Releases, Workshop and SteamCMD separately from autonomous E2E with required authorization. Investigate external service failures without permanent simulations.</verify-sources>
+    <verify-identity>Verify rejection for a false packageId and path preservation when the source changes.</verify-identity>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.LocalSource.About` | `RWH.Mods.Workshop.Fetch` | `RWH.Mods.GithubReleases.Fetch`
+* `RWH.Mods.ModManager.Update` -> `RWH.Mods.Workshop.Latest` | `RWH.Mods.GithubReleases.Latest`
+* `RWH.Mods.LocalSource.CopyTo` | `RWH.Mods.Workshop.Archive` | `RWH.Mods.GithubReleases.Archive` -> `RWH.Mods.Cache.Publish`
+* `RWH.Mods.SteamCmd.Run` -> `RWH.Mods.Workshop.Fetch`
+* `RWH.Mods.ModManager.PackageId` => `About/About.xml`]]>
+  </codemap>
+</ss-mod-sources>

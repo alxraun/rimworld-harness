@@ -1,0 +1,18 @@
+<!-- parents: @.frostline/graph/s-sandbox.xml -->
+<m-linux-sandbox>
+  <purpose>Confine native Linux with system Bubblewrap.</purpose>
+  <statements>
+    <preflight>Find bwrap in PATH, never install or bundle. Verify user and PID namespaces and mounts under current user before acceptance.</preflight>
+    <mounts>Minimal filesystem, shared network, selected devices, GPU, display, audio, locale, driver settings and only necessary XDG runtime sockets and display authorization for DISPLAY or WAYLAND_DISPLAY.</mounts>
+    <boundaries>On Linux x64, verify the system bwrap, the separate cases of missing bwrap and disabled user namespaces. On a test copy, allow writing to the game, Mods, AppData and current artifacts. Verify denial of access to dependency storage and state. A file in Temp survives run and init and disappears after reset and clean. A unique test secret from ENV must not reach the game or its descendants.</boundaries>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Sandbox.Linux.Base` -> `bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --ro-bind /usr /usr ...`
+* `RWH.Sandbox.Linux.Check` -> `/usr/bin/true` => `SANDBOX_UNAVAILABLE`
+* `RWH.Sandbox.Linux.Launch` -> `setsid` -> `bwrap` -> `RWH.Workspace.Executable` + `-savedatafolder`
+* `RWH.Sandbox.Linux.Find` -> `/proc/<pid>/environ` -> `RWH_GROUP` -> `RWH.Sandbox.Linux.Group`
+* `RWH.Sandbox.Linux.Kill` -> `kill(-pgid, SIGKILL)`
+* `RWH.Sandbox.Linux.Hook` -> `setsid` -> `/bin/sh -c`]]>
+  </codemap>
+</m-linux-sandbox>

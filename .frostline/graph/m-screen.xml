@@ -1,0 +1,20 @@
+<!-- parents: @.frostline/graph/ss-computer-use.xml -->
+<m-screen>
+  <purpose>Expose rendered frame dimensions and save full or cropped PNG artifacts for the current Run.</purpose>
+  <statements>
+    <resolution>(int Width, int Height) Resolution { get; } matches the complete rendered frame.</resolution>
+    <full><![CDATA[Task<string> Screenshot(string? fileName = null) captures the original rendered frame without adding cursor or overlays.]]></full>
+    <crop><![CDATA[Task<string> Screenshot(int x, int y, int width, int height, string? fileName = null) crops the requested area of that frame.]]></crop>
+    <timing>Wait for rendering begun after the last processed input to finish. Do not wait for scene loading, animation completion or UI stabilization.</timing>
+    <names>Use exclusive creation in screenshots/ of this Run. Accept only a file name without directories, with optional .png. An explicit collision throws IOException and preserves contents. Automatic numbering skips occupied names.</names>
+    <result>After writing, return the project-relative path using the specific Run number, such as .rwh/runs/0042/screenshots/0001.png. Print nothing implicitly.</result>
+    <verification>Compare PNG dimensions, edge pixels and crop to a static full frame. Verify immediate readability, distinct numbered names, occupied numbers, both separator rejections, before and before.png collision for both overloads, explicit output and path stability after latest changes until rotation. Check headless refusal. Compare Resolution to the full PNG size.</verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Screen.Resolution` -> `UnityEngine.Screen.width` + `UnityEngine.Screen.height`
+* `RWHRuntime.Screen.Screenshot` -> `ScreenCaptureBackend.Current` -> `PNG` -> `.rwh/runs/<run>/screenshots/<0000>.png`
+* `RWHRuntime.Screen.Screenshot(x, y, w, h)` -> `ScreenCaptureBackend.Current` -> `PNG`
+* `RWHRuntime.Game.AfterUpdate` -> `RWHRuntime.Screen.Screenshot` -> `Engine.WaitFrames`]]>
+  </codemap>
+</m-screen>

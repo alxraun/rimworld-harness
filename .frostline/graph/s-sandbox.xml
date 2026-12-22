@@ -1,0 +1,24 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-sandbox>
+  <purpose>Limit accidental access by game, mods, scripts and descendants before any game code runs.</purpose>
+  <statements>
+    <threat>Trusted code may damage stand data or hang. No defense against malicious bypass, host agent actions outside model. No separate CLR sandbox, Docker, VNC, external input emulator or viewer.</threat>
+    <boundary>Grant read and write to .rwh/game/ and current Run artifacts only besides necessary system resources. Hide other project files, dependencies, state, other Runs, unrelated processes, user files, secrets and control channel. Never accept host commands or host reads from game.</boundary>
+    <native>Select native mechanism by OS. Require normal hardware accelerated window, focus, input, audio and ordinary outbound internet. No custom LAN filtering. Check actual local service access separately. Avoid mandatory manual installation of extra components where the distribution suffices.</native>
+    <environment>Start empty, allow validated platform necessities only, redirect home and user paths, TMPDIR or TEMP and TMP to AppData/Temp for temporary files. Persist Temp across init and runs until reset or clean. No game.env or user loader paths.</environment>
+    <failure>Refuse without unprotected fallback. Report SANDBOX_UNAVAILABLE with OS, mechanism, reason and corrective action. Preflight refusal leaves history untouched, later failures include Run and log. Release partial resources.</failure>
+    <graphics>Verify a normal window, hardware rendering, keyboard and mouse control, audio, focus changes, screenshots and Runtime input. Compare with a normal launch on the same machine. Separately verify a hidden window and a graphics-free mode.</graphics>
+    <denials>From a test mod, exec and a child process, verify denial of reading and writing a control file outside the stand, access to other Runs, service data and foreign processes. Verify links from accessible directories. Use test data without real secrets.</denials>
+    <access>Confirm normal mod loading, JIT, saves, artifact access, outbound internet and Runtime connectivity. Verify which local services, input devices and audio are actually available.</access>
+    <refusal>Simulate the absence of the mechanism and a failure to apply restrictions. Verify that no unprotected process was started. Verify resource release after a crash and clean, preservation of other projects and the absence of mandatory manual installation where the distribution kit suffices.</refusal>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch`
+* `RWH.Supervisor.Processes.Check` -> `RWH.Sandbox.Linux.Check` | `RWH.Sandbox.Mac.Check` | `RWH.Sandbox.Windows.Check`
+* `RWH.Supervisor.Processes.Find` -> `RWH.Sandbox.Linux.Find` | `RWH.Sandbox.Mac.Find` | `RWH.Sandbox.Windows.Find`
+* `RWH.Supervisor.Processes.Kill` -> `RWH.Sandbox.Linux.Kill` | `RWH.Sandbox.Mac.Kill` | `RWH.Sandbox.Windows.Kill`
+* `RWH.Supervisor.Processes.Release` -> `RWH.Sandbox.Windows.Release` | `RWH.Sandbox.Mac.Release`
+* `RWH.Sandbox.Linux.Check` -> `SANDBOX_UNAVAILABLE` => `RWH.Supervisor.Owner.Prepare` -> `SANDBOX_UNAVAILABLE`]]>
+  </codemap>
+</s-sandbox>

@@ -1,0 +1,21 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-run-state>
+  <purpose>Persist atomic control state and exclude concurrent writers.</purpose>
+  <statements>
+    <snapshot>.rwh/state/run.json is the sole current or last snapshot. Include schema version, number, phase, frozen recovery inputs, processes, resources, timestamps, hook progress, readiness, outcome and diagnostics. Keep tokens separately protected, no Steam secrets.</snapshot>
+    <atomic>Flush temporary sibling and replace atomically on significant transitions. Corruption never implies idle.</atomic>
+    <lock>Keep stable .rwh/state/run.lock under OS lock until finalization and for other mutations. Existence alone does not mean busy. Guard operation entry and clean deletion with short project lock outside .rwh.</lock>
+    <result>Retain technical faults as discovered including initial mismatch, expose current phase and diagnostics, any fault means failed at finalization. Before first readiness any game exit including stop gives GAME_EXITED_BEFORE_READY. Later nonzero code alone permits finished. Terminal state immutable.</result>
+    <observation>Historical ready persists. Check responsiveness of game thread on request separately from IPC, null outside live session. Never substitute stale execution state.</observation>
+    <interruption>Interrupt run.json writing before and after renaming. A reader must see a complete version. Verify a leftover run.lock after a crash, a concurrent clean and a start attempt. For a cancellable command with a child process, verify that writing stops before the stand is released.</interruption>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.RunState.Load` -> `.rwh/state/run.json` -> `RunState` | `IO_ERROR`
+* `RWH.RunState.Save` -> `.rwh/state/run.json.tmp` -> `File.Move` -> `RunState.State`
+* `RWH.RunState.Fault` -> `RunState.Errors` -> `Issue`
+* `RWH.Workspace.TryLock` -> `.rwh/state/run.lock` -> `STAND_BUSY`
+* `RWH.Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule` -> `Identity`
+* `RunState.Busy` => `State` != `finished` && `State` != `failed`]]>
+  </codemap>
+</m-run-state>

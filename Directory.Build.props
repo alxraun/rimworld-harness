@@ -1,0 +1,13 @@
+<!-- parents: @.frostline/graph/m-distribution.xml -->
+<Project>
+  <PropertyGroup>
+    <!-- SemVer of the next release; scripts/release.py overrides it with -p:Version. -->
+    <Version>0.1.0</Version>
+    <CetCompat Condition="'$(RuntimeIdentifier)'=='win-x64'">false</CetCompat>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseAppHost>false</UseAppHost>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

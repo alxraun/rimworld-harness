@@ -1,0 +1,19 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-runtime>
+  <purpose>Integrate trusted agent scripts, observation and control into the user's live RimWorld process.</purpose>
+  <statements>
+    <session>RWHR runs as a mod in the isolated game with the game's permissions. The operator may inspect a session shared with a human, including during tests and before readiness when execution is technically available.</session>
+    <api>Expose RWHRuntime.RWH with Mouse, Keyboard, Screen and DPA groups and WaitFrames, WaitTicks and CancellationToken at the root. Keep direct access to native game and mod APIs.</api>
+    <errors>Scripts may catch operation exceptions. Propagate an unhandled RWH operation's error code. Other unhandled script exceptions produce SCRIPT_ERROR.</errors>
+    <mod-behavior>Preserve native third-party behavior and diagnostics. Pickle, test mods, DPA and dependencies participate through normal composition. The agent chooses experiments and interprets results.</mod-behavior>
+    <game-verification>Verify live APIs in real RimWorld 1.7 with a separate test mod providing a window, input observations, color targets, profiling methods, a reproducible error and vanilla settings. Exclude the test mod from distributions.</game-verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.RuntimeMod` -> `RWHRuntime.RuntimeTicks` -> `RWHRuntime.Game.OnBoot` -> `RWHRuntime.Engine.Start`
+* `RWHRuntime.Engine.Pump` -> `RWHRuntime.Engine.Frame` | `RWHRuntime.Engine.Tick` -> `RWHRuntime.Scripting.Compiler.Execute`
+* `RWHRuntime.Router` -> `Console.Out` | `Console.Error` -> `RWH.Protocol.Wire.Send`
+* `RWHRuntime.RWH` -> `RWHRuntime.Screen.Screenshot` + `RWHRuntime.Mouse` + `RWHRuntime.Keyboard` + `RWHRuntime.DPA` + `RWHRuntime.Engine.WaitFrames` + `RWHRuntime.Engine.WaitTicks`
+* `RWHRuntime.VirtualInput` -> `UnityEngine.InputSystem` -> `RWHRuntime.Game.AfterUpdate`]]>
+  </codemap>
+</s-runtime>

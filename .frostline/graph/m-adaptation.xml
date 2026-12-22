@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-runtime.xml -->
+<m-adaptation>
+  <purpose>Handle known obstacles to the harness while preserving evidence of game defects.</purpose>
+  <statements>
+    <minimal>For each adaptation test a specific condition, take the minimum action and record the outcome in rwh.log.</minimal>
+    <dialogs>Handle only known launch obstacles such as a recognized Steam API unavailable notice outside Steam. Never simulate Steam or entitlement. Leave user decisions, unfamiliar dialogs, error messages and Pickle windows intact.</dialogs>
+    <verification>Check the first and last records and concurrent reads during play. Verify a recognized intervention in rwh.log and non-intervention for unknown and Pickle windows. Confirm that a controlled exception remains readable even with successful tests and exit code zero.</verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Game.OnBoot` -> `RuntimeTicks.GameComponentTick` -> `Engine.Start`
+* `RWHRuntime.Game.AfterUpdate` -> `Verse.WindowStack` -> `Steam API notice` => `Window.Close`
+* `RWHRuntime.Game.AfterUpdate` -> `RWHRuntime.Engine.Frame` -> `RunState.Ready`
+* `RWHRuntime.Game.Shutdown` -> `Game.Shutdown` -> `Application.Quit` -> `Game.ReleaseInput`]]>
+  </codemap>
+</m-adaptation>

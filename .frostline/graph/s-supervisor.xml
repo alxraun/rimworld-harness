@@ -1,0 +1,20 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-supervisor>
+  <purpose>Own one Run from admission through finalization in internal rwh mode RWH.Supervisor.</purpose>
+  <statements>
+    <ownership>Only its RWHS writes Run phase and result. No persistent daemon or public supervisor command. Client watch disconnect or Ctrl+C does not cancel accepted Run.</ownership>
+    <exclusion>No queue. Throughout preparing, starting, running, stopping and finalizing reject init, another run, reset, clean and mutating update-mods with STAND_BUSY. Allow status, stop, --check, log access and technically available exec.</exclusion>
+    <race>Start two competing runs. Only one creates a Run and invokes hooks. A beforeRun error preserves logs and skips afterStop. Verify stop in each phase.</race>
+    <outcomes>Delay readiness beyond the limit. The CLI reports a timeout; a later status confirms readiness. Exit before readiness with code 0 yields GAME_EXITED_BEFORE_READY. After readiness, exit with code 1 with successful hooks yields finished. An afterStop error with code 0 yields failed.</outcomes>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Owner.MainLoop` -> `RWH.Supervisor.Owner.Admit` -> `RWH.RunState.Save` + `RWH.RunState.History`
+* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Owner.Prepare` -> `RWH.Mods.ModManager.Prepare` + `RWH.Supervisor.Processes.Hooks` + `RWH.Mods.ModManager.Sync`
+* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Processes.Start` -> `RWH.Supervisor.Owner.Observe` -> `RWH.Supervisor.Client.GameCall`
+* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Owner.Finalize` -> `RWH.Supervisor.Processes.Hooks` + `RWH.Supervisor.Processes.Release`
+* `RWH.Supervisor.Owner.Reconcile` -> `RWH.Supervisor.Processes.Find` -> `RWH.Identity.Capture`
+* `RWH.Protocol.Wire.Serve` -> `RWH.Supervisor.Owner.Handle` -> `RWH.Supervisor.Owner.watch.Task` + `RWH.Supervisor.Client.Describe` + `RWH.Supervisor.Client.Status`
+* `RWH.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
+  </codemap>
+</s-supervisor>

@@ -1,0 +1,21 @@
+<!-- parents: @.frostline/graph/ss-computer-use.xml -->
+<m-mouse>
+  <purpose>Drive pointer position, button state, scrolling and multi-event gestures on the game thread.</purpose>
+  <statements>
+    <pointer>Task Move(int x, int y) changes hover position. Keep a single position across exec calls, updated by real in-game motion or virtual movement. Polling an unmoved physical pointer must not reset it.</pointer>
+    <buttons>Task Down(MouseButton button = MouseButton.Left) holds the button at the current position. Task Up(MouseButton button = MouseButton.Left) releases it. Support Left, Right and Middle.</buttons>
+    <wheel>Task Scroll(int steps) scrolls under the pointer. Positive steps scroll up and negative steps scroll down.</wheel>
+    <click>Task Click(int x, int y, MouseButton button = MouseButton.Left) clicks at the given point.</click>
+    <double-click>Task DoubleClick(int x, int y, MouseButton button = MouseButton.Left) issues two clicks within the game's double-click interval.</double-click>
+    <drag>Task Drag(int x1, int y1, int x2, int y2, MouseButton button = MouseButton.Left) presses at the start, moves through intermediate frames while held and releases at the end.</drag>
+    <verification>Verify pointer persistence and physical motion without system cursor displacement. Check wheel direction, button choice, game-recognized double clicks, drag events and release after Down under all three exit paths and during cancelled drag with simultaneous physical input.</verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Mouse.Move` -> `RWHRuntime.VirtualInput.Send` -> `MousePosition`
+* `RWHRuntime.Mouse.Click` -> `Mouse.Down` + `Mouse.Up` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.Mouse.Drag` -> `Mouse.Down` + `Mouse.Move` + `Mouse.Up`
+* `RWHRuntime.Mouse.Scroll` -> `Mouse.Scroll` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.VirtualInput.AfterFrame` => `Task` == `completed`]]>
+  </codemap>
+</m-mouse>

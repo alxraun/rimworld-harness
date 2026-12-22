@@ -1,0 +1,105 @@
+// parents: @.frostline/graph/s-supervisor.xml, @.frostline/graph/s-sandbox.xml, @.frostline/graph/s-protocol.xml
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Xml.Linq;
+using RWH.Protocol;
+
+// Minimal stand-in for the game process. It speaks RWH.Protocol v1 on the game
+// channel, records what it was given and obeys explicit arguments. There is no
+// game logic: timing, exit, argument capture, IPC and access checks only.
+//
+// Arguments (after -savedatafolder=../AppData, from rwh.yaml or `rwh run -- ...`):
+//   delay=MS        readiness after MS milliseconds (default 0)
+//   exit=CODE       process exit code (default 0)
+//   early           exit immediately with CODE, before serving the channel
+//   selfexit=MS     exit by itself MS milliseconds after readiness
+//   mismatch        report the mod list in reverse order
+//   ignore          ignore shutdown requests
+//   unresponsive    answer probe later than the client deadline
+//   control=PATH    file outside the stand to read and write (reported, never changed)
+//   project=PATH    project root (reported: whether the game process can see it)
+//   previous=PATH   directory of an earlier Run (reported: whether it is visible)
+
+string Get(string name)=>Environment.GetEnvironmentVariable("RWH_"+name)??throw new Exception(name);
+string? Option(string name)=>args.FirstOrDefault(a=>a.StartsWith(name+"=",StringComparison.Ordinal))?[(name.Length+1)..];
+int Value(string name)=>int.TryParse(Option(name),out var n)?n:0;
+string root=Get("DIRECTORY");
+string log=Path.Combine(root,"logs","Player.log");
+Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+File.WriteAllText(log,"Fixture started\n");
+File.WriteAllText(Path.Combine(root,"args.json"),JsonSerializer.Serialize(new {args,pid=Environment.ProcessId,
+    cwd=Environment.CurrentDirectory,temp=Path.GetTempPath(),env=Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+        .Select(e=>(string)e.Key).OrderBy(k=>k,StringComparer.Ordinal).ToArray()}));
+void Probe()
+{
+    bool readable=false,writable=false;
+    if(Option("control") is {} control)
+    {
+        try{File.ReadAllText(control);readable=true;}catch(IOException){}catch(UnauthorizedAccessException){}
+        try{File.AppendAllText(control,"changed");writable=true;}catch(IOException){}catch(UnauthorizedAccessException){}
+    }
+    string? Attempt(Action action){try{action();return null;}catch(Exception e){return e.GetType().Name;}}
+    string home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    File.WriteAllText(Path.Combine(root,"access.json"),JsonSerializer.Serialize(new {
+        pid=Environment.ProcessId,cwd=Environment.CurrentDirectory,temp=Path.GetTempPath(),
+        control=Option("control") is {} c?new {path=c,readable,writable}:null,
+        projectExists=Option("project") is {} p&&Directory.Exists(p),
+        stateReadable=Option("project") is {} p2&&File.Exists(Path.Combine(p2,".rwh","state","run.json")),
+        previousExists=Option("previous") is {} q&&Directory.Exists(q),
+        latest=File.Exists(".rwh/runs/latest/args.json"),
+        latestIsOwn=string.Equals(Path.GetFullPath(".rwh/runs/latest"),Path.GetFullPath(root),OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal),
+        secret=Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64"),
+        marker=Environment.GetEnvironmentVariable("RWH_TEST_MARKER"),
+        home,homeIsolated=!File.Exists(Path.Combine(home,"..",".rwh","state","run.json")),
+        tempWrite=Attempt(()=>File.WriteAllText(Path.Combine(Path.GetTempPath(),"fixture"),"ok")),
+        gameWrite=Attempt(()=>File.WriteAllText("fixture.txt","ok")),
+        modsWrite=Attempt(()=>File.WriteAllText("Mods/fixture.txt","ok")),
+        artifactsWrite=Attempt(()=>File.WriteAllText("artifact.txt","ok")),
+        childWrite=Attempt(()=>{
+            var start=new ProcessStartInfo(OperatingSystem.IsWindows()?"cmd.exe":"/bin/sh"){UseShellExecute=false};
+            start.ArgumentList.Add(OperatingSystem.IsWindows()?"/c":"-c");
+            string target=Path.Combine(Path.GetTempPath(),"child");
+            // .NET escapes embedded quotes as \" on the Windows command line and cmd does not
+            // unescape them, so an inner-quoted path becomes a path ending in a backslash.
+            // %TEMP% has no spaces in the AppContainer profile, so no quotes are needed.
+            start.ArgumentList.Add(OperatingSystem.IsWindows()?$"echo ok> %TEMP%\\child":$"echo ok > '{target}'");
+            using var child=Process.Start(start)!;child.WaitForExit();
+            if(!File.Exists(target))throw new FileNotFoundException(target);
+        })}));
+}
+Probe();
+if(args.Contains("early"))return Value("exit");
+var mods=XDocument.Load("../AppData/Config/ModsConfig.xml").Root!.Element("activeMods")!
+    .Elements().Select(x=>x.Value).ToArray();
+if(args.Contains("mismatch"))Array.Reverse(mods);
+int delay=Value("delay");
+var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+if(delay>0)_=Task.Delay(delay).ContinueWith(_=>ready.TrySetResult());else ready.TrySetResult();
+var exit=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+var serve=Wire.Serve(Get("PIPE"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,message)=>
+{
+    switch((string?)message["type"])
+    {
+        case "readiness":
+            await Loops.Dispatch(()=>wire.Send("done",new {initialized=true,adapted=true,
+                orderedMods=ready.Task.IsCompleted?mods:null,capabilities=new{rendering=!args.Contains("headless")}}));
+            break;
+        case "probe":
+            if(args.Contains("unresponsive"))await Task.Delay(1500);
+            var ping=Loops.Dispatch(()=>Task.CompletedTask);
+            await Task.WhenAny(ping,Task.Delay(500));
+            await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=Loops.State});
+            break;
+        case "shutdown":
+            if(!args.Contains("ignore")){await wire.Send("done");exit.TrySetResult();}
+            break;
+        default:
+            await Loops.Script(wire,message);
+            break;
+    }
+},s=>File.AppendAllText(log,s+"\n"),default);
+if(Value("selfexit") is {} ms&&ms>0)_=Task.Run(async()=>{await ready.Task;await Task.Delay(ms);exit.TrySetResult();});
+while(!exit.Task.IsCompleted)Loops.Pump();
+File.AppendAllText(log,"Fixture stopped\n");
+return Value("exit");

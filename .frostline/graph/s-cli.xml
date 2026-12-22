@@ -1,0 +1,18 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-cli>
+  <purpose>Expose all operator actions and instructions through rwh and its companion Skill.</purpose>
+  <statements>
+    <actions>Only init, run, status, stop, exec, update-mods, reset and clean are public. Validate operation-specific inputs and dependencies before changes, collecting detectable errors together.</actions>
+    <paths>Resolve CLI paths from invocation directory, manifest paths from project root.</paths>
+    <feedback>Print static command summaries with stable paths, warnings and actionable errors. Color each stream only on a terminal unless NO_COLOR is set or TERM is dumb. Add progress on stderr for --verbose or -v. Provide equivalent facts with --json.</feedback>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Cli.Main` -> `RWH.Cli.Parse` -> `RWH.Workspace.Locate` -> `RWH.Supervisor.Client.Control` | `RWH.Workspace.Init` | `RWH.Mods.ModManager.Update` | `RWH.Cli.Maintain`
+* `RWH.Cli.Main` -> `RWH.Cli.Error` -> `Console.Error`
+* `RWH.Help.Text` -> compact root + one dedicated page per command
+* `RWH.Help.Topic` -> `Skill/references/cli.md` + `configuration.md` + `cs-scripting.md`
+* `RWH.Help.Install` -> `.agents/skills/rwh` -> `Skill/SKILL.md` + `Skill/references/*.md`
+* `RWH.Cli.Options` -> `RWH.Configuration.Failure` | `RWH.Supervisor.Client.Exec`]]>
+  </codemap>
+</s-cli>

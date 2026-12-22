@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/ss-computer-use.xml -->
+<m-keyboard>
+  <purpose>Provide native key actions and layout-independent text input.</purpose>
+  <statements>
+    <press>Task Press(params KeyCode[] keys) accepts one or more UnityEngine.KeyCode values, presses in argument order and releases in reverse order.</press>
+    <hold>Task Down(KeyCode key) holds through frames until Task Up(KeyCode key) or script cleanup.</hold>
+    <text>Task Type(string text) enters Unicode independently of the OS keyboard layout.</text>
+    <verification>Verify single-key Press, Ctrl+A down and reverse up order, multi-frame Shift and Cyrillic multi-word text in an input field under different layouts. Check virtual release after Down under all exit paths and during interrupted Press while physical holds remain active.</verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Keyboard.Press` -> `Keyboard.Down` + `Keyboard.Up` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.Keyboard.Type` -> `TextInput` -> `RWHRuntime.VirtualInput.Send`
+* `RWHRuntime.Keyboard.Down` | `RWHRuntime.Keyboard.Up` -> `KeyControl`
+* `RWHRuntime.VirtualInput.Release` -> `held keys` == `none`]]>
+  </codemap>
+</m-keyboard>

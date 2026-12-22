@@ -1,0 +1,21 @@
+<!-- parents: @.frostline/graph/s-workspace.xml -->
+<m-configuration>
+  <purpose>Validate a strict manifest and resolve operation inputs.</purpose>
+  <statements>
+    <replacement>--config replaces the discovered manifest wholesale without moving root or merging. No generic ENV overrides.</replacement>
+    <schema>Only game (version, branch, dlc, args), mods, profiles, hooks (beforeRun, afterStop), runs.keep and timeouts (run, exec, stop, hook). Require profiles.default even when selecting another profile. Omitted collections default empty.</schema>
+    <validation>Reject unknown or duplicate keys, duplicate profile IDs, unresolved references, wrong types and invalid ranges. Aggregate field diagnostics.</validation>
+    <sources>Each packageId maps to path plus optional exclude, positive integer workshop, or github owner/repo with exact version tag, optional asset filename and optional sha256 of 64 hexadecimal digits. No aliases or subdir.</sources>
+    <limits>Integral seconds default run 300, exec 60, stop 30, hook 120. Fields optional independently. Stop positive, others nonnegative with zero disabling. Same rules for --timeout. No negative or fractional keep.</limits>
+    <lists>game.args, profile contents, excludes and hook lists contain strings. game.dlc accepts all or packageId list. game.version optional string of complete components, game.branch defaults public and applies only to the SteamCMD source.</lists>
+    <defaults>Verify the absence of a timeouts section and partial filling. Expected default values in seconds are run 300, exec 60, stop 30, hook 120. Verify disabling run, exec and hook with zero, including a one-off override via exec --timeout 0, and rejection of stop 0 and negative values. In one manifest with multiple errors, verify that diagnostics are complete.</defaults>
+    <overrides>Verify the single manifest example on local test sources, repeated --with and --without, a conflict of one ID, changing the working directory, an alternative --config and root stability.</overrides>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Configuration.Parse` -> `RWH.Configuration.Manifest` -> `GameConfig` + `Mods` + `Profiles` + `Hooks` + `Timeouts` + `Keep`
+* `RWH.Configuration.ModSpec` -> `path` | `workshop` | `github` + `version` + `asset` + `sha256`
+* `RWH.Configuration.Failure` -> `Code` + `Message` + `Details`
+* `RWH.Configuration.Manifest.Timeouts` -> `run` == `300` | `exec` == `60` | `stop` == `30` | `hook` == `120`]]>
+  </codemap>
+</m-configuration>

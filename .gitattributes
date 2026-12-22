@@ -1,0 +1,9 @@
+# Text files use LF in the repository and in every checkout: install.sh must keep
+# its shebang line intact on Windows and install.ps1 must stay diffable everywhere.
+* text=auto eol=lf
+
+*.png binary
+*.exe binary
+*.dll binary
+*.zip binary
+*.p7s binary

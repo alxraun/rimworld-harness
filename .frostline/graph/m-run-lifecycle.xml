@@ -1,0 +1,21 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-run-lifecycle>
+  <purpose>Sequence one accepted attempt with zero or one game session.</purpose>
+  <statements>
+    <admission>Under exclusive lock check previous state, effective manifest, arguments and necessary dependencies before allocating history. Freeze configuration including all sources, hooks, arguments and timeouts. Record preparing and publish m-run-history.latest.</admission>
+    <prepare>Prepare all remote dependencies, run beforeRun, synchronize selected Mods and composition, prepare sandbox and game channel. Failure enters finalizing without afterStop.</prepare>
+    <start>Persist launch intent and resource group before process creation. Record identity, starting and deadline on actual start.</start>
+    <watch>Start run timeout at process start excluding all preparation. Record RUN_TIMEOUT in rwh.log and stop only CLI wait. Continue waiting in background. Readiness or definitive mismatch enters running, keeping mismatched live game for diagnosis.</watch>
+    <stop>Cancel preparation including child processes and wait for writes to cease. Without game or technical fault finish cancelled with null exitCode and RUN_CANCELLED for waiting run client. If game started enter stopping, request graceful shutdown without save then force owned processes at frozen stop limit even if Runtime unreachable. Repeated stop joins through finalization.</stop>
+    <finalize>Any game exit enters finalizing. Record real exit code or null. Run all afterStop only for started game, release resources, record finished or failed then unlock and exit.</finalize>
+    <delayed-start>On a managed stand, set timeouts.run = 10 s and timeouts.hook = 30 s. Delay beforeRun by 15 s. With readiness 8 s after process launch, the CLI must return success. Repeat with readiness after 12 s. The CLI must report a timeout 10 s after process launch, while RWHS continues waiting. Verify the later readiness via status.</delayed-start>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Owner.Prepare` -> `RWH.Supervisor.Processes.Start` -> `RWH.Supervisor.Owner.Observe` -> `RWH.Supervisor.Owner.Finalize`
+* `RWH.Supervisor.Owner.Prepare` -> `RWH.Mods.ModManager.Prepare` -> `RWH.Supervisor.Processes.Hooks(beforeRun)` -> `RWH.Mods.ModManager.Sync` -> `RunState.Intent` == `true`
+* `RWH.Supervisor.Owner.Observe` -> `Client.GameCall(readiness)` -> `RunState.Ready` == `true` => `watch.TrySetResult`
+* `RWH.Supervisor.Owner.Observe` -> `Timeouts.Run` => `RUN_TIMEOUT` -> `watch.TrySetResult`
+* `RWH.Supervisor.Client.Control(run)` -> `RWH.Supervisor.Client.Start` -> `RWH.Supervisor.Owner.MainLoop` -> `watch` -> `ready` | `error`]]>
+  </codemap>
+</m-run-lifecycle>

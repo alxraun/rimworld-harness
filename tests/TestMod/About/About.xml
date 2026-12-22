@@ -1,0 +1,9 @@
+<!-- parents: @.frostline/graph/s-runtime.xml -->
+<ModMetaData>
+  <name>RWH Test Mod</name>
+  <author>RimWorldHarness</author>
+  <packageId>rwh.test</packageId>
+  <supportedVersions><li>1.7</li></supportedVersions>
+  <description>In-game fixtures for RimWorldHarness end-to-end tests.</description>
+  <loadAfter><li>Ludeon.RimWorld</li></loadAfter>
+</ModMetaData>

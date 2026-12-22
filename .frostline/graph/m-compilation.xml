@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/s-scripting.xml -->
+<m-compilation>
+  <purpose>Compile each accepted call using live metadata.</purpose>
+  <statements>
+    <imports>Fixed System, System.Collections.Generic, System.Linq, System.Threading, System.Threading.Tasks, Verse, RimWorld, UnityEngine and RWHRuntime. Permit explicit using. Never infer imports or fix ambiguity.</imports>
+    <references>Use loaded game, mod, RWHRuntime and standard library metadata including in-memory assemblies without Location. Exclude private compiler dependencies and previous scripts. Bind to live instances.</references>
+    <diagnostics>Compile off game thread when possible. Return COMPILE_ERROR with compiler code, original file, line and column when available.</diagnostics>
+    <invocation>Verify #load, await, the game thread, compilation and execution errors, cancellation and the next independent call.</invocation>
+    <import-check>Compare the list in rwh --help cs-scripting with the actual imports for an argument, stdin and .csx. Verify an explicit additional using, diagnostics for an ambiguous name, resolution through the fully qualified name and no carryover of a user import into the next call.</import-check>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWHRuntime.Scripting.Compiler.Execute` -> `Packet` -> `CSharpScript` -> `ScriptOptions` -> `Sources` -> `ScriptContext`
+* `RWHRuntime.Scripting.Sources` -> `Packet.sources` -> `OpenRead` -> `ResolveReference`
+* `RWHRuntime.Scripting.Link` -> `from` + `literal` + `target`]]>
+  </codemap>
+</m-compilation>

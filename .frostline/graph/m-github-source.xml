@@ -1,0 +1,20 @@
+<!-- parents: @.frostline/graph/ss-mod-sources.xml -->
+<m-github-source>
+  <purpose>Fetch mod archives from GitHub Releases.</purpose>
+  <statements>
+    <pin>Use owner/repo and the exact version tag. Both update-mods modes only report new releases; the agent changes the tag.</pin>
+    <selection>Among ZIP, tar.gz and tgz release assets, choose the exact asset filename, or, when it is absent from the manifest, the single suitable archive. Exclude automatically generated source-code links.</selection>
+    <ambiguity>Before downloading, return ASSET_AMBIGUOUS when there are multiple candidates without a specified asset and require an explicit choice. Do not guess from names or contents. When no suitable asset exists, return ASSET_NOT_FOUND. Include the repository, tag and available archives.</ambiguity>
+    <reuse>When repository and tag match and no asset is explicit, reuse the stored choice without a network request. An explicit asset must match the stored one.</reuse>
+    <digest>For download or update, verify SHA-256 against an explicit sha256 of 64 hexadecimal digits or the source's available digest. On mismatch return CHECKSUM_MISMATCH. Store the actual digest, and when the expected digest changes, re-download only if the actual digest does not match it.</digest>
+    <archives>Group requests for the same archive within one operation. Extract into a temporary tree without escaping it. For each requested packageId, recursively find a single root with the matching About/About.xml and no subdir.</archives>
+    <verify-archive>Verify a multi-mod archive, a tag change that preserves a single current tree and integrity checking.</verify-archive>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.GithubReleases.Fetch` -> `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>` -> `RWH.Mods.GithubReleases.Archive`
+* `RWH.Mods.GithubReleases.Find` -> `asset` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND`
+* `RWH.Mods.GithubReleases.Latest` -> `releases/latest` -> `tag_name`
+* `RWH.Mods.GithubReleases.Archive` -> `sha256` => `CHECKSUM_MISMATCH`]]>
+  </codemap>
+</m-github-source>

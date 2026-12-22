@@ -1,0 +1,19 @@
+<!-- parents: @.frostline/graph/s-mod-manager.xml -->
+<m-mod-storage>
+  <purpose>Publish verified remote dependencies and provide them to the project.</purpose>
+  <statements>
+    <layout>Store one current copy at the stable path .rwh/mods/&lt;packageId&gt;/ with the original structure from the mod root.</layout>
+    <metadata>In .rwh/state/mods.json store source, version, selected asset and actual digest when available, the identifier of the prepared content and successful synchronization marks.</metadata>
+    <integrity>Use the copy when source and version match after verifying identity, structure and file presence without full rehashing. A changed source or tag requires a corresponding copy. For a corrupted entry, attempt one re-download; on failure abort preparation.</integrity>
+    <publish>Publish the verified copy separately for each ID with a backup and metadata commit. On failure keep the previous version. After a failure, complete a committed replacement or roll back an incomplete one.</publish>
+    <pruning>Remove outdated managed entries only after successful preparation of all remote dependencies, including switching to a local source and --config. Do not delete unrelated directories and do not follow external links.</pruning>
+    <verify-storage>Verify a corrupted entry, deferred cleanup when another source fails and repeat with an alternative manifest.</verify-storage>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.Cache` -> `.rwh/mods/<packageId>/` -> `RWH.Mods.Entry` -> `.rwh/state/mods.json`
+* `RWH.Mods.Cache.Publish` -> `RWH.Mods.Publication` -> `backup` -> `rename`
+* `RWH.Mods.ModManager.Recover` -> `RWH.Mods.Cache` => `RWH.Mods.Cache.Matches`
+* `RWH.Mods.Entry.Matches` -> `source` + `version` + `sha256` => `reuse`]]>
+  </codemap>
+</m-mod-storage>

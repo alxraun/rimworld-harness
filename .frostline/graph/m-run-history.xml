@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/s-workspace.xml -->
+<m-run-history>
+  <purpose>Retain stable per-attempt evidence and a moving current pointer.</purpose>
+  <statements>
+    <number>Monotone integer run, directory .rwh/runs/ padded to at least four digits containing logs/ and screenshots/ and arbitrary mod artifacts. No special Pickle reports path.</number>
+    <latest>Switch latest at acceptance including failed preparation. Recover pointer from committed number. Same .rwh/runs/latest/ relative to project root and game cwd for current attempt, host retains after exit.</latest>
+    <rotation>Rotate at acceptance to last runs.keep attempts including failures, default five, zero disables. Protect active attempt and do not follow links.</rotation>
+    <paths>run, status and stop show numbered log path in both output modes. Prefer logs/Player.log if created, else logs/rwh.log for stand events, else null.</paths>
+    <retention>Run manual and automatic scenarios with a regular test mod. Verify that latest paths match, that previous Runs are inaccessible from the game process, that the live log is readable and rotation at 5 and 0.</retention>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.RunState.History` -> `.rwh/runs/<0000>/logs` + `screenshots` -> `.rwh/runs/latest` -> `RWH.Sandbox.Windows.Junction`
+* `RWH.RunState.Append` -> `.rwh/runs/<run>/logs/rwh.log`
+* `RWH.RunState.History` -> `Manifest.Keep` => `rotation`]]>
+  </codemap>
+</m-run-history>

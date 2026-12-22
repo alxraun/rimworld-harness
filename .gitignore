@@ -1,0 +1,13 @@
+/.work/
+/artifacts/
+/dist/
+**/bin/
+**/obj/
+
+.rwh/
+
+# Local tool state and credentials
+.aws/
+.vs/
+.idea/
+__pycache__/

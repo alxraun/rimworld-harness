@@ -1,0 +1,14 @@
+<!-- parents: @.frostline/graph/ss-mod-sources.xml -->
+<m-workshop-source>
+  <purpose>Fetch mods from Steam Workshop.</purpose>
+  <statements>
+    <item>A workshop identifier is a positive integer. On reuse, match the item and the stored revision.</item>
+    <installation>On download perform the standard check via m-steamcmd.session. Do not update an existing healthy entry during init or run; update only via explicit update-mods.</installation>
+    <revision>If no reliable revision is known, assign a new content identifier to each successful download. Verify update when the version in About.xml is unchanged.</revision>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Mods.ModManager.Fetch` -> `steamcmd +workshop_download_item 294100 <id>` -> `.rwh/mods/<packageId>/`
+* `RWH.Mods.ModManager.Latest` -> `PublishedFileDetails` -> `time_updated`]]>
+  </codemap>
+</m-workshop-source>

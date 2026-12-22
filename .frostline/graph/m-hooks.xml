@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-hooks>
+  <purpose>Execute trusted host lifecycle commands with durable progress.</purpose>
+  <statements>
+    <shell>Run each ordered string separately in project root as user via /bin/sh -c on Unix or cmd.exe /d /s /c on Windows. No Steam secrets or cross-command environment changes. Trust and portability belong to project. Hooks run on the host outside the game sandbox in their own environment.</shell>
+    <progress>Persist index and started before each command and outcome after. Log stdout, stderr and exit code in rwh.log. Shell status determines result. First beforeRun failure prevents launch. Every afterStop runs despite errors after any exit including crash or force.</progress>
+    <timeout>Apply hook limit per command independently of stop. Use separate Unix group or Windows Job Object. On timeout or cancellation terminate owned tree and wait for writes to stop. Distinguish requested cancellation from failure.</timeout>
+    <independence>Start the game with a non-standard positive stop, corrupt the manifest and delay normal game exit. Verify the transition to forced stop at the original Run limit. Verify that afterStop receives an independent hook limit for each command.</independence>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Processes.Hooks` -> `Manifest.Hooks.BeforeRun` | `Manifest.Hooks.AfterStop` -> `RWH.Sandbox.Linux.Hook` | `RWH.Sandbox.Mac.Hook` | `RWH.Sandbox.Windows.Hook`
+* `RWH.Supervisor.Processes.Hooks` -> `RunState.AfterIndex` + `RunState.HookResults` -> `rwh.log`
+* `RWH.Supervisor.Processes.Hooks` -> `Timeouts.Hook` => `HOOK_TIMEOUT` | `HOOK_FAILED` | `HOOK_OUTCOME_UNKNOWN`]]>
+  </codemap>
+</m-hooks>

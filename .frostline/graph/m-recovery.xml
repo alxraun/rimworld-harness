@@ -1,0 +1,19 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-recovery>
+  <purpose>Recover a previous Run without restarting its game.</purpose>
+  <statements>
+    <claim>Next client checks owner and lock. IPC silence alone never grants ownership. One replacement under lock reconciles number, PID, creation time, executable, process tree, sandbox resources and channel. Ignore previous Run events. Uncertain identity keeps stand busy with diagnostics and forbids killing unverified processes.</claim>
+    <interrupted>Before PID publication check resource group and Run channel. If never launched, stop remaining preparation tree and discard incomplete staging, fail without resuming preparation.</interrupted>
+    <resume>Reattach live game with same number, inputs, historical readiness, original deadlines and stop request. On proven exit resume finalization with null unknown exitCode. For terminal Run release only proven stale resources.</resume>
+    <hooks>Confirm interrupted hook tree stopped, record HOOK_OUTCOME_UNKNOWN and never repeat uncertain work. Continue only definitely unstarted afterStop entries.</hooks>
+    <fault-injection>Interrupt RWHS during a hook. Verify recovery without repeating an uncertain command. Corrupt the manifest and verify status and stop.</fault-injection>
+    <crash-windows>Interrupt RWHS during loading, during beforeRun, after process creation but before PID recording, after ready, during afterStop and after the result is recorded. Two concurrent recovery clients must get a single owner. Verify a single Run number, no repeated preparation or hooks, preservation of the game, recovery of finalization and immutability of an already recorded result. When process ownership is not proven, prevent stopping a foreign process and a new start.</crash-windows>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Supervisor.Client.Current` -> `RunState.Busy` + `Workspace.TryLock` -> `RWH.Supervisor.Client.Start(resume)` -> `RWH.Supervisor.Owner.Reconcile`
+* `RWH.Supervisor.Owner.Reconcile` -> `RWH.Supervisor.Processes.Find(Group, Game)` -> `Identity.Capture` -> `RWH.Supervisor.Owner.Observe`
+* `RWH.Supervisor.Owner.Reconcile` -> `RunState.HookGroup` -> `RWH.Supervisor.Processes.Kill` -> `HOOK_OUTCOME_UNKNOWN`
+* `RWH.Supervisor.Owner.Reconcile` -> `RunState.Intent == false` => `GAME_START_FAILED`]]>
+  </codemap>
+</m-recovery>

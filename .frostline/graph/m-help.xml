@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/s-cli.xml -->
+<m-help>
+  <purpose>Supply self-contained offline discovery without a game or project.</purpose>
+  <statements>
+    <shared>Maintain separate CLI and agent references with consistent version, parameters, constraints, errors and examples. Provide facts without prescribing investigation.</shared>
+    <topics>Root is one compact screen of commands, common flags, references pointer and exit codes without duplicating any detail. Each of the eight commands has a dedicated page with syntax, options, examples and constraints that does not repeat the root. rwh --help cli, configuration or cs-scripting serves the embedded Skill reference verbatim with the version substituted; unknown topics are INVALID_ARGUMENT.</topics>
+    <parity>On a clean machine without a project or network, open --help and the help for all eight commands and the three topics. Compare options, imports, YAML fields, versions, errors and examples with the installed Skill. Repeat init twice and verify that there are no duplicates and no changes to unrelated Skills.</parity>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `RWH.Help.Text` -> root + `RWH.Help.Pages` per `RWH.Cli.Options.Command`
+* `RWH.Help.Topic` -> `Skill.cli.md` + `Skill.configuration.md` + `Skill.cs-scripting.md` | `INVALID_ARGUMENT`
+* `RWH.Help.Text` -> `{version}` => `RWH version`
+* `RWH.Help.Install` -> `Legacy` SHA-256 => `File.Delete` unchanged references
+* `RWH.Cli.Parse` -> `--help` | `--help <topic>` => `RWH.Help.Text` | `RWH.Help.Topic` -> `Console.Out`]]>
+  </codemap>
+</m-help>
