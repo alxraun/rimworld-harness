@@ -15,8 +15,33 @@ public static partial class ModManager
 
 internal static class SteamCmd
 {
-    const string Secret = "RWH_STEAM_CONFIG_BASE64";
+    const string Secret = "RWH_STEAM_CONFIG_BASE64", SecretFile = "RWH_STEAM_CONFIG_FILE";
     const string App = "294100";
+
+    // Variables that carry the imported session; never passed to SteamCMD, hooks or the game.
+    internal static readonly string[] Secrets = [Secret, SecretFile];
+
+    static Failure Invalid(string message) => new("INVALID_CONFIG", message);
+
+    // Imported config.vdf bytes, or null for a native session. Never echoes the path, value or content.
+    static byte[]? Import()
+    {
+        string? encoded = Environment.GetEnvironmentVariable(Secret), file = Environment.GetEnvironmentVariable(SecretFile);
+        // A Windows environment value is limited to 32767 characters, below a real config.vdf.
+        if (OperatingSystem.IsWindows() && encoded != null)
+            throw Invalid($"{Secret} is not supported on Windows; set {SecretFile} to the path of config.vdf.");
+        if (encoded != null && file != null)
+            throw Invalid($"Set only one of {SecretFile} and {Secret}.");
+        if (file != null)
+        {
+            try { return File.ReadAllBytes(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+            { throw Invalid($"{SecretFile} must point to a readable config.vdf."); }
+        }
+        if (encoded == null) return null;
+        try { return Convert.FromBase64String(encoded); }
+        catch (FormatException) { throw Auth(); }
+    }
 
     public static string Executable(string? argument)
     {
@@ -67,16 +92,13 @@ internal static class SteamCmd
         Action<string> log, CancellationToken ct)
     {
         string executable = Executable(steamcmd);
-        string? encoded = Environment.GetEnvironmentVariable(Secret);
+        byte[]? config = Import();
         DirectoryInfo? home = null;
         try
         {
             string? account;
-            if (encoded != null)
+            if (config != null)
             {
-                byte[] config;
-                try { config = Convert.FromBase64String(encoded); }
-                catch (FormatException) { throw Auth(); }
                 account = Account(Encoding.UTF8.GetString(config)) ?? throw Auth();
                 home = Directory.CreateTempSubdirectory("rwh-steam-");
                 if (OperatingSystem.IsWindows())
@@ -86,7 +108,11 @@ internal static class SteamCmd
                     File.Copy(executable, copy);
                     executable = copy;
                 }
-                await Invoke(executable, home, ["+quit"], ct);
+                // A fresh copy extracts and updates itself, relaunches and exits 7 (the bootstrapper's restart).
+                // Repeat to reach the relaunched installation; it reports the real result.
+                int exit;
+                for (int attempt = 0; (exit = await Invoke(executable, home, ["+quit"], ct)) != 0 && attempt < 2; attempt++) { }
+                if (exit != 0) throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {exit}). Check the SteamCMD session and network.");
                 string steam = OperatingSystem.IsWindows() ? home.FullName :
                     OperatingSystem.IsMacOS() ? Path.Combine(home.FullName, "Library", "Application Support", "Steam") :
                     Directory.Exists(Path.Combine(home.FullName, ".steam", "steam"))
@@ -109,12 +135,15 @@ internal static class SteamCmd
                 args.AddRange(["+app_update", App, "-beta", branch]);
             }
             args.AddRange(["validate", "+quit"]);
-            await Invoke(executable, home, args, ct);
+            int code = await Invoke(executable, home, args, ct);
+            if (code != 0)
+                throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {code}). Check the SteamCMD session and network.");
         }
         finally { if (home != null) Remove(home.FullName); }
     }
 
-    static async Task Invoke(string executable, DirectoryInfo? home, List<string> args, CancellationToken ct)
+    // Exit code 0 means the command succeeded; never echoes raw SteamCMD diagnostics.
+    static async Task<int> Invoke(string executable, DirectoryInfo? home, List<string> args, CancellationToken ct)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -122,7 +151,7 @@ internal static class SteamCmd
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             UseShellExecute = false, CreateNoWindow = true
         };
-        start.Environment.Remove(Secret);
+        foreach (string secret in Secrets) start.Environment.Remove(secret);
         if (home != null)
         {
             start.Environment["HOME"] = home.FullName;
@@ -158,8 +187,9 @@ internal static class SteamCmd
         }
         await Task.WhenAll(process.WaitForExitAsync(), Drain(process.StandardOutput), Drain(process.StandardError));
         ct.ThrowIfCancellationRequested();
-        if (process.ExitCode == 0 && (args.Count == 1 || success)) return;
+        if (process.ExitCode == 0 && (args.Count == 1 || success)) return 0;
         if (auth) throw Auth();
-        throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {process.ExitCode}). Check the SteamCMD session and network.");
+        // Exit 7 after a success line: the bootstrapper restarted and the relaunched SteamCMD completed the command.
+        return success && process.ExitCode == 7 ? 0 : process.ExitCode;
     }
 }

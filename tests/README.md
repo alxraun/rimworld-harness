@@ -111,9 +111,11 @@ github      single archive, digest, offline reuse, update report preserving tag
 SteamCMD    RWH_E2E_STEAMCMD > RWH_STEAMCMD_PATH > PATH
 workshop    require RWH_E2E_WORKSHOP (positive item ID) + RWH_E2E_WORKSHOP_ID (packageId)
 steam       invalid tool: DEPENDENCY_MISSING; isolated HOME: STEAM_AUTH_REQUIRED
+            imported config: FILE marker, BASE64 (Windows: INVALID_CONFIG), both, missing file
             scan stand and CLI output for generated secret marker
 download    RWH_E2E_STEAM=1 plus either an authorized session or a Steam secret
-            (RWH_STEAM_CONFIG_BASE64); otherwise download skipped
+            (RWH_STEAM_CONFIG_FILE; on Unix also RWH_STEAM_CONFIG_BASE64); otherwise
+            download skipped
 ```
 
 ## Results

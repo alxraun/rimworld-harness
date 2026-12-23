@@ -89,7 +89,8 @@ static class Help
           First init creates rwh.yaml in cwd (registering ./About/About.xml once when
           present) and adds .rwh/ to .gitignore. Re-init never rewrites the manifest,
           preserves user data and changes nothing when everything is current.
-          SteamCMD reuses an existing session or RWH_STEAM_CONFIG_BASE64; no prompts.
+          SteamCMD reuses an existing session, RWH_STEAM_CONFIG_FILE or (Unix only)
+           RWH_STEAM_CONFIG_BASE64; no prompts.
           Installs .agents/skills/rwh/ idempotently and retires only unchanged
           legacy references it bundled itself.
 

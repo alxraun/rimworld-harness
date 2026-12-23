@@ -12,8 +12,9 @@ rwh init                     # reuse source, refresh game, dependencies and skil
 Game source    explicit > last successful > RWH_GAME_PATH > local detection
                unavailable selection fails; no implicit game download
 SteamCMD       --steamcmd-path > RWH_STEAMCMD_PATH > PATH
-Steam auth     existing session or secret RWH_STEAM_CONFIG_BASE64 (Base64 config.vdf)
-               renew externally; no passwords
+Steam auth     existing session or secret RWH_STEAM_CONFIG_FILE (path to config.vdf)
+               or RWH_STEAM_CONFIG_BASE64 (Unix only: Windows limits values to 32767 chars)
+               renew externally; no passwords; never one of each
 First init     missing rwh.yaml: detect ./About/About.xml once or use empty default
 Re-init        preserve YAML, Mods, AppData and Run history
 Git            track rwh.yaml; ignore .rwh/

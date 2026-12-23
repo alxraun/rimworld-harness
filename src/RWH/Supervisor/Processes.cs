@@ -66,7 +66,7 @@ static class Processes
             bool win=OperatingSystem.IsWindows();
             var p=new ProcessStartInfo(win?Path.Combine(Environment.SystemDirectory,"cmd.exe"):"/bin/sh")
             {RedirectStandardError=true,RedirectStandardOutput=true,WorkingDirectory=Environment.CurrentDirectory};
-            p.Environment.Remove("RWH_STEAM_CONFIG_BASE64");
+            foreach(string secret in Mods.SteamCmd.Secrets) p.Environment.Remove(secret);
             if(win){p.ArgumentList.Add("/d");p.ArgumentList.Add("/s");p.ArgumentList.Add("/c");p.ArgumentList.Add(commands[i]);}
             else {p.ArgumentList.Add("-c");p.ArgumentList.Add(commands[i]);}
             string group=s.HookGroup=Guid.NewGuid().ToString("N");

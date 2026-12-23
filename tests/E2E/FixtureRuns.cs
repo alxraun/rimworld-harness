@@ -67,7 +67,7 @@ public static partial class Scenarios
             ? ["RWH_PIPE", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "USERPROFILE", "TEMP", "TMP", "PATH", "SystemRoot", "COMSPEC"]
             : ["RWH_PIPE", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "HOME", "TMPDIR", "PATH"];
         Cli.Check(platformEnv.All(env.Contains), "game environment carries the protocol and platform variables", string.Join(",", platformEnv), env);
-        Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_TEST_MARKER"), "host variables are not passed to the game", env);
+        Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_STEAM_CONFIG_FILE") && !env.Contains("RWH_TEST_MARKER"), "host variables are not passed to the game", env);
         Cli.Check(snapshot["game"]!["pid"]!.GetValue<int>() > 0 && args["pid"]!.GetValue<int>() > 0, "args.json and run.json record process ids", "both > 0", $"{args["pid"]} / {snapshot["game"]!["pid"]}");
         Cli.Note($"recorded game identity pid {snapshot["game"]!["pid"]} path {snapshot["game"]!["path"]}; fixture pid {args["pid"]}" +
             (OperatingSystem.IsWindows() ? " (AppContainer/Job)" : " (bwrap with --unshare-pid forks the game)"));
@@ -352,9 +352,10 @@ public static partial class Scenarios
         string pwd = Stand.ScenarioAt("pwd.txt"), marker = Stand.ScenarioAt("marker.txt"), names = Stand.ScenarioAt("envnames.txt"), out1 = Stand.ScenarioAt("stdout.txt");
         string portable = "echo portable-hook";
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellPwd(pwd)}\n    - {Stand.ShellEnv("RWH_TEST_MARKER", marker)}\n    - {Stand.ShellEnvNames(names)}\n    - {portable}\n  afterStop:\n    - {Stand.ShellAppend(out1, "after")}\n"));
-        string? savedMarker = Environment.GetEnvironmentVariable("RWH_TEST_MARKER"), savedSecret = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64");
+        string? savedMarker = Environment.GetEnvironmentVariable("RWH_TEST_MARKER"), savedSecret = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64"), savedFile = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_FILE");
         Environment.SetEnvironmentVariable("RWH_TEST_MARKER", "hook-marker-42");
         Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", "hook-secret-99");
+        Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", "hook-secret-file-99");
         try
         {
             await Cli.Call("run", "--", "selfexit=600", "exit=0");
@@ -366,13 +367,13 @@ public static partial class Scenarios
             // Unix writes bare names; Windows `set` writes NAME=value lines. Both yield names here.
             string[] env = File.ReadAllLines(names).Select(l => l.Trim()).Where(l => l.Length > 0)
                 .Select(l => l.Split('=', 2)[0].Trim()).Where(n => n.Length > 0).ToArray();
-            Cli.Check(env.Contains("RWH_TEST_MARKER") && !env.Contains("RWH_STEAM_CONFIG_BASE64"), "Steam secrets are removed from hook environments", env);
+            Cli.Check(env.Contains("RWH_TEST_MARKER") && !env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_STEAM_CONFIG_FILE"), "Steam secrets are removed from hook environments", env);
             string log = Stand.RwhLog();
             Cli.Check(log.Contains("beforeRun[3] stdout portable-hook", StringComparison.Ordinal) && log.Contains("beforeRun[0] exit=0", StringComparison.Ordinal) && log.Contains("afterStop[0] exit=0", StringComparison.Ordinal),
                 "rwh.log records hook output and exit codes; the portable command ran unchanged", log);
             Cli.Check(File.ReadAllText(out1).Trim() == "after", "afterStop ran", out1);
         }
-        finally { Environment.SetEnvironmentVariable("RWH_TEST_MARKER", savedMarker); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret); }
+        finally { Environment.SetEnvironmentVariable("RWH_TEST_MARKER", savedMarker); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile); }
 
         // Hook timeout: beforeRun failure prevents launch; afterStop timeout fails the Run after the game exited.
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.Sleep(10)}\n", timeouts: "  hook: 1\n"));
@@ -395,25 +396,29 @@ public static partial class Scenarios
         string secret = "e2e-secret-" + Guid.NewGuid().ToString("N");
         string marker = "e2e-marker-" + Guid.NewGuid().ToString("N");
         string hookSecret = Stand.ScenarioAt("hook-secret.txt"), hookMarker = Stand.ScenarioAt("hook-marker.txt");
-        Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellEnv("RWH_STEAM_CONFIG_BASE64", hookSecret)}\n    - {Stand.ShellEnv("RWH_TEST_MARKER", hookMarker)}\n"));
-        string? savedMarker = Environment.GetEnvironmentVariable("RWH_TEST_MARKER"), savedSecret = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64");
+        Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellEnv("RWH_STEAM_CONFIG_BASE64", hookSecret)}\n    - {Stand.ShellEnv("RWH_STEAM_CONFIG_FILE", hookSecret)}\n    - {Stand.ShellEnv("RWH_TEST_MARKER", hookMarker)}\n"));
+        string? savedMarker = Environment.GetEnvironmentVariable("RWH_TEST_MARKER"), savedSecret = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64"), savedFile = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_FILE");
         Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", secret);
+        Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", secret);
         Environment.SetEnvironmentVariable("RWH_TEST_MARKER", marker);
         try
         {
             var run = await Cli.Call("run");
             Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
-            var exec = await Cli.Call("exec", "Console.WriteLine(Environment.GetEnvironmentVariable(\"RWH_STEAM_CONFIG_BASE64\") ?? \"none\");");
-            Cli.Equal("none" + Stand.Nl, (string?)exec["stdout"], "the game process does not see the secret");
+            var exec = await Cli.Call("exec", "Console.WriteLine(string.Join(\"|\", new[] { Environment.GetEnvironmentVariable(\"RWH_STEAM_CONFIG_BASE64\"), Environment.GetEnvironmentVariable(\"RWH_STEAM_CONFIG_FILE\") }.Select(v => string.IsNullOrEmpty(v) ? \"none\" : v)));");
+            Cli.Equal("none|none" + Stand.Nl, (string?)exec["stdout"], "the game process does not see the secret or its path");
             await Cli.Call("stop");
         }
-        finally { Environment.SetEnvironmentVariable("RWH_TEST_MARKER", savedMarker); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret); }
+        finally { Environment.SetEnvironmentVariable("RWH_TEST_MARKER", savedMarker); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile); }
         var access = Stand.Access()!;
         Cli.Check(access["secret"] == null && access["marker"] == null, "neither the secret nor other host variables reach the game environment", access);
         string[] env = Stand.Args()["env"]!.AsArray().Select(e => (string)e!).ToArray();
-        Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_TEST_MARKER"), "secret variable names are absent from the game environment", env);
+        Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_STEAM_CONFIG_FILE") && !env.Contains("RWH_TEST_MARKER"), "secret variable names are absent from the game environment", env);
         string hs = File.ReadAllText(hookSecret).Trim();
-        Cli.Check(hs.EndsWith("RWH_STEAM_CONFIG_BASE64=", StringComparison.Ordinal) || hs.EndsWith("RWH_STEAM_CONFIG_BASE64", StringComparison.Ordinal), "hooks do not receive the secret", "empty value", hs);
+        // Both hooks write the same file (each overwrites or appends): every recorded value is empty.
+        string[] hookValues = hs.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Cli.Check(hookValues.Length is >= 1 and <= 2 && hookValues.All(v => v.EndsWith("RWH_STEAM_CONFIG_BASE64=", StringComparison.Ordinal) || v.EndsWith("RWH_STEAM_CONFIG_BASE64", StringComparison.Ordinal)
+            || v.EndsWith("RWH_STEAM_CONFIG_FILE=", StringComparison.Ordinal) || v.EndsWith("RWH_STEAM_CONFIG_FILE", StringComparison.Ordinal)), "hooks do not receive the secret or its path", "empty values", hs);
         Cli.Check(File.ReadAllText(hookMarker).Trim().EndsWith("RWH_TEST_MARKER=" + marker, StringComparison.Ordinal), "hooks do receive ordinary host variables", marker, File.ReadAllText(hookMarker));
         int files = 0;
         foreach (string path in Directory.EnumerateFiles(Stand.At(".rwh"), "*", SearchOption.AllDirectories))

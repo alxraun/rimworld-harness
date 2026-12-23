@@ -287,7 +287,7 @@ public static class External
         if (steamcmd == null) { Skip("SteamCMD not found: set RWH_E2E_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
 
         // Isolated HOME: no native session and no imported config means no download attempt at all.
-        string? savedHome = Opt("HOME"), savedSecret = Opt("RWH_STEAM_CONFIG_BASE64");
+        string? savedHome = Opt("HOME"), savedSecret = Opt("RWH_STEAM_CONFIG_BASE64"), savedFile = Opt("RWH_STEAM_CONFIG_FILE");
         string home = At("external-home");
         Directory.CreateDirectory(home);
         var temps = Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*");
@@ -295,8 +295,20 @@ public static class External
         {
             Environment.SetEnvironmentVariable("HOME", home);
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
             Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
             Cli.Require(GameVersion() == version, "refused authorization keeps the working installation");
+
+            // Import settings: Windows refuses BASE64; both sources and an unreadable file are INVALID_CONFIG everywhere.
+            string missingFile = At("no-such-config.vdf");
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", "bm90IGEgc2Vzc2lvbg==");
+            if (OperatingSystem.IsWindows()) Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", missingFile);
+            Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
+            Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
+            Cli.Require(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "refused import settings attempt no download");
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
 
             // Imported test config with a marker account: SteamCMD rejects it, RWH never persists or prints it.
             string account = "rwhmarker" + Guid.NewGuid().ToString("N");
@@ -304,23 +316,33 @@ public static class External
                 $"\t\t\t\t\"Accounts\"\n\t\t\t\t{{\n\t\t\t\t\t\"{account}\"\n\t\t\t\t\t{{\n\t\t\t\t\t}}\n\t\t\t\t}}\n" +
                 $"\t\t\t\t\"ConnectCache\"\n\t\t\t\t{{\n\t\t\t\t\t\"{account}\"\n\t\t\t\t\t\"0\"\n\t\t\t\t}}\n\t\t\t}}\n\t\t}}\n\t}}\n}}\n";
             string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(config));
-            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", encoded);
-            Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
-            NoSecret(encoded, config, account);
-            Cli.Require(!Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*").Except(temps).Any(),
-                "temporary SteamCMD home is removed");
-            Cli.Require(GameVersion() == version && JsonNode.Parse(Text(".rwh/state/source.json"))?["kind"]?.GetValue<string>() != "steamcmd",
-                "refused authorization keeps the previous source and installation");
+            string markerFile = At("external-config.vdf");
+            File.WriteAllBytes(markerFile, Encoding.UTF8.GetBytes(config));
+            // FILE on every OS, then BASE64 where a Windows environment value could not carry it.
+            foreach (bool fromFile in OperatingSystem.IsWindows() ? new[] { true } : new[] { true, false })
+            {
+                if (fromFile) Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", markerFile);
+                else Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", encoded);
+                Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
+                NoSecret(encoded, config, account, markerFile);
+                Cli.Require(!Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*").Except(temps).Any(),
+                    "temporary SteamCMD home is removed");
+                Cli.Require(GameVersion() == version && JsonNode.Parse(Text(".rwh/state/source.json"))?["kind"]?.GetValue<string>() != "steamcmd",
+                    "refused authorization keeps the previous source and installation");
+                Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
+                Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
+            }
         }
         finally
         {
             Environment.SetEnvironmentVariable("HOME", savedHome);
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret);
+            Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile);
         }
 
         if (Opt("RWH_E2E_STEAM") != "1")
         {
-            Skip("set RWH_E2E_STEAM=1 with an authorized SteamCMD session or RWH_STEAM_CONFIG_BASE64 to download RimWorld");
+            Skip("set RWH_E2E_STEAM=1 with an authorized SteamCMD session or RWH_STEAM_CONFIG_FILE (Unix: or RWH_STEAM_CONFIG_BASE64) to download RimWorld");
             return;
         }
         // Authorized download of the full game into the stand.
@@ -332,7 +354,7 @@ public static class External
         JsonObject again = Call("init");
         Cli.Require((string?)again["source"] == "steamcmd" && again["changed"] is JsonArray { Count: 0 } && GameVersion() == downloaded,
             $"saved SteamCMD source is reused without --source: {again}");
-        NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"));
+        NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"), Opt("RWH_STEAM_CONFIG_FILE"));
         Console.WriteLine($"PASS steam {downloaded}");
     }
 }

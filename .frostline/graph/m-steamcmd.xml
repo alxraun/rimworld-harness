@@ -3,14 +3,16 @@
   <purpose>Use SteamCMD on the host for the game and Workshop.</purpose>
   <statements>
     <executable>Find SteamCMD independently of the game source selection via --steamcmd-path, then RWH_STEAMCMD_PATH, then steamcmd in PATH. Do not replace an explicit invalid setting with a fallback. Require the tool only when needed.</executable>
-    <session>Locally and in CI, use an existing session or import config.vdf from RWH_STEAM_CONFIG_BASE64. Do not accept a Steam password. The user performs authorization and its refresh; return STEAM_AUTH_REQUIRED when needed.</session>
-    <secrecy>Do not store the secret value or decoded content in RWH metadata, logs or responses. Do not pass them to the game or hooks.</secrecy>
+    <session>Locally and in CI, use an existing session or import config.vdf from the file named by RWH_STEAM_CONFIG_FILE on any OS, or from RWH_STEAM_CONFIG_BASE64 on Unix only: a Windows environment value cannot carry a real config.vdf, so refuse it with INVALID_CONFIG there and when both are set. Do not accept a Steam password. The user performs authorization and its refresh; return STEAM_AUTH_REQUIRED when needed.</session>
+    <secrecy>Do not store the secret value, its path or decoded content in RWH metadata, logs or responses. Do not pass them to the game, hooks or the SteamCMD child.</secrecy>
     <verify-secret>Verify tool selection priorities independently of the game. With a test marker, verify that there is no leakage into files, processes or output streams.</verify-secret>
   </statements>
   <codemap>
   <![CDATA[
 * `RWH.Mods.SteamCmd.Executable` -> `--steamcmd-path` | `RWH_STEAMCMD_PATH` | `PATH` -> `steamcmd`
-* `RWH.Mods.SteamCmd.Run` -> `RWH_STEAM_CONFIG_BASE64` -> `config.vdf` -> `STEAM_AUTH_REQUIRED`
+* `RWH.Mods.SteamCmd.Run` -> `RWH.Mods.SteamCmd.Import` -> `RWH_STEAM_CONFIG_FILE` | `RWH_STEAM_CONFIG_BASE64` -> `config.vdf` -> `STEAM_AUTH_REQUIRED`
+* `RWH.Mods.SteamCmd.Import` -> `IsWindows` + `RWH_STEAM_CONFIG_BASE64` | `RWH_STEAM_CONFIG_FILE` + `RWH_STEAM_CONFIG_BASE64` | unreadable => `INVALID_CONFIG`
+* `RWH.Mods.SteamCmd.Invoke` | `RWH.Supervisor.Processes.Hooks` | `RWH.Sandbox.Windows.Hook` -> `RWH.Mods.SteamCmd.Secrets` => removed from child environment
 * `RWH.Mods.ModManager.InstallGame` -> `RWH.Mods.SteamCmd.Run` -> `+app_update 294100` -> `.rwh/game/Incoming`
 * `RWH.Mods.Workshop.Fetch` -> `RWH.Mods.SteamCmd.Run` -> `+workshop_download_item 294100`]]>
   </codemap>

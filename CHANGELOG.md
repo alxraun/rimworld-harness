@@ -7,6 +7,21 @@ section of the released version as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- SteamCMD import from `RWH_STEAM_CONFIG_FILE` (path to `config.vdf`) on every platform.
+
+### Changed
+
+- `RWH_STEAM_CONFIG_BASE64` is refused on Windows with `INVALID_CONFIG`: a Windows
+  environment value cannot carry a real `config.vdf`. Setting both variables is
+  `INVALID_CONFIG` everywhere.
+
+### Fixed
+
+- SteamCMD import on Windows: a fresh copy updates itself and exits 7 on its first
+  run; RWH now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`.
+
 ## [0.1.0] - 2026-12-22
 
 First public release.

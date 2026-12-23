@@ -27,7 +27,7 @@ internal static unsafe partial class Windows
             var error = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
             try
             {
-                start.Environment.Remove("RWH_STEAM_CONFIG_BASE64");
+                foreach(string secret in Mods.SteamCmd.Secrets) start.Environment.Remove(secret);
                 var process = Spawn(start, group, 0, output.ClientSafePipeHandle.DangerousGetHandle(),
                     error.ClientSafePipeHandle.DangerousGetHandle());
                 output.DisposeLocalCopyOfClientHandle();
