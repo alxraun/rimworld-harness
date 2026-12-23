@@ -12,7 +12,7 @@ public static partial class Scenarios
 {
     static string Core => "ludeon.rimworld";
     static string Runtime => "rwh.runtime";
-    static string[] GameArgs => ["-savedatafolder=../AppData"];
+    static string[] GameArgs => Stand.Headless ? ["-savedatafolder=../AppData", "-Headless"] : ["-savedatafolder=../AppData"];
 
     static void EqualMods(string[] expected, JsonNode? actual, string description) =>
         Cli.Equal(string.Join(",", expected), string.Join(",", actual?.AsArray().Select(x => (string?)x) ?? []), description);
@@ -437,6 +437,8 @@ public static partial class Scenarios
     public static async Task IsolationAccess()
     {
         await Cli.InitFixture();
+        // init's own manifest has no game section; a display would render the fixture.
+        if (Stand.Headless) Stand.Manifest(Stand.Yaml());
         Stand.WriteScenario("control.txt", "control-content");
         string control = Stand.ScenarioAt("control.txt");
         string tempMarker = Stand.Write(".rwh/game/AppData/Temp/persist.txt", "temp");
@@ -550,7 +552,8 @@ public static partial class Scenarios
     public static async Task IsolationDisplayRefusal()
     {
         await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml());
+        // Rendered on purpose: the refusals under test precede any -Headless exemption.
+        Stand.Manifest(Stand.Yaml(game: "  args: []\n"));
         if (!OperatingSystem.IsLinux()) { Cli.Skip("Linux display preflight is verified on Linux only"); return; }
         string? savedDisplay = Environment.GetEnvironmentVariable("DISPLAY");
         string? savedWayland = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY");
@@ -670,11 +673,13 @@ public static partial class Scenarios
     public static async Task RunArgs()
     {
         await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml(game: "  args:\n    - -NoWindow\n    - delay=0\n"));
+        // The first game argument is arbitrary to the ordering under test; -NoWindow needs a display.
+        string first = Stand.Headless ? "-Headless" : "-NoWindow";
+        Stand.Manifest(Stand.Yaml(game: $"  args:\n    - {first}\n    - delay=0\n"));
         var run = await Cli.Call("run", "--", "extra arg", "-quicktest", "-ping");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
         var args = Stand.Args();
-        Cli.Equal("-savedatafolder=../AppData|-NoWindow|delay=0|extra arg|-quicktest|-ping", string.Join('|', args["args"]!.AsArray().Select(a => (string?)a)), "game.args then literal -- arguments in order, savedatafolder first");
+        Cli.Equal($"-savedatafolder=../AppData|{first}|delay=0|extra arg|-quicktest|-ping", string.Join('|', args["args"]!.AsArray().Select(a => (string?)a)), "game.args then literal -- arguments in order, savedatafolder first");
         Cli.Note($"recorded game identity pid {Stand.Run()!["game"]!["pid"]}; fixture pid {args["pid"]}");
         var access = Stand.Access()!;
         string install = Path.TrimEndingDirectorySeparator(Stand.At(".rwh/game/RimWorld"));

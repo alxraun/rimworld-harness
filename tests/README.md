@@ -35,8 +35,9 @@ all   A B C
 
 ```text
 Linux sandbox    bwrap + user namespaces; isolation/refusal needs /usr/bin/setsid
-Display          unset DISPLAY and WAYLAND_DISPLAY for fixture/headless if sockets
-                 unavailable (SANDBOX_UNAVAILABLE); isolation/display-refusal sets both
+Display          with neither DISPLAY nor WAYLAND_DISPLAY set (Unix) the fixture runs
+                 -Headless through its default manifest; a display keeps it rendered.
+                 isolation/display-refusal is always rendered and sets both variables
 .NET mutexes     writable $XDG_RUNTIME_DIR/.dotnet/shm; redirect XDG_RUNTIME_DIR if needed
 Ctrl+C           exit 130 checked on Unix; Windows records notes
 Windows VM       SSH is session 0 without a desktop: the sandboxed fixture dies with

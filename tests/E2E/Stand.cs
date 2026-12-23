@@ -72,11 +72,19 @@ public static class Stand
         return yaml;
     }
 
+    // The fixture opens no window. On Unix without DISPLAY and WAYLAND_DISPLAY (CI, agent sandboxes
+    // with no X socket) it runs -Headless; the default manifest is unchanged on a display, where the
+    // rendered sandbox path stays covered, as does isolation/display-refusal (rendered on purpose).
+    public static bool Headless => !OperatingSystem.IsWindows() &&
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) &&
+        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+
     // Minimal valid manifest with optional sections; each section is a YAML fragment indented by the caller.
     public static string Yaml(string game = "", string mods = "", string profiles = "  default: []\n", string hooks = "",
         string timeouts = "", string runs = "", string extra = "")
     {
         var text = new StringBuilder();
+        if (game == "" && Headless) game = "  args: [-Headless]\n";
         if (game != "") text.Append("game:\n").Append(game);
         if (mods != "") text.Append("mods:\n").Append(mods);
         text.Append("profiles:\n").Append(profiles);
