@@ -190,44 +190,38 @@ failure       DPA_CLEANUP_FAILED if cleanup unconfirmed
 
 ## Lib
 
-Helper modules shipped with this Skill as `.agents/skills/rwh/lib/*.csx`. Each file is one `static class`, references only Verse, RimWorld and UnityEngine, keeps no state between exec and loads nothing on its own. Load every module the script uses, by path relative to the script (invocation directory for an argument and stdin, containing directory for `--file`):
+`.agents/skills/rwh/lib/*.csx`: one `static class` per file, no state between exec. Load what the script uses; the path is relative to the script like any `#load`.
 
 ```csharp
 #load ".agents/skills/rwh/lib/RwhGame.csx"
 #load ".agents/skills/rwh/lib/RwhTime.csx"
 
-var map = await RwhGame.Start();   // new Flat map, paused
-await RwhTime.Step(60);            // exactly 60 ticks
+var map = await RwhGame.Start();   // Flat map, paused
+await RwhTime.Step(60);
 ```
 
 ```text
-modules    RwhTime, RwhGame, RwhPawns, RwhThings, RwhSnapshot, RwhInput, RwhScreen
-naming     Rwh* classes only in the global namespace; auxiliary types nest inside their class
-kernel     Rwh.* stays; the lib never duplicates it: RwhInput is map cells, Rwh.Mouse screen pixels
-pause      after every mutating member the game is paused; time moves only via Step, Play, Run
-errors     kernel codes propagate unchanged (CAPABILITY_UNAVAILABLE under -Headless);
-           argument failures are ArgumentException surfaced as SCRIPT_ERROR with the message
-fork       copy a module into another Skill and edit it there; init rewrites lib/
+modules    RwhTime RwhGame RwhPawns RwhThings RwhSnapshot RwhInput RwhScreen
+cells      RwhInput and RwhScreen take IntVec3 cells; Rwh.Mouse stays pixels
+pause      every member leaves the game paused; time moves only via Step, Play, Run
+errors     an argument failure is ArgumentException surfaced as SCRIPT_ERROR with the message; kernel codes pass through
 ```
 
 ### RwhTime
 
 ```csharp
-void Pause();                                   // idempotent, works during fades
-Task Step(int ticks);                           // exact: one DoSingleTick per frame, paused
+void Pause();
+Task Step(int ticks);                     // exact, one DoSingleTick per frame, about Normal speed
 Task<Result> Play(int maxTicks, Func<bool> until = null, TimeSpeed speed = TimeSpeed.Normal, int checkEvery = 50);
-IDisposable Run(TimeSpeed speed = TimeSpeed.Normal); // unpauses; Dispose pauses, also on exception
-string Cause();                                 // what forces a pause right now, or null
+IDisposable Run(TimeSpeed speed = TimeSpeed.Normal); // unpauses, Dispose pauses
+string Cause();                           // what forces a pause now, or null
 int Tick { get; }  int Frame { get; }  TimeSpeed Speed { get; }  bool Paused { get; }
 record Result(bool Reached, int Ticks, string StalledBy = null);
 ```
 
 ```text
-Step       exact and slow, about Normal speed; no speed parameter
-Play       fast and approximate: runs at speed, evaluates until every checkEvery ticks,
-           stops at maxTicks, re-pauses in finally; Ticks is the actual count
-StalledBy  a forced pause (dialog, letter, long event) ends Play with the cause:
-           window type name, LongEvent or TilePicker; null when not stalled
+Play       fast, approximate: until is evaluated every checkEvery ticks, stops at maxTicks; Ticks is the actual count
+StalledBy  a force-pausing window, LongEvent or TilePicker ends Play early with its name; null when not stalled
 Run        using (RwhTime.Run(TimeSpeed.Ultrafast)) { await Rwh.WaitTicks(30); }
 ```
 
@@ -235,72 +229,61 @@ Run        using (RwhTime.Run(TimeSpeed.Ultrafast)) { await Rwh.WaitTicks(30); }
 
 ```csharp
 Task<Map> Start(RwhGame.MapKind kind = RwhGame.MapKind.Flat, int? seed = null, IntVec2? size = null, bool incidents = false);
-Task<Map> Load(string save = null);             // null: newest save
+Task<Map> Load(string save = null);       // null: newest
 void Save(string name);
-IReadOnlyList<string> Saves { get; }            // newest first
-void ExitToMenu();                              // no save; closing the game is rwh stop
-enum RwhGame.MapKind { Flat, Natural }          // nested in RwhGame
+IReadOnlyList<string> Saves { get; }      // newest first
+void ExitToMenu();
+enum RwhGame.MapKind { Flat, Natural }
 ```
 
 ```text
-Flat       64x64 bare walkable soil, no colonists, plants or animals; the RwhFlat
-           generator (one vanilla step: the start spot) and RwhBarren biome are registered in DefDatabase
-           (process-wide, idempotent)
-Natural    vanilla Base_Player terrain, rocks, plants and wildlife; no colonists
-seed       world seed and tile choice are deterministic; same seed, same map
-incidents  false keeps the storyteller quiet (DebugSettings.enableStoryteller, process-wide)
-Start      replaces a running game (disposed, not saved); returns once the map exists and is paused
-Load       registers the Flat generator and restores the barren biome, so a Flat save loads
-           without a prior Start; argument errors are thrown synchronously
-Save       synchronous; throws IOException when the file was not written (see Player.log)
+Flat       64x64 soil, nothing on it; RwhFlat generator and RwhBarren biome registered in DefDatabase
+Natural    vanilla Base_Player map, no colonists
+seed       same seed, same map; incidents false silences the storyteller (DebugSettings.enableStoryteller)
+Start      replaces a running game unsaved; a Flat save loads without a prior Start
+Save       throws IOException when the file was not written (see Player.log)
 ```
 
 ### RwhPawns
 
 ```csharp
-IReadOnlyList<Pawn> List();                     // player colonists spawned on the map
-Pawn Get(string nameOrId);                      // LabelShort, full name or id; lists candidates on error
-string Info(Pawn pawn);                         // job, queue, carry, inventory, mood, hediffs, work
-string Info(IEnumerable<Pawn> pawns);           // one line each: name, id, pos, downed, job
-Pawn Spawn(PawnKindDef kind = null, IntVec3 cell = default, Faction faction = null); // null: Colonist, player
-void Remove(Pawn pawn);                         // destroy
-void Heal(Pawn pawn);                           // removes every hediff, refreshes work disables
-void SetWork(Pawn pawn, WorkTypeDef work, int priority); // 1 highest, 0 disables; enables manual priorities; throws when incapable
-Job NextJob<TJobGiver>(Pawn pawn) where TJobGiver : ThinkNode_JobGiver, new(); // query, nothing starts
-void SetJob(Pawn pawn, Job job);                // start now; current job and queue dropped
-void ClearJob(Pawn pawn);                       // end job and queue; idle until the AI decides again
+IReadOnlyList<Pawn> List();               // player colonists on the map
+Pawn Get(string nameOrId);                // LabelShort, full name or id; an error lists candidates
+string Info(Pawn pawn);                   // job, queue, carry, inventory, mood, hediffs, work
+string Info(IEnumerable<Pawn> pawns);     // one line each
+Pawn Spawn(PawnKindDef kind = null, IntVec3 cell = default, Faction faction = null); // Colonist of the player
+void Remove(Pawn pawn);
+void Heal(Pawn pawn);
+void SetWork(Pawn pawn, WorkTypeDef work, int priority); // 1 highest, 0 off; turns on manual priorities; throws when incapable
+Job NextJob<TJobGiver>(Pawn pawn) where TJobGiver : ThinkNode_JobGiver, new(); // query only, nothing starts
+void SetJob(Pawn pawn, Job job);          // current job and queue dropped
+void ClearJob(Pawn pawn);                 // job and queue ended
 ```
 
 ```text
-NextJob    e.g. RwhPawns.NextJob<JobGiver_Haul>(pawn): null when the giver has no job
-           (JobGiver_Haul needs a stockpile); the current job is untouched
-other factions   map.mapPawns.AllPawnsSpawned
+NextJob    RwhPawns.NextJob<JobGiver_Haul>(pawn) is null without a stockpile; other factions: map.mapPawns.AllPawnsSpawned
 ```
 
 ### RwhThings
 
 ```csharp
 Thing Spawn(ThingDef def, IntVec3 cell, int count = 1, ThingDef stuff = null, Rot4? rotation = null);
-Thing Spawn(string defName, IntVec3 cell, int count = 1, string stuff = null, Rot4? rotation = null);
-void Remove(Thing thing);                       // despawn and destroy
+Thing Spawn(string defName, IntVec3 cell, int count = 1, string stuff = null, Rot4? rotation = null); // close matches on a miss
+void Remove(Thing thing);
 IEnumerable<Thing> Find(string defName = null, IntVec3? cell = null, ThingDef def = null); // spawned only
-Thing Get(int thingId);                         // also inside inventories, carry slots and building containers
-IEnumerable<Thing> Held();                      // everything not on the map grid
-string Info(Thing thing);                       // id, def, stuff, count, pos, rot, spawned, holder, forbidden, reserved
+Thing Get(int thingId);                   // also inside inventories, carry slots and building containers
+IEnumerable<Thing> Held();                // everything off the grid
+string Info(Thing thing);                 // id, def, stuff, count, pos, rot, spawned, holder, forbidden, reserved
 ```
 
 ```csharp
 var steel = RwhThings.Spawn(ThingDefOf.Steel, pawn.Position + new IntVec3(2, 0, 0), 75);
-var same = RwhThings.Get(steel.thingIDNumber);  // next exec: same stack, also once carried
-Console.WriteLine(RwhThings.Info(same));
+var same = RwhThings.Get(steel.thingIDNumber);  // next exec, also once carried
 ```
 
 ```text
-Spawn      count above the def's stack limit throws instead of clamping; pawn defs are
-           rejected with a hint to RwhPawns.Spawn; unknown def names list close matches
-Find       Find("Steel", cell: c) re-identifies a stack across exec; null filters are ignored
-Get        Info prints the id; a hauled stack stays reachable by id
-move       never assign thing.Position (the thing grid desyncs silently): Remove and Spawn again
+Spawn      count above the stack limit throws; pawn defs point to RwhPawns.Spawn
+move       never thing.Position = (the thing grid desyncs silently): Remove and Spawn again
 ```
 
 ### RwhSnapshot
@@ -313,34 +296,31 @@ record Change(int Id, string Def, ChangeKind Kind, string From, string To, bool 
 ```
 
 ```text
-Take       spawned things, things held by pawns and buildings, and pawns of the map; valid for this exec
-Diff       only changed entries, start against end, one per thing or pawn; empty list: nothing changed
-priority   Holder, Count, Forbidden, Downed, Job, Moved: a hauled stack is a Holder change, not Removed,
-           and pawn movement or job switches never mask a decisive field
-IsPawn     pawn movement and job switches are the ambient noise; filter with Where(c => !c.IsPawn)
-usage      var before = RwhSnapshot.Take(); ...; foreach (var c in RwhSnapshot.Diff(before)) Console.WriteLine(c);
+Take       spawned and held things and pawns of the map; the Token is valid for this exec
+RwhSnapshot.Diff  only changed entries, one per thing or pawn, by priority Holder, Count, Forbidden, Downed, Job, Moved:
+           a hauled stack is Holder, not Removed; empty list: nothing changed
+IsPawn     pawn movement and job switches; filter with Where(c => !c.IsPawn)
 ```
 
 ### RwhInput and RwhScreen
 
 ```csharp
-// RwhInput: map cells, kernel Rwh.Mouse stays the pixel form
+// RwhInput
 Task Click(IntVec3 cell, MouseButton button = MouseButton.Left);
 Task Drag(IntVec3 from, IntVec3 to);
 Task Hover(IntVec3 cell);
 
 // RwhScreen
-void Jump(IntVec3 cell);                        // center the camera
+void Jump(IntVec3 cell);
 Task<string> Shot(IntVec3? cell = null, IntVec2? size = null, string fileName = null); // crop of size pixels, default 3 cells
 ```
 
 ```csharp
-RwhScreen.Jump(cell);                      // center the camera on the cell
-await RwhInput.Click(cell);                // next frame shows the result
-Console.WriteLine(await RwhScreen.Shot(cell)); // crop around it
+RwhScreen.Jump(cell);
+await RwhInput.Click(cell);
+Console.WriteLine(await RwhScreen.Shot(cell));
 ```
 
 ```text
-rendering   Click, Drag, Hover and Shot need frames: CAPABILITY_UNAVAILABLE under -Headless; Jump works
-fileName    basename under the Run's screenshots directory; returns the project-relative path
+Headless   Click, Drag, Hover and Shot: CAPABILITY_UNAVAILABLE; Jump works
 ```
