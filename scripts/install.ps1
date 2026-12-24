@@ -15,7 +15,7 @@ irm https://raw.githubusercontent.com/alxraun/rimworld-harness/main/scripts/inst
 .EXAMPLE
 .\install.ps1 -Version v0.1.0
 .EXAMPLE
-.\install.ps1 -InstallDir 'D:\Tools\RWH'
+.\install.ps1 -InstallDir 'D:\Tools\Rwh'
 .EXAMPLE
 .\install.ps1 -Uninstall
 
@@ -25,6 +25,7 @@ param(
     [string]$Version = '',
     [string]$InstallDir = '',
     [string]$Repo = '',
+    [switch]$NoPathUpdate,
     [switch]$Uninstall,
     [switch]$Help
 )
@@ -46,12 +47,13 @@ function Stage([string]$Label) { Write-Host ("{0,-26} " -f $Label) -NoNewline }
 
 try {
     if ($Help) {
-        Say 'usage: .\install.ps1 [-Version VERSION] [-InstallDir DIR] [-Repo OWNER/NAME] [-Uninstall] [-Help]'
+        Say 'usage: .\install.ps1 [-Version VERSION] [-InstallDir DIR] [-Repo OWNER/NAME] [-NoPathUpdate] [-Uninstall] [-Help]'
         Say ''
         Say '  -Version VERSION   release tag to install (v0.1.0 or 0.1.0); default: latest stable'
-        Say '  -InstallDir DIR    target directory, default %LOCALAPPDATA%\Programs\RWH'
+        Say '  -InstallDir DIR    target directory, default %LOCALAPPDATA%\Programs\Rwh'
         Say '  -Repo OWNER/NAME   GitHub repository, default $env:RWH_REPO or alxraun/rimworld-harness'
         Say '  -Uninstall         remove the binary, the user PATH entry and the directory if empty'
+        Say '  -NoPathUpdate      leave the user PATH unchanged; run rwh by its full path'
         Say '  -Help              this text'
         Say ''
         Say 'Re-running the installer updates RWH; an older -Version downgrades.'
@@ -66,7 +68,7 @@ try {
     if ($Repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { Stop-Install "invalid repository '$Repo' (expected OWNER/NAME)" 2 }
     if (-not $InstallDir) {
         if (-not $env:LOCALAPPDATA) { Stop-Install 'LOCALAPPDATA is not set; pass -InstallDir' }
-        $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\RWH'
+        $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Rwh'
     }
 
     # ---------------------------------------------------------------- uninstall
@@ -89,19 +91,22 @@ try {
         }
         Write-Host 'OK'
         # The registry edit preserves the value kind and %VAR% entries (see install below).
-        $key = Get-Item 'HKCU:\Environment'
-        $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $userPath = ''
+        if (-not $NoPathUpdate) {
+            $key = Get-Item 'HKCU:\Environment'
+            $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        }
         if ($userPath) {
             $kind = 'ExpandString'
             try { $kind = $key.GetValueKind('Path') } catch { }
             $kept = @($userPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ine $InstallDir.TrimEnd('\') })
             if ($kept.Count -lt @($userPath -split ';' | Where-Object { $_ }).Count) {
                 Set-ItemProperty -Path 'HKCU:\Environment' -Name 'Path' -Value ($kept -join ';') -Type $kind
-                if (-not ('RWH.Install.Native' -as [type])) {
-                    Add-Type -Namespace RWH.Install -Name Native -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+                if (-not ('Rwh.Install.Native' -as [type])) {
+                    Add-Type -Namespace Rwh.Install -Name Native -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
                 }
                 $result = [UIntPtr]::Zero
-                [void][RWH.Install.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+                [void][Rwh.Install.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
                 Say "note: removed $InstallDir from the user PATH. Open a new terminal for it to take effect."
             }
         }
@@ -211,17 +216,22 @@ try {
         # would expand %VAR% entries of the user PATH into literal paths.
         $key = Get-Item 'HKCU:\Environment'
         $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-        $kind = 'ExpandString'
-        try { if ($userPath) { $kind = $key.GetValueKind('Path') } } catch { }
         $entries = @($userPath -split ';' | Where-Object { $_ })
         if (-not ($entries | Where-Object { $_.TrimEnd('\') -ieq $InstallDir.TrimEnd('\') })) {
+            if ($NoPathUpdate) {
+                Say ''
+                Say "note: $InstallDir is not on PATH; run rwh by its full path: $target"
+                return
+            }
+            $kind = 'ExpandString'
+            try { if ($userPath) { $kind = $key.GetValueKind('Path') } } catch { }
             $newPath = if ($userPath) { $userPath.TrimEnd(';') + ';' + $InstallDir } else { $InstallDir }
             Set-ItemProperty -Path 'HKCU:\Environment' -Name 'Path' -Value $newPath -Type $kind
-            if (-not ('RWH.Install.Native' -as [type])) {
-                Add-Type -Namespace RWH.Install -Name Native -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
+            if (-not ('Rwh.Install.Native' -as [type])) {
+                Add-Type -Namespace Rwh.Install -Name Native -MemberDefinition '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);'
             }
             $result = [UIntPtr]::Zero
-            [void][RWH.Install.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+            [void][Rwh.Install.Native]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
             Say ''
             Say "note: added $InstallDir to the user PATH. Open a new terminal for it to take effect."
         }

@@ -11,9 +11,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.Cache` -> `.rwh/mods/<packageId>/` -> `RWH.Mods.Entry` -> `.rwh/state/mods.json`
-* `RWH.Mods.Cache.Publish` -> `RWH.Mods.Publication` -> `backup` -> `rename`
-* `RWH.Mods.ModManager.Recover` -> `RWH.Mods.Cache` => `RWH.Mods.Cache.Matches`
-* `RWH.Mods.Entry.Matches` -> `source` + `version` + `sha256` => `reuse`]]>
+* `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.Cache` -> `.rwh/mods/<packageId>/` -> `Rwh.Mods.Entry` -> `.rwh/state/mods.json`
+* `Rwh.Mods.Cache.Publish` -> `Rwh.Mods.Publication` -> `backup` -> `rename`
+* `Rwh.Mods.ModManager.Recover` -> `Rwh.Mods.Cache` => `Rwh.Mods.Cache.Matches`
+* `Rwh.Mods.Entry.Matches` -> `source` + `version` + `sha256` => `reuse`]]>
   </codemap>
 </m-mod-storage>

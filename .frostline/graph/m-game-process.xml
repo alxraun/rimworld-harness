@@ -8,9 +8,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch` -> `Process`
-* `RWH.Supervisor.Processes.Start` -> `RunState.GamePipe` + `RWH_TOKEN` + `RWH_GROUP` + `RWH_DIRECTORY` -> `start.Environment`
-* `RWH.Supervisor.Owner.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
-* `RWH.Supervisor.Processes.Kill` -> `Process.Id` => `RunState.Forced` == `true`]]>
+* `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch` -> `Process`
+* `Rwh.Supervisor.Processes.Start` -> `RunState.GamePipe` + `RWH_TOKEN` + `RWH_GROUP` + `RWH_DIRECTORY` -> `start.Environment`
+* `Rwh.Supervisor.Owner.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
+* `Rwh.Supervisor.Processes.Kill` -> `Process.Id` => `RunState.Forced` == `true`]]>
   </codemap>
 </m-game-process>

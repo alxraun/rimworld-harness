@@ -8,11 +8,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Cli.Main` -> `RWH.Cli.Parse` -> `RWH.Workspace.Locate` -> `RWH.Supervisor.Client.Control` | `RWH.Workspace.Init` | `RWH.Mods.ModManager.Update` | `RWH.Cli.Maintain`
-* `RWH.Cli.Main` -> `RWH.Cli.Error` -> `Console.Error`
-* `RWH.Help.Text` -> compact root + one dedicated page per command
-* `RWH.Help.Topic` -> `Skill/references/cli.md` + `configuration.md` + `cs-scripting.md`
-* `RWH.Help.Install` -> `.agents/skills/rwh` -> `Skill/SKILL.md` + `Skill/references/*.md`
-* `RWH.Cli.Options` -> `RWH.Configuration.Failure` | `RWH.Supervisor.Client.Exec`]]>
+* `Rwh.Cli.Main` -> `Rwh.Cli.Parse` -> `Rwh.Workspace.Locate` -> `Rwh.Supervisor.Client.Control` | `Rwh.Workspace.Init` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
+* `Rwh.Cli.Main` -> `Rwh.Cli.Error` -> `Console.Error`
+* `Rwh.Help.Text` -> compact root + one dedicated page per command
+* `Rwh.Help.Topic` -> `Skill/references/cli.md` + `configuration.md` + `cs-scripting.md`
+* `Rwh.Help.Install` -> `.agents/skills/rwh` -> `Skill/SKILL.md` + `Skill/references/*.md`
+* `Rwh.Cli.Options` -> `Rwh.Configuration.Failure` | `Rwh.Supervisor.Client.Exec`]]>
   </codemap>
 </s-cli>

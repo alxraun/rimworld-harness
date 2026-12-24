@@ -14,10 +14,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Cli.Parse` -> `RWH.Cli.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
-* `RWH.Cli.Parse` -> `--help` => `RWH.Help.Text` | `--help <topic>` => `RWH.Help.Topic`
-* `RWH.Cli.Parse` -> `--version` => `RWH.Build.Product` + `RWH.Build.Commit` + `RWH.Protocol.Wire.Version`
-* `RWH.Cli.Parse` -> `--json` | `-v` | `--config` -> `RWH.Cli.Options`
-* `RWH.Cli.Options.Args` -> `RWH.Configuration.Manifest.Game.Args` + `RWH.Cli.Options.Args`]]>
+* `Rwh.Cli.Parse` -> `Rwh.Cli.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
+* `Rwh.Cli.Parse` -> `--help` => `Rwh.Help.Text` | `--help <topic>` => `Rwh.Help.Topic`
+* `Rwh.Cli.Parse` -> `--version` => `Rwh.Build.Product` + `Rwh.Build.Commit` + `Rwh.Protocol.Wire.Version`
+* `Rwh.Cli.Parse` -> `--json` | `-v` | `--config` -> `Rwh.Cli.Options`
+* `Rwh.Cli.Options.Args` -> `Rwh.Configuration.Manifest.Game.Args` + `Rwh.Cli.Options.Args`]]>
   </codemap>
 </m-commands>

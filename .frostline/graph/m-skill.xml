@@ -6,8 +6,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Workspace.Init` -> `RWH.Help.Install` -> `.agents/skills/rwh/SKILL.md` + `references/*.md`
-* `RWH.Help.Install` -> `Help.Install` -> `File.WriteAllText | File.Delete` -> `changed`
-* `RWH.Help.Install` -> `Help.Lib` -> `Skill.lib/<Module>.csx` -> `.agents/skills/rwh/lib/<Module>.csx`]]>
+* `Rwh.Workspace.Init` -> `Rwh.Help.Install` -> `.agents/skills/rwh/SKILL.md` + `references/*.md`
+* `Rwh.Help.Install` -> `Help.Install` -> `File.WriteAllText | File.Delete` -> `changed`
+* `Rwh.Help.Install` -> `Help.Lib` -> `Skill.lib/<Module>.csx` -> `.agents/skills/rwh/lib/<Module>.csx`]]>
   </codemap>
 </m-skill>

@@ -7,8 +7,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Cli.Parse` -> `RWH.Cli.Options.Command` == `init` -> `RWH.Workspace.Init`
-* `RWH.Workspace.Init` -> `File.Exists(rwh.yaml)` => `keep` | `create` -> `About/About.xml` -> `mods` + `profiles.default`
-* `RWH.Workspace.CheckPath` -> `.gitignore` -> `.rwh/`]]>
+* `Rwh.Cli.Parse` -> `Rwh.Cli.Options.Command` == `init` -> `Rwh.Workspace.Init`
+* `Rwh.Workspace.Init` -> `File.Exists(rwh.yaml)` => `keep` | `create` -> `About/About.xml` -> `mods` + `profiles.default`
+* `Rwh.Workspace.CheckPath` -> `.gitignore` -> `.rwh/`]]>
   </codemap>
 </m-project>

@@ -10,10 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Protocol.Wire.Connect` -> `hello` -> `run` + `token` => `Wire.Read` | `ProtocolError`
-* `RWH.Protocol.Wire.Serve` -> `hello` -> `run` + `token` => `Wire.Send` | `ProtocolError`
-* `RWH.Protocol.Wire.Read` -> `type` + `body` => `JsonObject`
-* `RWH.Protocol.Wire.Send` -> `type` + `body` -> `JsonObject`
-* `RWH.Protocol.ProtocolError` -> `VERSION_MISMATCH`]]>
+* `Rwh.Protocol.Wire.Connect` -> `hello` -> `run` + `token` => `Wire.Read` | `ProtocolError`
+* `Rwh.Protocol.Wire.Serve` -> `hello` -> `run` + `token` => `Wire.Send` | `ProtocolError`
+* `Rwh.Protocol.Wire.Read` -> `type` + `body` => `JsonObject`
+* `Rwh.Protocol.Wire.Send` -> `type` + `body` -> `JsonObject`
+* `Rwh.Protocol.ProtocolError` -> `VERSION_MISMATCH`]]>
   </codemap>
 </m-messages>

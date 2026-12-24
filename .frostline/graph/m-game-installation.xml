@@ -13,9 +13,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Workspace.Choose` -> `RWH.Cli.Options.GamePath` | `RWH.Cli.Options.Source` | `.rwh/state/choice.json` | `RWH_GAME_PATH` | `RWH.Workspace.Discover`
-* `RWH.Workspace.Init` -> `RWH.Workspace.Copy` -> `.rwh/game/Incoming` -> `RWH.Workspace.Verify` -> `RWH.Workspace.Publish`
-* `RWH.Mods.ModManager.InstallGame` -> `RWH.Mods.SteamCmd.InstallGame` -> `.rwh/game/Incoming`
-* `RWH.Workspace.Verify` -> `Version.txt` -> `GAME_VERSION_MISMATCH` | `GAME_NOT_FOUND`]]>
+* `Rwh.Workspace.Choose` -> `Rwh.Cli.Options.GamePath` | `Rwh.Cli.Options.Source` | `.rwh/state/choice.json` | `RWH_GAME_PATH` | `Rwh.Workspace.Discover`
+* `Rwh.Workspace.Init` -> `Rwh.Workspace.Copy` -> `.rwh/game/Incoming` -> `Rwh.Workspace.Verify` -> `Rwh.Workspace.Publish`
+* `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.InstallGame` -> `.rwh/game/Incoming`
+* `Rwh.Workspace.Verify` -> `Version.txt` -> `GAME_VERSION_MISMATCH` | `GAME_NOT_FOUND`]]>
   </codemap>
 </m-game-installation>

@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PROJECT = ROOT / "src" / "RWH" / "RWH.csproj"
+PROJECT = ROOT / "src" / "Rwh" / "Rwh.csproj"
 ARTIFACTS = ROOT / "artifacts"
 BUILD = ARTIFACTS / ".build"
 CHANGELOG = ROOT / "CHANGELOG.md"
@@ -253,8 +253,8 @@ def build(version: str) -> dict[str, Path]:
     out = ARTIFACTS / f"v{version}"
     shutil.rmtree(BUILD, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
-    with step("Building RWHRuntime"):
-        run("dotnet", "build", "src/RWHRuntime", "-c", "Release", "-m:1", "--disable-build-servers")
+    with step("Building RwhRuntime"):
+        run("dotnet", "build", "src/RwhRuntime", "-c", "Release", "-m:1", "--disable-build-servers")
     assets: dict[str, Path] = {}
     for rid, (name, _) in TARGETS.items():
         with step(f"Publishing {rid}"):

@@ -1,0 +1,41 @@
+<!-- parents: @.frostline/graph/m-distribution.xml -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- net10.0 like RimWorld 1.7 and the bundled Runtime. A framework-dependent dev build
+         (dotnet build, no RID) runs on any installed .NET runtime; a published build
+         (dotnet publish -r) is self-contained and single-file with embedded symbols. -->
+    <OutputType>Exe</OutputType>
+    <UseAppHost>true</UseAppHost>
+    <AssemblyName>rwh</AssemblyName>
+    <RootNamespace>Rwh</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RollForward>Major</RollForward>
+    <DebugType>embedded</DebugType>
+    <PublishSingleFile Condition="'$(PublishSingleFile)'=='' and '$(RuntimeIdentifier)'!=''">true</PublishSingleFile>
+    <SelfContained Condition="'$(SelfContained)'=='' and '$(RuntimeIdentifier)'!=''">true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rwh.Protocol/Rwh.Protocol.csproj" />
+    <ProjectReference Include="../RwhRuntime/RwhRuntime.csproj" ReferenceOutputAssembly="false" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <EmbeddedResource Include="Skill/**/*.md" LogicalName="Skill.%(Filename).md"/>
+    <EmbeddedResource Include="Skill/**/*.csx" LogicalName="Skill.%(RecursiveDir)%(Filename)%(Extension)"/>
+    <EmbeddedResource Include="$(IntermediateOutputPath)Runtime.zip" LogicalName="Runtime.zip"/>
+  </ItemGroup>
+  <Target Name="Bundle" BeforeTargets="PrepareResources" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <Stage>$(IntermediateOutputPath)Bundle</Stage>
+    </PropertyGroup>
+    <ItemGroup>
+      <PrivateDll Include="../RwhRuntime.Scripting/bin/$(Configuration)/net10.0/*.dll"/>
+    </ItemGroup>
+    <RemoveDir Directories="$(Stage)" />
+    <Copy SourceFiles="../RwhRuntime/About/About.xml" DestinationFolder="$(Stage)/About"/>
+    <Copy SourceFiles="../RwhRuntime/bin/$(Configuration)/net10.0/RwhRuntime.dll;../RwhRuntime/bin/$(Configuration)/net10.0/Rwh.Protocol.dll" DestinationFolder="$(Stage)/Assemblies"/>
+    <Copy SourceFiles="@(PrivateDll)" DestinationFolder="$(Stage)/Private"/>
+    <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="$(IntermediateOutputPath)Runtime.zip" Overwrite="true"/>
+  </Target>
+</Project>

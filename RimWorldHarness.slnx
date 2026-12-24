@@ -1,8 +1,8 @@
 <Solution>
-  <Project Path="src/RWH.Protocol/RWH.Protocol.csproj" />
-  <Project Path="src/RWH/RWH.csproj" />
-  <Project Path="src/RWHRuntime.Scripting/RWHRuntime.Scripting.csproj" />
-  <Project Path="src/RWHRuntime/RWHRuntime.csproj" />
+  <Project Path="src/Rwh.Protocol/Rwh.Protocol.csproj" />
+  <Project Path="src/Rwh/Rwh.csproj" />
+  <Project Path="src/RwhRuntime.Scripting/RwhRuntime.Scripting.csproj" />
+  <Project Path="src/RwhRuntime/RwhRuntime.csproj" />
   <Project Path="tests/Checks/Checks.csproj" />
   <Project Path="tests/StandIn/StandIn.csproj" />
   <Project Path="tests/TestMod/TestMod.csproj" />

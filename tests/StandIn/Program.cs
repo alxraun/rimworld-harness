@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
-using RWH.Protocol;
+using Rwh.Protocol;
 
-// Stand-in for the game process: it speaks RWH.Protocol v1 on the game channel, records
+// Stand-in for the game process: it speaks Rwh.Protocol v1 on the game channel, records
 // what it was given and obeys explicit arguments. No game logic and no script execution:
 // timing, exit, argument capture, IPC and access checks only. Starts -Headless.
 //

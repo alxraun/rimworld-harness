@@ -2,14 +2,14 @@
 <m-assembly-loading>
   <purpose>Separate compiler libraries and per-call code from game loading.</purpose>
   <statements>
-    <compiler>Load RWHRuntime.Scripting and private Roslyn dependencies outside mod scanning in a private AssemblyLoadContext using shared .NET types at boundary, no Roslyn types.</compiler>
+    <compiler>Load RwhRuntime.Scripting and private Roslyn dependencies outside mod scanning in a private AssemblyLoadContext using shared .NET types at boundary, no Roslyn types.</compiler>
     <unload>Emit each script into a distinct collectible context. Release references and request unload without forced GC. Objects and delegates held by game can delay collection.</unload>
     <coexistence>On a real RimWorld 1.7, run exec against the current state of the game and the test mod. Repeat with a different Roslyn version in a neighboring mod. Verify that both work and that the script sees changes in the live session.</coexistence>
     <collection>Run a series of independent scripts without external references. Verify that contexts are released after garbage collection. Separately retain an event handler in the game, then unsubscribe and verify that the context can be unloaded. Compare with the stand results in Notes.</collection>
   </statements>
   <codemap>
   <![CDATA[
-* `RWHRuntime.Engine.Session` -> `CompilerContext` -> `AppDomain.Assemblies` -> `ScriptOptions` -> `references`
-* `RWHRuntime.Scripting.CompilerContext` -> `Assembly.Load` -> `RWHRuntime.dll` + `Assembly-CSharp.dll` + `0Harmony.dll`]]>
+* `RwhRuntime.Engine.Session` -> `CompilerContext` -> `AppDomain.Assemblies` -> `ScriptOptions` -> `references`
+* `RwhRuntime.Scripting.CompilerContext` -> `Assembly.Load` -> `RwhRuntime.dll` + `Assembly-CSharp.dll` + `0Harmony.dll`]]>
   </codemap>
 </m-assembly-loading>

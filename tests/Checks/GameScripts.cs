@@ -39,7 +39,7 @@ public static partial class Scenarios
         Cli.Equal("file" + Stand.Nl, (string?)absolute["stdout"], "--file absolute path");
         var inSub = await Cli.CallIn(Stand.At(".rwh/runs"), "exec", "--file", "../../s.csx");
         Cli.Equal("file" + Stand.Nl, (string?)inSub["stdout"], "--file from a subdirectory resolves from the invocation directory");
-        var api = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.Rwh.CancellationToken.IsCancellationRequested); await Rwh.WaitFrames(3); Console.WriteLine(typeof(Verse.Find).Name);");
+        var api = await Cli.Call("exec", "Console.WriteLine(RwhRuntime.Rwh.CancellationToken.IsCancellationRequested); await Rwh.WaitFrames(3); Console.WriteLine(typeof(Verse.Find).Name);");
         Cli.Equal("False" + Stand.Nl + "Find" + Stand.Nl, (string?)api["stdout"], "default imports and RWH primitives are available");
         var custom = await Cli.Call("exec", "using System.Text;\nConsole.WriteLine(Encoding.UTF8.WebName);");
         Cli.Equal("utf-8" + Stand.Nl, (string?)custom["stdout"], "script-level using works");
@@ -118,10 +118,10 @@ public static partial class Scenarios
         await Stand.WaitExecIdle(10000);
         var idle = await Cli.Call("status");
         Cli.Equal("\"idle\"", idle["execState"]?.ToJsonString(), "execState returns to idle only after the script actually finished");
-        var next = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.Rwh.CancellationToken.IsCancellationRequested);");
+        var next = await Cli.Call("exec", "Console.WriteLine(RwhRuntime.Rwh.CancellationToken.IsCancellationRequested);");
         Cli.Equal("False" + Stand.Nl, (string?)next["stdout"], "the next exec gets an independent token");
         var swCoop = Stopwatch.StartNew();
-        var cancelled = await Cli.Fail("EXEC_TIMEOUT", "exec", "--timeout", "2", "Console.Write(\"c\"); await Task.Delay(5000, RWHRuntime.Rwh.CancellationToken); await Task.Delay(5000, RWHRuntime.Rwh.CancellationToken);");
+        var cancelled = await Cli.Fail("EXEC_TIMEOUT", "exec", "--timeout", "2", "Console.Write(\"c\"); await Task.Delay(5000, RwhRuntime.Rwh.CancellationToken); await Task.Delay(5000, RwhRuntime.Rwh.CancellationToken);");
         swCoop.Stop();
         Cli.Equal("c", (string?)cancelled["stdout"], "cooperative script: output collected before the deadline");
         // The script's two token-aware delays take 10 s in total; cooperative cancellation (07.25)
@@ -131,7 +131,7 @@ public static partial class Scenarios
         await Stand.WaitExecIdle(10000);
         var released = await Cli.Call("status");
         Cli.Equal("\"idle\"", released["execState"]?.ToJsonString(), "after a cancelled cooperative script the exec slot is idle again (07.20)");
-        var nextToken = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.Rwh.CancellationToken.IsCancellationRequested);");
+        var nextToken = await Cli.Call("exec", "Console.WriteLine(RwhRuntime.Rwh.CancellationToken.IsCancellationRequested);");
         Cli.Equal("False" + Stand.Nl, (string?)nextToken["stdout"], "the exec after a cancelled one gets an independent token (07.25)");
         await Stand.WaitExecIdle(10000);
         var stop = await Cli.Call("stop");

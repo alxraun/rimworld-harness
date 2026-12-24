@@ -9,7 +9,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Sources.Gather` -> `RWH.Cli.Options.File` | `Console.In` -> `entry` -> `Visit` -> `#load` -> `sources` + `links`
-* `RWH.Sources.Gather` -> `#r` => `COMPILE_ERROR` | `SOURCE_READ_FAILED`]]>
+* `Rwh.Sources.Gather` -> `Rwh.Cli.Options.File` | `Console.In` -> `entry` -> `Visit` -> `#load` -> `sources` + `links`
+* `Rwh.Sources.Gather` -> `#r` => `COMPILE_ERROR` | `SOURCE_READ_FAILED`]]>
   </codemap>
 </m-script-sources>

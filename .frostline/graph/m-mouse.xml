@@ -12,10 +12,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWHRuntime.Mouse.Move` -> `RWHRuntime.VirtualInput.Send` -> `MousePosition`
-* `RWHRuntime.Mouse.Click` -> `Mouse.Down` + `Mouse.Up` -> `RWHRuntime.VirtualInput.Send`
-* `RWHRuntime.Mouse.Drag` -> `Mouse.Down` + `Mouse.Move` + `Mouse.Up`
-* `RWHRuntime.Mouse.Scroll` -> `Mouse.Scroll` -> `RWHRuntime.VirtualInput.Send`
-* `RWHRuntime.VirtualInput.AfterFrame` => `Task` == `completed`]]>
+* `RwhRuntime.Mouse.Move` -> `RwhRuntime.VirtualInput.Send` -> `MousePosition`
+* `RwhRuntime.Mouse.Click` -> `Mouse.Down` + `Mouse.Up` -> `RwhRuntime.VirtualInput.Send`
+* `RwhRuntime.Mouse.Drag` -> `Mouse.Down` + `Mouse.Move` + `Mouse.Up`
+* `RwhRuntime.Mouse.Scroll` -> `Mouse.Scroll` -> `RwhRuntime.VirtualInput.Send`
+* `RwhRuntime.VirtualInput.AfterFrame` => `Task` == `completed`]]>
   </codemap>
 </m-mouse>

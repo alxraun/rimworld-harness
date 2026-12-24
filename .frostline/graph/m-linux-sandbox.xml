@@ -8,11 +8,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Sandbox.Linux.Base` -> `bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --ro-bind /usr /usr ...`
-* `RWH.Sandbox.Linux.Check` -> `/usr/bin/true` => `SANDBOX_UNAVAILABLE`
-* `RWH.Sandbox.Linux.Launch` -> `setsid` -> `bwrap` -> `RWH.Workspace.Executable` + `-savedatafolder`
-* `RWH.Sandbox.Linux.Find` -> `/proc/<pid>/environ` -> `RWH_GROUP` -> `RWH.Sandbox.Linux.Group`
-* `RWH.Sandbox.Linux.Kill` -> `kill(-pgid, SIGKILL)`
-* `RWH.Sandbox.Linux.Hook` -> `setsid` -> `/bin/sh -c`]]>
+* `Rwh.Sandbox.Linux.Base` -> `bwrap --unshare-user --unshare-pid --unshare-ipc --unshare-uts --ro-bind /usr /usr ...`
+* `Rwh.Sandbox.Linux.Check` -> `/usr/bin/true` => `SANDBOX_UNAVAILABLE`
+* `Rwh.Sandbox.Linux.Launch` -> `setsid` -> `bwrap` -> `Rwh.Workspace.Executable` + `-savedatafolder`
+* `Rwh.Sandbox.Linux.Find` -> `/proc/<pid>/environ` -> `RWH_GROUP` -> `Rwh.Sandbox.Linux.Group`
+* `Rwh.Sandbox.Linux.Kill` -> `kill(-pgid, SIGKILL)`
+* `Rwh.Sandbox.Linux.Hook` -> `setsid` -> `/bin/sh -c`]]>
   </codemap>
 </m-linux-sandbox>

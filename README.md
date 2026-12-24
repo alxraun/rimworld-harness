@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/alxraun/rimworld-harness/main/scripts/inst
 .\install.ps1 -Uninstall
 ```
 
-Or run the downloaded `install.ps1 -Uninstall` as a file. The uninstaller removes the binary from `~/.local/bin` or `%LOCALAPPDATA%\Programs\RWH`.
+Or run the downloaded `install.ps1 -Uninstall` as a file. The uninstaller removes the binary from `~/.local/bin` or `%LOCALAPPDATA%\Programs\Rwh`.
 
 ## Quick start
 
@@ -61,7 +61,7 @@ Then open the same project in your coding agent and ask it to demonstrate RWH.
 
 ## How it works
 
-`rwh init` looks for your local RimWorld installation, prepares a private game copy under `.rwh/` and installs the [RWH skill](src/RWH/Skill/SKILL.md) in `.agents/skills/rwh/`. On first setup, it creates `rwh.yaml` for dependencies, load order, launch profiles and build hooks.
+`rwh init` looks for your local RimWorld installation, prepares a private game copy under `.rwh/` and installs the [RWH skill](src/Rwh/Skill/SKILL.md) in `.agents/skills/rwh/`. On first setup, it creates `rwh.yaml` for dependencies, load order, launch profiles and build hooks.
 
 The agent can run C# against the live game, simulate input and capture screenshots. You can play in the same session while the agent inspects game state and logs. Each project has its own saves, and each run keeps its own `Player.log`.
 

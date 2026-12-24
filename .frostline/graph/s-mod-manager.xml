@@ -15,11 +15,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.Storage.Prepare` + `RWH.Mods.LocalSource` + `RWH.Mods.Workshop` + `RWH.Mods.GithubReleases` -> `RWH.Mods.Cache`
-* `RWH.Mods.ModManager.Sync` -> `RWH.Mods.Resolution` + `RWH.Mods.Order` -> `.rwh/game/RimWorld/Mods/` + `ModsConfig.xml`
-* `RWH.Mods.ModManager.Update` -> `RWH.Mods.Storage.Update` -> `results`
-* `RWH.Mods.ModManager.Validate` -> `RWH.Mods.Resolution.Validate` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `PACKAGE_ID_MISMATCH`
-* `RWH.Mods.ModManager.Reset` -> `RWH.Mods.Storage.Reset`
-* `RWH.Workspace.Init` -> `RWH.Mods.ModManager.Prepare` -> `RWH.Mods.ModManager.InstallGame`]]>
+* `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.Storage.Prepare` + `Rwh.Mods.LocalSource` + `Rwh.Mods.Workshop` + `Rwh.Mods.GithubReleases` -> `Rwh.Mods.Cache`
+* `Rwh.Mods.ModManager.Sync` -> `Rwh.Mods.Resolution` + `Rwh.Mods.Order` -> `.rwh/game/RimWorld/Mods/` + `ModsConfig.xml`
+* `Rwh.Mods.ModManager.Update` -> `Rwh.Mods.Storage.Update` -> `results`
+* `Rwh.Mods.ModManager.Validate` -> `Rwh.Mods.Resolution.Validate` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `PACKAGE_ID_MISMATCH`
+* `Rwh.Mods.ModManager.Reset` -> `Rwh.Mods.Storage.Reset`
+* `Rwh.Workspace.Init` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.ModManager.InstallGame`]]>
   </codemap>
 </s-mod-manager>

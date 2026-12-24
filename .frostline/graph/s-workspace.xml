@@ -10,12 +10,12 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Workspace.Locate` -> `rwh.yaml` => `Environment.CurrentDirectory` == `project root`
-* `RWH.Workspace.Init` -> `RWH.Workspace.Choose` -> `RWH.Workspace.Copy` | `RWH.Mods.ModManager.InstallGame` -> `RWH.Workspace.Verify` -> `RWH.Mods.ModManager.Prepare` -> `RWH.Help.Install`
-* `RWH.Workspace.Init` -> `RWH.Workspace.Acquire` -> `RWH.Workspace.TryLock`
-* `RWH.Workspace.Recover` -> `.rwh/game/Incoming` => `removed`
-* `RWH.Cli.Maintain` -> `RWH.Mods.ModManager.Reset` | `RWH.LocalSource.Remove(.rwh)`
-* `RWH.RunState.History` -> `RWH.Sandbox.Windows.Junction` -> `.rwh/runs/latest`
-* `RWH.Workspace.Init` | `RWH.Cli.Maintain` -> `RWH.Workspace.SeedPrefs` -> `.rwh/game/AppData/Config/Prefs.xml`]]>
+* `Rwh.Workspace.Locate` -> `rwh.yaml` => `Environment.CurrentDirectory` == `project root`
+* `Rwh.Workspace.Init` -> `Rwh.Workspace.Choose` -> `Rwh.Workspace.Copy` | `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Workspace.Verify` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Help.Install`
+* `Rwh.Workspace.Init` -> `Rwh.Workspace.Acquire` -> `Rwh.Workspace.TryLock`
+* `Rwh.Workspace.Recover` -> `.rwh/game/Incoming` => `removed`
+* `Rwh.Cli.Maintain` -> `Rwh.Mods.ModManager.Reset` | `Rwh.LocalSource.Remove(.rwh)`
+* `Rwh.RunState.History` -> `Rwh.Sandbox.Windows.Junction` -> `.rwh/runs/latest`
+* `Rwh.Workspace.Init` | `Rwh.Cli.Maintain` -> `Rwh.Workspace.SeedPrefs` -> `.rwh/game/AppData/Config/Prefs.xml`]]>
   </codemap>
 </s-workspace>

@@ -13,7 +13,7 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/RWH.Protocol/RWH.Protocol.csproj"/>
+    <ProjectReference Include="../../src/Rwh.Protocol/Rwh.Protocol.csproj"/>
     <!-- The same compiler the product Runtime loads privately; scripts compile against
          the stand-in process instead of game assemblies. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.0.0"/>

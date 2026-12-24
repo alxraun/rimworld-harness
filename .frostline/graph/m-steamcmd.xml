@@ -9,11 +9,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.SteamCmd.Executable` -> `--steamcmd-path` | `RWH_STEAMCMD_PATH` | `PATH` -> `steamcmd`
-* `RWH.Mods.SteamCmd.Run` -> `RWH.Mods.SteamCmd.Import` -> `RWH_STEAM_CONFIG_FILE` | `RWH_STEAM_CONFIG_BASE64` -> `config.vdf` -> `STEAM_AUTH_REQUIRED`
-* `RWH.Mods.SteamCmd.Import` -> `IsWindows` + `RWH_STEAM_CONFIG_BASE64` | `RWH_STEAM_CONFIG_FILE` + `RWH_STEAM_CONFIG_BASE64` | unreadable => `INVALID_CONFIG`
-* `RWH.Mods.SteamCmd.Invoke` | `RWH.Supervisor.Processes.Hooks` | `RWH.Sandbox.Windows.Hook` -> `RWH.Mods.SteamCmd.Secrets` => removed from child environment
-* `RWH.Mods.ModManager.InstallGame` -> `RWH.Mods.SteamCmd.Run` -> `+app_update 294100` -> `.rwh/game/Incoming`
-* `RWH.Mods.Workshop.Fetch` -> `RWH.Mods.SteamCmd.Run` -> `+workshop_download_item 294100`]]>
+* `Rwh.Mods.SteamCmd.Executable` -> `--steamcmd-path` | `RWH_STEAMCMD_PATH` | `PATH` -> `steamcmd`
+* `Rwh.Mods.SteamCmd.Run` -> `Rwh.Mods.SteamCmd.Import` -> `RWH_STEAM_CONFIG_FILE` | `RWH_STEAM_CONFIG_BASE64` -> `config.vdf` -> `STEAM_AUTH_REQUIRED`
+* `Rwh.Mods.SteamCmd.Import` -> `IsWindows` + `RWH_STEAM_CONFIG_BASE64` | `RWH_STEAM_CONFIG_FILE` + `RWH_STEAM_CONFIG_BASE64` | unreadable => `INVALID_CONFIG`
+* `Rwh.Mods.SteamCmd.Invoke` | `Rwh.Supervisor.Processes.Hooks` | `Rwh.Sandbox.Windows.Hook` -> `Rwh.Mods.SteamCmd.Secrets` => removed from child environment
+* `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.Run` -> `+app_update 294100` -> `.rwh/game/Incoming`
+* `Rwh.Mods.Workshop.Fetch` -> `Rwh.Mods.SteamCmd.Run` -> `+workshop_download_item 294100`]]>
   </codemap>
 </m-steamcmd>

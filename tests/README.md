@@ -11,7 +11,7 @@ dotnet build tests/Checks -m:1 --disable-build-servers
 dotnet publish tests/StandIn -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/standin
 
 checks=tests/Checks/bin/Debug/net10.0/Checks
-rwh="$PWD/src/RWH/bin/Debug/net10.0/rwh"
+rwh="$PWD/src/Rwh/bin/Debug/net10.0/rwh"
 standin="$PWD/.work/standin/RimWorld"
 "${checks[@]}" --list             # inventory, requirements and verified statements
 "${checks[@]}"                    # cli sandbox: every scenario without the game

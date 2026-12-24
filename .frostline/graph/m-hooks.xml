@@ -9,8 +9,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Supervisor.Processes.Hooks` -> `Manifest.Hooks.BeforeRun` | `Manifest.Hooks.AfterStop` -> `RWH.Sandbox.Linux.Hook` | `RWH.Sandbox.Mac.Hook` | `RWH.Sandbox.Windows.Hook`
-* `RWH.Supervisor.Processes.Hooks` -> `RunState.AfterIndex` + `RunState.HookResults` -> `rwh.log`
-* `RWH.Supervisor.Processes.Hooks` -> `Timeouts.Hook` => `HOOK_TIMEOUT` | `HOOK_FAILED` | `HOOK_OUTCOME_UNKNOWN`]]>
+* `Rwh.Supervisor.Processes.Hooks` -> `Manifest.Hooks.BeforeRun` | `Manifest.Hooks.AfterStop` -> `Rwh.Sandbox.Linux.Hook` | `Rwh.Sandbox.Mac.Hook` | `Rwh.Sandbox.Windows.Hook`
+* `Rwh.Supervisor.Processes.Hooks` -> `RunState.AfterIndex` + `RunState.HookResults` -> `rwh.log`
+* `Rwh.Supervisor.Processes.Hooks` -> `Timeouts.Hook` => `HOOK_TIMEOUT` | `HOOK_FAILED` | `HOOK_OUTCOME_UNKNOWN`]]>
   </codemap>
 </m-hooks>

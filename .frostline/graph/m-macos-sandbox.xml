@@ -6,10 +6,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Sandbox.Mac.Base` -> `sandbox-exec` + `RWH.Workspace.Executable`
-* `RWH.Sandbox.Mac.Check` -> `sandbox-exec` => `SANDBOX_UNAVAILABLE`
-* `RWH.Sandbox.Mac.Launch` -> `Mac.Spawn` -> `Environment.ProcessPath` -> `__rwh_group`
-* `RWH.Sandbox.Mac.Find` -> `Mac.Record` -> `RWH_GROUP`
-* `RWH.Sandbox.Mac.Kill` -> `kill(-pgid)`]]>
+* `Rwh.Sandbox.Mac.Base` -> `sandbox-exec` + `Rwh.Workspace.Executable`
+* `Rwh.Sandbox.Mac.Check` -> `sandbox-exec` => `SANDBOX_UNAVAILABLE`
+* `Rwh.Sandbox.Mac.Launch` -> `Mac.Spawn` -> `Environment.ProcessPath` -> `__rwh_group`
+* `Rwh.Sandbox.Mac.Find` -> `Mac.Record` -> `RWH_GROUP`
+* `Rwh.Sandbox.Mac.Kill` -> `kill(-pgid)`]]>
   </codemap>
 </m-macos-sandbox>

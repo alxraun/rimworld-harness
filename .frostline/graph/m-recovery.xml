@@ -11,9 +11,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Supervisor.Client.Current` -> `RunState.Busy` + `Workspace.TryLock` -> `RWH.Supervisor.Client.Start(resume)` -> `RWH.Supervisor.Owner.Reconcile`
-* `RWH.Supervisor.Owner.Reconcile` -> `RWH.Supervisor.Processes.Find(Group, Game)` -> `Identity.Capture` -> `RWH.Supervisor.Owner.Observe`
-* `RWH.Supervisor.Owner.Reconcile` -> `RunState.HookGroup` -> `RWH.Supervisor.Processes.Kill` -> `HOOK_OUTCOME_UNKNOWN`
-* `RWH.Supervisor.Owner.Reconcile` -> `RunState.Intent == false` => `GAME_START_FAILED`]]>
+* `Rwh.Supervisor.Client.Current` -> `RunState.Busy` + `Workspace.TryLock` -> `Rwh.Supervisor.Client.Start(resume)` -> `Rwh.Supervisor.Owner.Reconcile`
+* `Rwh.Supervisor.Owner.Reconcile` -> `Rwh.Supervisor.Processes.Find(Group, Game)` -> `Identity.Capture` -> `Rwh.Supervisor.Owner.Observe`
+* `Rwh.Supervisor.Owner.Reconcile` -> `RunState.HookGroup` -> `Rwh.Supervisor.Processes.Kill` -> `HOOK_OUTCOME_UNKNOWN`
+* `Rwh.Supervisor.Owner.Reconcile` -> `RunState.Intent == false` => `GAME_START_FAILED`]]>
   </codemap>
 </m-recovery>

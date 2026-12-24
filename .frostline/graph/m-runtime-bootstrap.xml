@@ -2,15 +2,15 @@
 <m-runtime-bootstrap>
   <purpose>Enter RWH Runtime through RimWorld's mod loader and connect services to this session.</purpose>
   <statements>
-    <identity>The mandatory mod RWH Runtime uses packageId rwh.runtime, directory RWHRuntime/, assembly RWHRuntime.dll and namespace RWHRuntime.</identity>
+    <identity>The mandatory mod RWH Runtime uses packageId rwh.runtime, directory RwhRuntime/, assembly RwhRuntime.dll and namespace RwhRuntime.</identity>
     <lifetime>Initialize the in-game server and load the scripting module in the game process. Each new game process owns its own state.</lifetime>
     <deployment>Verify metadata, actual mod order, assembly loading and namespace access from exec at each launch. An active game keeps its loaded Runtime.</deployment>
   </statements>
   <codemap>
   <![CDATA[
-* `RWHRuntime.RuntimeMod` -> `Verse.Mod` -> `RuntimeTicks` -> `GameComponentUtility.GameComponentTick` -> `RWHRuntime.Game.OnBoot`
-* `RWHRuntime/About/About.xml` -> `packageId` == `rwh.runtime` + `loadAfter` -> `RWH.Mods.Order`
-* `RWHRuntime/RWHRuntime.csproj` -> `RWHRuntime.dll` -> `Runtime.zip` -> `src/RWH/RWH.csproj`
-* `RWH.Mods.ModManager.Sync` -> `Runtime` -> `.rwh/game/RimWorld/Mods/RWHRuntime/`]]>
+* `RwhRuntime.RuntimeMod` -> `Verse.Mod` -> `RuntimeTicks` -> `GameComponentUtility.GameComponentTick` -> `RwhRuntime.Game.OnBoot`
+* `RwhRuntime/About/About.xml` -> `packageId` == `rwh.runtime` + `loadAfter` -> `Rwh.Mods.Order`
+* `RwhRuntime/RwhRuntime.csproj` -> `RwhRuntime.dll` -> `Runtime.zip` -> `src/Rwh/Rwh.csproj`
+* `Rwh.Mods.ModManager.Sync` -> `Runtime` -> `.rwh/game/RimWorld/Mods/RwhRuntime/`]]>
   </codemap>
 </m-runtime-bootstrap>

@@ -1,8 +1,0 @@
-<!-- parents: @.frostline/graph/m-runtime-bootstrap.xml -->
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../RWH.Protocol/RWH.Protocol.csproj" />
-    <ProjectReference Include="../RWHRuntime.Scripting/RWHRuntime.Scripting.csproj" ReferenceOutputAssembly="false" />
-    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5028-unstable" PrivateAssets="all"/>
-  </ItemGroup>
-</Project>

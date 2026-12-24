@@ -10,10 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWHRuntime.Game.AfterUpdate` -> `RWHRuntime.Game.Rendering` + `LoadedModManager.RunningMods` -> `Engine.Get`
-* `RWH.Supervisor.Owner.Observe` -> `Client.GameCall(readiness)` -> `initialized` + `adapted` + `orderedMods` + `capabilities` -> `Game.Rendering`
-* `RWH.Supervisor.Owner.Observe` -> `orderedMods` == `RunState.ExpectedMods` && `File.Exists(Player.log)` => `RunState.Ready` == `true`
-* `RWH.Supervisor.Owner.Observe` -> `orderedMods` != `RunState.ExpectedMods` => `MOD_LIST_MISMATCH`
+* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Game.Rendering` + `LoadedModManager.RunningMods` -> `Engine.Get`
+* `Rwh.Supervisor.Owner.Observe` -> `Client.GameCall(readiness)` -> `initialized` + `adapted` + `orderedMods` + `capabilities` -> `Game.Rendering`
+* `Rwh.Supervisor.Owner.Observe` -> `orderedMods` == `RunState.ExpectedMods` && `File.Exists(Player.log)` => `RunState.Ready` == `true`
+* `Rwh.Supervisor.Owner.Observe` -> `orderedMods` != `RunState.ExpectedMods` => `MOD_LIST_MISMATCH`
 * `Engine.Get` -> `capabilities` -> `rendering` == `-Headless` ? `false` : `true`]]>
   </codemap>
 </m-readiness>

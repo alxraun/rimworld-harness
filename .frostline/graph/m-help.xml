@@ -8,10 +8,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Help.Text` -> root + `RWH.Help.Pages` per `RWH.Cli.Options.Command`
-* `RWH.Help.Topic` -> `Skill.cli.md` + `Skill.configuration.md` + `Skill.cs-scripting.md` | `INVALID_ARGUMENT`
-* `RWH.Help.Text` -> `{version}` => `RWH version`
-* `RWH.Help.Install` -> `Legacy` SHA-256 => `File.Delete` unchanged references
-* `RWH.Cli.Parse` -> `--help` | `--help <topic>` => `RWH.Help.Text` | `RWH.Help.Topic` -> `Console.Out`]]>
+* `Rwh.Help.Text` -> root + `Rwh.Help.Pages` per `Rwh.Cli.Options.Command`
+* `Rwh.Help.Topic` -> `Skill.cli.md` + `Skill.configuration.md` + `Skill.cs-scripting.md` | `INVALID_ARGUMENT`
+* `Rwh.Help.Text` -> `{version}` => `RWH version`
+* `Rwh.Help.Install` -> `Legacy` SHA-256 => `File.Delete` unchanged references
+* `Rwh.Cli.Parse` -> `--help` | `--help <topic>` => `Rwh.Help.Text` | `Rwh.Help.Topic` -> `Console.Out`]]>
   </codemap>
 </m-help>

@@ -10,9 +10,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.LocalSource.About` -> `About/About.xml` -> `packageId`
-* `RWH.Mods.LocalSource.CopyTo` -> `.rwh/mods/<packageId>/` -> `exclude`
-* `RWH.Mods.LocalSource.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
-* `RWH.Mods.LocalSource.Remove` -> `RWH.Mods.LocalSource.CheckPath`]]>
+* `Rwh.Mods.LocalSource.About` -> `About/About.xml` -> `packageId`
+* `Rwh.Mods.LocalSource.CopyTo` -> `.rwh/mods/<packageId>/` -> `exclude`
+* `Rwh.Mods.LocalSource.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
+* `Rwh.Mods.LocalSource.Remove` -> `Rwh.Mods.LocalSource.CheckPath`]]>
   </codemap>
 </m-local-source>

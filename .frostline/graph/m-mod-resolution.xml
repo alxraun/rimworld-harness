@@ -11,7 +11,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.ModManager.Validate` -> `RWH.Mods.Resolution.Select` -> `RWH.Configuration.Selection` + `RWH.Configuration.Manifest.Profiles` -> `Plan`
-* `RWH.Mods.Resolution.Select` -> `OfficialMods` + `Dlc` + `Users` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `INVALID_ARGUMENT`]]>
+* `Rwh.Mods.ModManager.Validate` -> `Rwh.Mods.Resolution.Select` -> `Rwh.Configuration.Selection` + `Rwh.Configuration.Manifest.Profiles` -> `Plan`
+* `Rwh.Mods.Resolution.Select` -> `OfficialMods` + `Dlc` + `Users` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `INVALID_ARGUMENT`]]>
   </codemap>
 </m-mod-resolution>

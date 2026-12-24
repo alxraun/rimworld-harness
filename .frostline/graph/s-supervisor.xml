@@ -1,6 +1,6 @@
 <!-- parents: @.frostline/graph/p-rwh.xml -->
 <s-supervisor>
-  <purpose>Own one Run from admission through finalization in internal rwh mode RWH.Supervisor.</purpose>
+  <purpose>Own one Run from admission through finalization in internal rwh mode Rwh.Supervisor.</purpose>
   <statements>
     <ownership>Only its RWHS writes Run phase and result. No persistent daemon or public supervisor command. Client watch disconnect or Ctrl+C does not cancel accepted Run.</ownership>
     <exclusion>No queue. Throughout preparing, starting, running, stopping and finalizing reject init, another run, reset, clean and mutating update-mods with STAND_BUSY. Allow status, stop, --check, log access and technically available exec.</exclusion>
@@ -9,12 +9,12 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Supervisor.Owner.MainLoop` -> `RWH.Supervisor.Owner.Admit` -> `RWH.RunState.Save` + `RWH.RunState.History`
-* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Owner.Prepare` -> `RWH.Mods.ModManager.Prepare` + `RWH.Supervisor.Processes.Hooks` + `RWH.Mods.ModManager.Sync`
-* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Processes.Start` -> `RWH.Supervisor.Owner.Observe` -> `RWH.Supervisor.Client.GameCall`
-* `RWH.Supervisor.Owner.Run` -> `RWH.Supervisor.Owner.Finalize` -> `RWH.Supervisor.Processes.Hooks` + `RWH.Supervisor.Processes.Release`
-* `RWH.Supervisor.Owner.Reconcile` -> `RWH.Supervisor.Processes.Find` -> `RWH.Identity.Capture`
-* `RWH.Protocol.Wire.Serve` -> `RWH.Supervisor.Owner.Handle` -> `RWH.Supervisor.Owner.watch.Task` + `RWH.Supervisor.Client.Describe` + `RWH.Supervisor.Client.Status`
-* `RWH.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
+* `Rwh.Supervisor.Owner.MainLoop` -> `Rwh.Supervisor.Owner.Admit` -> `Rwh.RunState.Save` + `Rwh.RunState.History`
+* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Owner.Prepare` -> `Rwh.Mods.ModManager.Prepare` + `Rwh.Supervisor.Processes.Hooks` + `Rwh.Mods.ModManager.Sync`
+* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.Owner.Observe` -> `Rwh.Supervisor.Client.GameCall`
+* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Owner.Finalize` -> `Rwh.Supervisor.Processes.Hooks` + `Rwh.Supervisor.Processes.Release`
+* `Rwh.Supervisor.Owner.Reconcile` -> `Rwh.Supervisor.Processes.Find` -> `Rwh.Identity.Capture`
+* `Rwh.Protocol.Wire.Serve` -> `Rwh.Supervisor.Owner.Handle` -> `Rwh.Supervisor.Owner.watch.Task` + `Rwh.Supervisor.Client.Describe` + `Rwh.Supervisor.Client.Status`
+* `Rwh.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
   </codemap>
 </s-supervisor>

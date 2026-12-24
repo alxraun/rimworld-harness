@@ -11,11 +11,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.RunState.Load` -> `.rwh/state/run.json` -> `RunState` | `IO_ERROR`
-* `RWH.RunState.Save` -> `.rwh/state/run.json.tmp` -> `File.Move` -> `RunState.State`
-* `RWH.RunState.Fault` -> `RunState.Errors` -> `Issue`
-* `RWH.Workspace.TryLock` -> `.rwh/state/run.lock` -> `STAND_BUSY`
-* `RWH.Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule` -> `Identity`
+* `Rwh.RunState.Load` -> `.rwh/state/run.json` -> `RunState` | `IO_ERROR`
+* `Rwh.RunState.Save` -> `.rwh/state/run.json.tmp` -> `File.Move` -> `RunState.State`
+* `Rwh.RunState.Fault` -> `RunState.Errors` -> `Issue`
+* `Rwh.Workspace.TryLock` -> `.rwh/state/run.lock` -> `STAND_BUSY`
+* `Rwh.Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule` -> `Identity`
 * `RunState.Busy` => `State` != `finished` && `State` != `failed`]]>
   </codemap>
 </m-run-state>

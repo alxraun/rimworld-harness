@@ -84,7 +84,7 @@ public static partial class Scenarios
         Cli.Check(!status.ContainsKey("runError"), "a healthy Run has no runError", status);
         var sub = await Cli.CallIn(Stand.At(".rwh/runs"), "status");
         Cli.Equal("1", sub["run"]?.ToString(), "status from a subdirectory resolves the same project");
-        Cli.Check(Stand.Exists(".rwh/game/RimWorld/Mods/RWHRuntime/About/About.xml") && Stand.Text(".rwh/game/RimWorld/Mods/RWHRuntime/About/About.xml").Contains("rwh.runtime", StringComparison.Ordinal), "RWH Runtime is synchronized into working Mods");
+        Cli.Check(Stand.Exists(".rwh/game/RimWorld/Mods/RwhRuntime/About/About.xml") && Stand.Text(".rwh/game/RimWorld/Mods/RwhRuntime/About/About.xml").Contains("rwh.runtime", StringComparison.Ordinal), "RWH Runtime is synchronized into working Mods");
         Cli.Equal("0001", Stand.LatestTarget(), ".rwh/runs/latest points at the accepted Run");
 
         var stop = await Cli.Call("stop");
@@ -334,7 +334,7 @@ public static partial class Scenarios
         foreach (var (field, expected) in new[] { ("run", "1"), ("state", "\"finished\""), ("reason", "\"stopped\""), ("forced", "false") })
             Cli.Equal(expected, stop[field]?.ToJsonString(), $"stop after recovery: {field}");
         // m-recovery.resume: "On proven exit resume finalization with null unknown exitCode" — after a supervisor
-        // crash the reattached game's ExitCode is unreadable on Unix (src/RWH/Supervisor/RunState.cs: Identity.ExitCode),
+        // crash the reattached game's ExitCode is unreadable on Unix (src/Rwh/Supervisor/RunState.cs: Identity.ExitCode),
         // so the recorded exitCode is null or the real code, never an invented value.
         Cli.Check(stop["exitCode"] == null || stop["exitCode"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<int>(out _),
             "stop after recovery: exitCode is null or the real code", "null or integer", stop["exitCode"]);

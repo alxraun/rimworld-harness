@@ -188,7 +188,7 @@ public static partial class Scenarios
         var check = await Cli.Call("update-mods", "--check");
         Cli.Note($"update-mods --check during the Run: {check.ToJsonString()}");
         var plain = await Cli.Plain("status");
-        // Plain output is the human form (m-output via RWH.PlainOutput): state capitalized, idle worded, never JSON.
+        // Plain output is the human form (m-output via Rwh.PlainOutput): state capitalized, idle worded, never JSON.
         Cli.Check(plain.Code == 0 && plain.Stdout.Contains("Running", StringComparison.Ordinal) && plain.Stdout.Contains($"Run #{n}", StringComparison.Ordinal), "plain status prints the live Run without JSON", "exit 0, Run #N · Running", plain);
         var stop = await Cli.Call("stop");
         Cli.Check(Game.Number(stop) == n && (string?)stop["state"] == "finished" && (string?)stop["reason"] == "stopped" && (bool?)stop["forced"] == false && stop["exitCode"]?.ToString() == "0" && (string?)stop["log"] == log,
@@ -229,13 +229,13 @@ public static partial class Scenarios
         Game.Mount();
         // The default imports are documented once, in the cs-scripting reference (m-compilation.imports).
         var help = await Cli.Plain("--help", "cs-scripting");
-        foreach (string ns in new[] { "System", "System.Collections.Generic", "System.Linq", "System.Threading", "System.Threading.Tasks", "Verse", "RimWorld", "UnityEngine", "RWHRuntime" })
+        foreach (string ns in new[] { "System", "System.Collections.Generic", "System.Linq", "System.Threading", "System.Threading.Tasks", "Verse", "RimWorld", "UnityEngine", "RwhRuntime" })
             Cli.Check(help.Stdout.Contains($"using {ns};", StringComparison.Ordinal), $"rwh --help cs-scripting lists the default import {ns}");
         var run = await Game.Run("default", "-quicktest");
         long n = Game.Number(run);
         // Imports: everything below compiles without a single using directive.
         var imports = await Game.Exec("var l = new List<int>{1,2}; Console.WriteLine($\"{l.Select(x=>x*2).Sum()} {Find.TickManager != null} {Time.frameCount >= 0} {Rwh.CancellationToken.CanBeCanceled} {typeof(RimWorld.IncidentDef).Name} X\");");
-        Cli.Equal("6 True True True IncidentDef X\n", Game.Out2(imports), "default imports cover System, Linq, Threading, Tasks, Verse, RimWorld, UnityEngine and RWHRuntime");
+        Cli.Equal("6 True True True IncidentDef X\n", Game.Out2(imports), "default imports cover System, Linq, Threading, Tasks, Verse, RimWorld, UnityEngine and RwhRuntime");
         var extra = await Game.Exec("using System.Reflection; Console.WriteLine(typeof(string).GetMethod(\"ToString\", Type.EmptyTypes) != null);");
         Cli.Equal("True\n", Game.Out2(extra), "an explicit additional using works");
         var ambiguous = await Cli.Fail("COMPILE_ERROR", "exec", "Console.WriteLine(typeof(Random));");
@@ -251,8 +251,8 @@ public static partial class Scenarios
         Cli.Check(((string?)isolated["message"])!.Contains("CS0103", StringComparison.Ordinal), "types of a previous script are not visible to the next", isolated["message"]);
         var mod = await Game.Exec("Console.WriteLine(TestMod.Probe.Calculate(41) + \" \" + TestMod.Probe.Calculate(\"abc\"));");
         Cli.Equal("42 3\n", Game.Out2(mod), "the script reaches the loaded test mod");
-        var roslyn = await Game.Exec("Console.WriteLine(string.Join(\", \", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name is \"Microsoft.CodeAnalysis.CSharp\" or \"RWHRuntime.Scripting\" or \"RWHRuntime\").Select(a => a.GetName().Name + \"@\" + (a.Location == \"\" ? \"memory\" : \"file\"))));");
-        Cli.Check(Game.Out2(roslyn).Contains("Microsoft.CodeAnalysis.CSharp@", StringComparison.Ordinal) && Game.Out2(roslyn).Contains("RWHRuntime.Scripting@", StringComparison.Ordinal), "Roslyn and RWHRuntime.Scripting are loaded inside the game process", Game.Out2(roslyn));
+        var roslyn = await Game.Exec("Console.WriteLine(string.Join(\", \", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name is \"Microsoft.CodeAnalysis.CSharp\" or \"RwhRuntime.Scripting\" or \"RwhRuntime\").Select(a => a.GetName().Name + \"@\" + (a.Location == \"\" ? \"memory\" : \"file\"))));");
+        Cli.Check(Game.Out2(roslyn).Contains("Microsoft.CodeAnalysis.CSharp@", StringComparison.Ordinal) && Game.Out2(roslyn).Contains("RwhRuntime.Scripting@", StringComparison.Ordinal), "Roslyn and RwhRuntime.Scripting are loaded inside the game process", Game.Out2(roslyn));
         var runtimeVersion = await Game.Exec("Console.WriteLine(typeof(Rwh).Assembly.GetName().Version + \" \" + typeof(Rwh).Assembly.GetName().Name);");
         // The interface version is what the loaded Runtime must match (m-runtime-client.availability), not the product SemVer.
         string interfaceVersion = (string?)((await Cli.Call("--version", "--json"))["interface"]) ?? "";
@@ -403,10 +403,10 @@ public static partial class Scenarios
         Cli.Check(kp[0] == "Update" && kp[1] == "True", "after refused Starts the measurement continues unchanged (mode Update, cycles not reset)", "Update True …", kp);
         Cli.Note($"entries after the refused Starts: count={kp[2]} calls={kp[3]} (headless Update cycles run far faster than ticks, so the 10-call window may already be displaced)");
         // Snapshot independence: S1 is held; more cycles, Reset and Stop must not alter it.
-        var s1Before = await Game.Exec("var s1 = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine($\"{s1.Mode}|{s1.Cycles}|{s1.Entries.Count}|{s1.Entries[0].TotalCalls}|{s1.Entries[0].TotalMs:F6}\");");
+        var s1Before = await Game.Exec("var s1 = (RwhRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine($\"{s1.Mode}|{s1.Cycles}|{s1.Entries.Count}|{s1.Entries[0].TotalCalls}|{s1.Entries[0].TotalMs:F6}\");");
         string s1 = Game.Out2(s1Before).Trim();
         await Game.Exec("await Rwh.WaitTicks(20);");
-        var s2 = await Game.Exec("var s1 = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; var s2 = Rwh.DPA.Snapshot(); Console.WriteLine($\"{s2.Cycles > s1.Cycles}|{s1.Cycles}|{s2.Cycles}|{s1.Entries.Count}\");");
+        var s2 = await Game.Exec("var s1 = (RwhRuntime.DpaSnapshot)TestMod.Probe.Hold!; var s2 = Rwh.DPA.Snapshot(); Console.WriteLine($\"{s2.Cycles > s1.Cycles}|{s1.Cycles}|{s2.Cycles}|{s1.Entries.Count}\");");
         var s2p = Game.Out2(s2).Trim().Split('|');
         Cli.Check(int.Parse(s2p[2]) >= int.Parse(s2p[1]) && s2p[3] == "1", "a later snapshot reports the current window while the held snapshot keeps its cycle count and entry", "s2 >= s1, held entries 1", string.Join("|", s2p));
         Cli.Note(s2p[0] == "False" ? "Update ring already saturated at 2000 cycles in headless (frames far faster than ticks): Cycles cannot grow further" : "S2 shows more cycles than S1");
@@ -414,10 +414,10 @@ public static partial class Scenarios
         await Cli.Fail("SCRIPT_ERROR", "exec", "throw new Exception(\"dpa-state\");");
         await Game.ExecFail("EXEC_TIMEOUT", "await Task.Delay(10000);", 2);
         await Game.WaitExecIdle();
-        var survived = await Game.Exec("var s = Rwh.DPA.Snapshot(); Console.WriteLine(s.Cycles > 0); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
+        var survived = await Game.Exec("var s = Rwh.DPA.Snapshot(); Console.WriteLine(s.Cycles > 0); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RwhRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
         Cli.Equal("True\nDPA_BUSY\n", Game.Out2(survived), "the measurement survives script exception and cancellation (cycles kept, Start still refused)");
         // Reset: measurements cleared, instrumentation retained, Start still refused.
-        var reset = await Game.Exec("Rwh.DPA.Reset(); var s = Rwh.DPA.Snapshot(); var held = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine(s.Cycles + \"|\" + s.Entries.Count + \"|\" + held.Cycles + \"|\" + s.Mode); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
+        var reset = await Game.Exec("Rwh.DPA.Reset(); var s = Rwh.DPA.Snapshot(); var held = (RwhRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine(s.Cycles + \"|\" + s.Entries.Count + \"|\" + held.Cycles + \"|\" + s.Mode); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RwhRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
         var rl = Game.Out2(reset).Split('\n', StringSplitOptions.RemoveEmptyEntries); var rp = rl[0].Split('|');
         Cli.Check(rp[0] == "0" && rp[1] == "0" && int.Parse(rp[2]) > 0 && rp[3] == "Update" && rl.Length > 1 && rl[1] == "DPA_BUSY", "Reset clears cycles and entries, keeps mode, measurement (Start still DPA_BUSY) and the held snapshot", "0|0|<n>|Update then DPA_BUSY", string.Join(" / ", rl));
         var again = await Game.Exec(DpaHead + DpaHook(0, "int") + " for (int i = 0; i < 5; i++) TestMod.Probe.Calculate(i); await Rwh.WaitFrames(3); " + DpaEntry);
@@ -426,7 +426,7 @@ public static partial class Scenarios
         var hp = Game.Last(hooked).Split('|');
         Cli.Check(hp[1] == "1" && hp[3] == "5", "after Reset the retained instrumentation measures new in-phase calls", "…|1|Int32 Calculate(Int32)|5|…", hp);
         // Stop: cleanup confirmed, foreign patch intact, immediate restart, no late cleanup.
-        var stopped = await Game.Exec("await Rwh.DPA.Stop(); " + DpaState + " var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"snapshot-after-stop {s.Cycles} {s.Entries.Count} held={((RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!).Cycles}\");");
+        var stopped = await Game.Exec("await Rwh.DPA.Stop(); " + DpaState + " var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"snapshot-after-stop {s.Cycles} {s.Entries.Count} held={((RwhRuntime.DpaSnapshot)TestMod.Probe.Hold!).Cycles}\");");
         string stoppedOut = Game.Out2(stopped);
         Cli.Check(stoppedOut.Contains("native profiling=False patched=False profiles=0 dpaPatches=[]", StringComparison.Ordinal), "Stop ends profiling, clears history and removes every DPA profiler Harmony patch", "profiling=False patched=False profiles=0 dpaPatches=[]", stoppedOut);
         Cli.Check(s1.Split('|')[1] == Regex.Match(stoppedOut, @"held=(\d+)").Groups[1].Value, "the held snapshot S1 is unchanged after more cycles, Reset and Stop", s1, stoppedOut);

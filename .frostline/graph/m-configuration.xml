@@ -13,9 +13,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Configuration.Parse` -> `RWH.Configuration.Manifest` -> `GameConfig` + `Mods` + `Profiles` + `Hooks` + `Timeouts` + `Keep`
-* `RWH.Configuration.ModSpec` -> `path` | `workshop` | `github` + `version` + `asset` + `sha256`
-* `RWH.Configuration.Failure` -> `Code` + `Message` + `Details`
-* `RWH.Configuration.Manifest.Timeouts` -> `run` == `300` | `exec` == `60` | `stop` == `30` | `hook` == `120`]]>
+* `Rwh.Configuration.Parse` -> `Rwh.Configuration.Manifest` -> `GameConfig` + `Mods` + `Profiles` + `Hooks` + `Timeouts` + `Keep`
+* `Rwh.Configuration.ModSpec` -> `path` | `workshop` | `github` + `version` + `asset` + `sha256`
+* `Rwh.Configuration.Failure` -> `Code` + `Message` + `Details`
+* `Rwh.Configuration.Manifest.Timeouts` -> `run` == `300` | `exec` == `60` | `stop` == `30` | `hook` == `120`]]>
   </codemap>
 </m-configuration>

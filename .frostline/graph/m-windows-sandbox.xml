@@ -7,10 +7,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Sandbox.Windows.Check` -> `AppContainer` + `Job Object` => `SANDBOX_UNAVAILABLE`
-* `RWH.Sandbox.Windows.Launch` -> `RWH.Sandbox.Windows.Start` -> `RimWorldWin64.exe` + `-savedatafolder`
-* `RWH.Sandbox.Windows.Pipe` -> `RWH_GROUP` -> `RWH.Sandbox.Windows.Start`
-* `RWH.Sandbox.Windows.Find` -> `RWH_GROUP`
-* `RWH.Sandbox.Windows.Clean` -> `RWH.Sandbox.Windows.Release` -> `Windows.Release`]]>
+* `Rwh.Sandbox.Windows.Check` -> `AppContainer` + `Job Object` => `SANDBOX_UNAVAILABLE`
+* `Rwh.Sandbox.Windows.Launch` -> `Rwh.Sandbox.Windows.Start` -> `RimWorldWin64.exe` + `-savedatafolder`
+* `Rwh.Sandbox.Windows.Pipe` -> `RWH_GROUP` -> `Rwh.Sandbox.Windows.Start`
+* `Rwh.Sandbox.Windows.Find` -> `RWH_GROUP`
+* `Rwh.Sandbox.Windows.Clean` -> `Rwh.Sandbox.Windows.Release` -> `Windows.Release`]]>
   </codemap>
 </m-windows-sandbox>

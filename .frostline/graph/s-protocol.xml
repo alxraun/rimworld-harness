@@ -1,6 +1,6 @@
 <!-- parents: @.frostline/graph/p-rwh.xml -->
 <s-protocol>
-  <purpose>Carry local RWH.Protocol v1 requests independently between host and game.</purpose>
+  <purpose>Carry local Rwh.Protocol v1 requests independently between host and game.</purpose>
   <statements>
     <channels>Host channel joins CLI to RWHS for watch, status and stop. Separate game channel joins RWHS and CLI independently to Runtime. CLI sends exec directly without RWHS relay. Preserve control during execution.</channels>
     <dependencies>Shared framing and messages depend on neither game, Roslyn nor platform sandbox. No HTTP server.</dependencies>
@@ -8,10 +8,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Protocol.Wire.Serve` -> `RWH.Protocol.Wire.Read` -> `RWH.Protocol.Wire.Send`
-* `RWH.Protocol.Wire.Connect` -> `RWH.Protocol.Wire.Send` -> `RWH.Protocol.Wire.Read`
-* `RWH.Supervisor.Client.Connect` -> `RWH.Protocol.Wire.Connect` -> `HostPipe` | `GamePipe`
-* `RWH.Protocol.Wire.Read` -> `RWH.Protocol.ProtocolError` => `VERSION_MISMATCH`
-* `RWH.Protocol.Wire` : `IDisposable`]]>
+* `Rwh.Protocol.Wire.Serve` -> `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.Wire.Send`
+* `Rwh.Protocol.Wire.Connect` -> `Rwh.Protocol.Wire.Send` -> `Rwh.Protocol.Wire.Read`
+* `Rwh.Supervisor.Client.Connect` -> `Rwh.Protocol.Wire.Connect` -> `HostPipe` | `GamePipe`
+* `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.ProtocolError` => `VERSION_MISMATCH`
+* `Rwh.Protocol.Wire` : `IDisposable`]]>
   </codemap>
 </s-protocol>

@@ -10,7 +10,7 @@
     <platforms>Verify natively on Linux x64 and via SSH on Windows x64 in a host-managed VM with guest-local files and interactive session for window and physical input. Windows and macOS experimental. Defer macOS tests including native game ARM64 confirmation.</platforms>
     <release>Run affected checks throughout development. Before release run offline E2E, isolation, crash recovery and the real-source checks of ss-mod-sources.verify-sources. Keep skipped mandatory checks open with reasons. Fix and retest critical violations.</release>
     <records>Record RWH and game versions, OS, scenario and result. For failures preserve reproduction, expected and observed behavior, logs or images until rotation; passing scenarios leave nothing behind and the newest five sessions are kept. Scratch and test sessions live under .work and are safe to delete at any time. No separate reporting system.</records>
-    <layout>Use one repository and .NET solution, C# components under src. RWH contains host and RWH.Supervisor, RWH.Protocol contains shared messaging, RWHRuntime contains game integration, RWHRuntime.Scripting contains compiler and execution. Test projects under tests. Release and installer scripts under scripts.</layout>
+    <layout>Use one repository and .NET solution, C# components under src. Rwh contains host and Rwh.Supervisor, Rwh.Protocol contains shared messaging, RwhRuntime contains game integration, RwhRuntime.Scripting contains compiler and execution. Test projects under tests. Release and installer scripts under scripts.</layout>
     <control-exception>Log-driven workflow. Reproduce a run where all tests pass and the game exits with code 0, but Player.log contains an exception outside the scope of the checks. Verify that the exception is available in the original log, that the CLI and JSON point to the path of that exact Run, and that RWH does not declare the mod correct or change the technical result based on log content.</control-exception>
     <new-project>New project. In a clean project init creates a working configuration and the Skill. A repeated init preserves user data. Help matches the available commands.</new-project>
     <development>Development. Dependency DLLs are available before beforeRun. A changed test mod builds and exhibits new behavior only after the next run.</development>
@@ -23,11 +23,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Cli.Main` -> `RWH.Cli.Parse` -> `RWH.Workspace.Locate` -> `RWH.Workspace.Init` | `RWH.Supervisor.Client.Control` | `RWH.Supervisor.Client.Exec` | `RWH.Mods.ModManager.Update` | `RWH.Cli.Maintain`
-* `RWH.Supervisor.Owner.MainLoop` -> `RWH.Supervisor.Owner.Admit` -> `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch` -> `RWHRuntime.RuntimeMod`
-* `RWHRuntime.Engine.Start` -> `RWH.Protocol.Wire.Serve` -> `RWH.Protocol.Wire.Connect` -> `RWH.Supervisor.Client.GameCall` | `RWH.Supervisor.Client.Exec`
-* `RWHRuntime.Rwh` -> `RWHRuntime.Screen` + `RWHRuntime.Mouse` + `RWHRuntime.Keyboard` + `RWHRuntime.DPA` + `RWHRuntime.Engine.WaitFrames` + `RWHRuntime.Engine.WaitTicks`
-* `RWH.Mods.ModManager` -> `RWH.Mods.Sync` + `RWH.Mods.Storage` + `RWH.Mods.Order` + `RWH.Mods.Resolution` + `RWH.Mods.SteamCmd` + `RWH.Mods.Workshop` + `RWH.Mods.GithubReleases` + `RWH.Mods.LocalSource`
-* `src/RWH/RWH.csproj` -> `RWH.Protocol` + `RWHRuntime.Scripting` + `RWHRuntime.zip`]]>
+* `Rwh.Cli.Main` -> `Rwh.Cli.Parse` -> `Rwh.Workspace.Locate` -> `Rwh.Workspace.Init` | `Rwh.Supervisor.Client.Control` | `Rwh.Supervisor.Client.Exec` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
+* `Rwh.Supervisor.Owner.MainLoop` -> `Rwh.Supervisor.Owner.Admit` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch` -> `RwhRuntime.RuntimeMod`
+* `RwhRuntime.Engine.Start` -> `Rwh.Protocol.Wire.Serve` -> `Rwh.Protocol.Wire.Connect` -> `Rwh.Supervisor.Client.GameCall` | `Rwh.Supervisor.Client.Exec`
+* `RwhRuntime.Rwh` -> `RwhRuntime.Screen` + `RwhRuntime.Mouse` + `RwhRuntime.Keyboard` + `RwhRuntime.DPA` + `RwhRuntime.Engine.WaitFrames` + `RwhRuntime.Engine.WaitTicks`
+* `Rwh.Mods.ModManager` -> `Rwh.Mods.Sync` + `Rwh.Mods.Storage` + `Rwh.Mods.Order` + `Rwh.Mods.Resolution` + `Rwh.Mods.SteamCmd` + `Rwh.Mods.Workshop` + `Rwh.Mods.GithubReleases` + `Rwh.Mods.LocalSource`
+* `src/Rwh/Rwh.csproj` -> `Rwh.Protocol` + `RwhRuntime.Scripting` + `RwhRuntime.zip`]]>
   </codemap>
 </p-rwh>

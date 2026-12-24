@@ -261,7 +261,7 @@ public static partial class Scenarios
         {
             ["cli"] = [.. Commands.Select(c => "rwh " + c), ".rwh/runs/", "EXEC_BUSY", "--json"],
             ["configuration"] = ["profiles:", "hooks:", "timeouts:", "RWH_GAME_PATH"],
-            ["cs-scripting"] = ["using RWHRuntime", "#load", "WaitFrames", "WaitTicks", "CancellationToken",
+            ["cs-scripting"] = ["using RwhRuntime", "#load", "WaitFrames", "WaitTicks", "CancellationToken",
                 "Rwh.Screen", "Rwh.Mouse", "Rwh.Keyboard", "Rwh.DPA", "DpaSnapshot",
                 "#load \".agents/skills/rwh/lib/", "RwhTime.Step", "RwhGame.Start", "RwhPawns.NextJob",
                 "RwhThings.Spawn", "RwhSnapshot.Diff", "RwhInput.Click", "RwhScreen.Shot", "ChangeKind"]
@@ -418,7 +418,7 @@ public static partial class Scenarios
                 sha256: abc
               g.h:
                 workshop: 0
-              RWHRuntime:
+              RwhRuntime:
                 path: y
             profiles:
               default: [a.b, a.b, zz.yy]
@@ -445,7 +445,7 @@ public static partial class Scenarios
         Detail(many, "mods.c.d", "INVALID_CONFIG", "owner/repo");
         Detail(many, "mods.e.f.sha256", "INVALID_CONFIG", "64 hexadecimal");
         Detail(many, "mods.g.h.workshop", "INVALID_CONFIG", "positive integer");
-        Detail(many, "mods.RWHRuntime", "INVALID_CONFIG", "reserved");
+        Detail(many, "mods.RwhRuntime", "INVALID_CONFIG", "reserved");
         Detail(many, "profiles.default", "INVALID_CONFIG", "duplicate mod: a.b", "Undefined or duplicate mod: zz.yy");
         Detail(many, "profiles.other", "INVALID_CONFIG", "Expected a list");
         Detail(many, "hooks.beforeRun", "INVALID_CONFIG", "Expected a list");

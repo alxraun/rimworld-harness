@@ -7,7 +7,7 @@ namespace Checks;
 
 // Builds the separate test installation that `rwh init --game-path` expects:
 // the stand-in binary as the RimWorld entry point, Data/Core metadata, Version.txt
-// and an Assembly-CSharp.dll placeholder (src/RWH/Workspace.cs Verify).
+// and an Assembly-CSharp.dll placeholder (src/Rwh/Workspace.cs Verify).
 public static class Install
 {
     public const string Version = "1.7.5041";

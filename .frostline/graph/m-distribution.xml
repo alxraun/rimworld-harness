@@ -6,15 +6,18 @@
     <upgrade>Apply bundled upgrades and rollbacks on next run without separate download, manifest version or init. Preserve active sessions. Check version compatibility separately from game support.</upgrade>
     <round-trip>Verify the first run without a separate RWHR download, a repeat run without rewriting unchanged files and recovery of a missing dependency. Upgrade and roll back the CLI without repeating init. Verify that CLI and loaded Runtime versions match after each new run. Separately verify replacing the binary during a session, preservation of a running Runtime, incompatibility diagnostics and the ability to stop.</round-trip>
     <publishing>Publish from a maintainer machine with scripts/release.py: one self-contained executable per platform, format and rwh --version verified, SHA-256 in checksums.txt, annotated tag, draft GitHub release published only after a complete upload. Never move tags or overwrite a published release. Installers verify SHA-256 before executing anything and replace the previous binary only after rwh --version reports the requested version; they touch neither projects nor stands.</publishing>
+    <environment>Installers change the user environment only: no administrator rights, shell rc edits or Execution Policy change. Linux installs into ~/.local/bin and only reports when it is off PATH. Windows appends the install directory to the user PATH idempotently, preserving other entries, the value kind and %VAR% names, announces the change and leaves the PATH untouched with -NoPathUpdate. Uninstall removes only the entry equal to the install directory. Installers touch neither projects nor stands.</environment>
+    <naming>RWH in prose, Rwh in project, assembly and namespace names, rwh for the command, files and state directories, Rwh for the scripting facade and RWH_ for environment variables and OS object names.</naming>
   </statements>
   <codemap>
   <![CDATA[
-* `dotnet publish src/RWH/RWH.csproj` -> `-r linux-x64` => `rwh-linux-x64` | `-r win-x64` => `rwh-win-x64.exe` | `-r osx-x64` => `rwh-osx-x64` | `-r osx-arm64` => `rwh-osx-arm64`
-* `src/RWH/RWH.csproj` -> `Target Bundle` -> `Runtime.zip` -> `RWHRuntime.dll` + `RWH.Protocol.dll` + `Private/*.dll` + `About/About.xml`
+* `dotnet publish src/Rwh/Rwh.csproj` -> `-r linux-x64` => `rwh-linux-x64` | `-r win-x64` => `rwh-win-x64.exe` | `-r osx-x64` => `rwh-osx-x64` | `-r osx-arm64` => `rwh-osx-arm64`
+* `src/Rwh/Rwh.csproj` -> `Target Bundle` -> `Runtime.zip` -> `RwhRuntime.dll` + `Rwh.Protocol.dll` + `Private/*.dll` + `About/About.xml`
 * `scripts/release.py` -> `dotnet publish -p:Version` -> `artifacts/<version>/` -> `hashlib.sha256` -> `checksums.txt` -> `git tag -a` -> `gh release create --draft` -> `gh release upload` -> `gh release view --json assets` -> `gh release edit --draft=false`
 * `scripts/release.py` -> `--dry-run` => `artifacts/` | `--resume` => `gh release upload --clobber` | `prerelease` => `--prerelease`
-* `scripts/install.sh` | `scripts/install.ps1` -> `releases/latest` | `--version` => `releases/download/<tag>/rwh-<platform>` + `checksums.txt` -> `sha256 == checksums.txt` => `mv` -> `~/.local/bin/rwh` | `%LOCALAPPDATA%/Programs/RWH/rwh.exe` -> `PATH`
-* `rwh --version` -> `RWH.Build.Product` | `RWH.Build.Commit` + `RWH.Protocol.Wire.Version`
-* `RWH.Supervisor.Owner.Prepare` -> `Runtime.zip` -> `.rwh/state/Runtime` -> `RWH.Mods.ModManager.Sync`]]>
+* `scripts/install.sh` | `scripts/install.ps1` -> `releases/latest` | `--version` => `releases/download/<tag>/rwh-<platform>` + `checksums.txt` -> `sha256 == checksums.txt` => `mv` -> `~/.local/bin/rwh` | `%LOCALAPPDATA%/Programs/Rwh/rwh.exe`
+* `scripts/install.ps1` -> `-NoPathUpdate` == `$false` => `HKCU:\Environment\Path` + `WM_SETTINGCHANGE` | `-Uninstall` => `rwh.exe` + `HKCU:\Environment\Path`
+* `rwh --version` -> `Rwh.Build.Product` | `Rwh.Build.Commit` + `Rwh.Protocol.Wire.Version`
+* `Rwh.Supervisor.Owner.Prepare` -> `Runtime.zip` -> `.rwh/state/Runtime` -> `Rwh.Mods.ModManager.Sync`]]>
   </codemap>
 </m-distribution>

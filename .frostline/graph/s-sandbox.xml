@@ -14,11 +14,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch`
-* `RWH.Supervisor.Processes.Check` -> `RWH.Sandbox.Linux.Check` | `RWH.Sandbox.Mac.Check` | `RWH.Sandbox.Windows.Check`
-* `RWH.Supervisor.Processes.Find` -> `RWH.Sandbox.Linux.Find` | `RWH.Sandbox.Mac.Find` | `RWH.Sandbox.Windows.Find`
-* `RWH.Supervisor.Processes.Kill` -> `RWH.Sandbox.Linux.Kill` | `RWH.Sandbox.Mac.Kill` | `RWH.Sandbox.Windows.Kill`
-* `RWH.Supervisor.Processes.Release` -> `RWH.Sandbox.Windows.Release` | `RWH.Sandbox.Mac.Release`
-* `RWH.Sandbox.Linux.Check` -> `SANDBOX_UNAVAILABLE` => `RWH.Supervisor.Owner.Prepare` -> `SANDBOX_UNAVAILABLE`]]>
+* `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch`
+* `Rwh.Supervisor.Processes.Check` -> `Rwh.Sandbox.Linux.Check` | `Rwh.Sandbox.Mac.Check` | `Rwh.Sandbox.Windows.Check`
+* `Rwh.Supervisor.Processes.Find` -> `Rwh.Sandbox.Linux.Find` | `Rwh.Sandbox.Mac.Find` | `Rwh.Sandbox.Windows.Find`
+* `Rwh.Supervisor.Processes.Kill` -> `Rwh.Sandbox.Linux.Kill` | `Rwh.Sandbox.Mac.Kill` | `Rwh.Sandbox.Windows.Kill`
+* `Rwh.Supervisor.Processes.Release` -> `Rwh.Sandbox.Windows.Release` | `Rwh.Sandbox.Mac.Release`
+* `Rwh.Sandbox.Linux.Check` -> `SANDBOX_UNAVAILABLE` => `Rwh.Supervisor.Owner.Prepare` -> `SANDBOX_UNAVAILABLE`]]>
   </codemap>
 </s-sandbox>

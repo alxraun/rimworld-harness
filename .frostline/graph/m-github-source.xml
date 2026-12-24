@@ -12,9 +12,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.GithubReleases.Fetch` -> `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>` -> `RWH.Mods.GithubReleases.Archive`
-* `RWH.Mods.GithubReleases.Find` -> `asset` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND`
-* `RWH.Mods.GithubReleases.Latest` -> `releases/latest` -> `tag_name`
-* `RWH.Mods.GithubReleases.Archive` -> `sha256` => `CHECKSUM_MISMATCH`]]>
+* `Rwh.Mods.GithubReleases.Fetch` -> `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>` -> `Rwh.Mods.GithubReleases.Archive`
+* `Rwh.Mods.GithubReleases.Find` -> `asset` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND`
+* `Rwh.Mods.GithubReleases.Latest` -> `releases/latest` -> `tag_name`
+* `Rwh.Mods.GithubReleases.Archive` -> `sha256` => `CHECKSUM_MISMATCH`]]>
   </codemap>
 </m-github-source>

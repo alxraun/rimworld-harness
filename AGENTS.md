@@ -8,11 +8,11 @@ Use the SDK pinned in [global.json](global.json). Rebuild the host after runtime
 
 ```bash
 # Linux, Bash, repository root
-dotnet build src/RWH -m:1 --disable-build-servers
+dotnet build src/Rwh -m:1 --disable-build-servers
 dotnet build tests/Checks -m:1 --disable-build-servers
 dotnet publish tests/StandIn -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/checks/pub/standin
 
-checks=(tests/Checks/bin/Debug/net10.0/Checks "$PWD/src/RWH/bin/Debug/net10.0/rwh" "$PWD/.work/checks/pub/standin/RimWorld")
+checks=(tests/Checks/bin/Debug/net10.0/Checks "$PWD/src/Rwh/bin/Debug/net10.0/rwh" "$PWD/.work/checks/pub/standin/RimWorld")
 "${checks[@]}" --list
 "${checks[@]}"                 # cli sandbox: everything that needs no game
 "${checks[@]}" run/            # by prefix
@@ -27,8 +27,8 @@ Report scenarios, failures, skips, blockers, session path and numbered Run paths
 
 ## CLI and skill
 
-- Edit parsing in `src/RWH/Cli.cs` and command help in `src/RWH/Help.cs`.
-- Keep [SKILL.md](src/RWH/Skill/SKILL.md) as an index. Put all C# scripting in [cs-scripting.md](src/RWH/Skill/references/cs-scripting.md). Use signatures, short examples and inline comments. Omit `parents` in skill Markdown.
+- Edit parsing in `src/Rwh/Cli.cs` and command help in `src/Rwh/Help.cs`.
+- Keep [SKILL.md](src/Rwh/Skill/SKILL.md) as an index. Put all C# scripting in [cs-scripting.md](src/Rwh/Skill/references/cs-scripting.md). Use signatures, short examples and inline comments. Omit `parents` in skill Markdown.
 - Match `rwh --help TOPIC` to the installed reference verbatim after version substitution. Run `"${checks[@]}" help/root init/new-project`.
 
 ## Installers
@@ -37,7 +37,7 @@ Keep scripts ASCII, compatible with POSIX sh and Windows PowerShell 5.1, and fre
 
 ## Releasing
 
-Keep publish defaults in [RWH.csproj](src/RWH/RWH.csproj). Pass the tag’s SemVer only via `-p:Version`. Match `Wire.Version` to `MAJOR.MINOR.PATCH` and include `+commit` in `rwh --version`.
+Keep publish defaults in [Rwh.csproj](src/Rwh/Rwh.csproj). Pass the tag’s SemVer only via `-p:Version`. Match `Wire.Version` to `MAJOR.MINOR.PATCH` and include `+commit` in `rwh --version`.
 
 On Linux, date the [changelog](CHANGELOG.md) entry and run affected tests. Publish from a clean tree with HEAD pushed.
 

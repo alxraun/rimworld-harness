@@ -3,16 +3,16 @@
   <purpose>Prepare the working directory .rwh/game/RimWorld/Mods/ and activate the expected sequence of mods and DLC.</purpose>
   <statements>
     <direct>Before the first write, save an incomplete-work marker. Without a shared backup of Mods, remove dropped managed mods, replace changed remote mods and Runtime, copy local changes and delete vanished files.</direct>
-    <identity>Compare identifiers of prepared mods and the last successful synchronization. For RWHRuntime/, compare the bundled kit version and verify that mandatory files exist.</identity>
+    <identity>Compare identifiers of prepared mods and the last successful synchronization. For RwhRuntime/, compare the bundled kit version and verify that mandatory files exist.</identity>
     <completion>On success record the identifiers and clear the markers. On failure or stop do not launch the game. Before the next launch, compare the composition and restore incomplete copies even when versions match.</completion>
     <safety>Do not follow substituted links in game-modifiable directories during copying and cleanup.</safety>
     <verify-sync>Interrupt synchronization between writes and verify restoration of the composition and removal of vanished files. Verify that a healthy Runtime is unchanged on a repeated run, recovery of a missing dependency, and upgrade and rollback without changing the current Run.</verify-sync>
   </statements>
   <codemap>
   <![CDATA[
-* `RWH.Mods.ModManager.Sync` -> `RWH.Manifest` + `RWH.Selection` + `Runtime` -> `.rwh/game/RimWorld/Mods/` -> `ExpectedMods`
-* `RWH.Mods.ModManager.Sync` -> `.rwh/state/mods.json` => `RWH.Mods.Cache.Matches`
-* `RWH.Mods.ModManager.Sync` -> `RWH.Mods.ModManager.WriteConfig` -> `.rwh/game/AppData/Config/`
-* `RWH.Mods.ModManager.Reset` -> `RWH.Mods.LocalSource.Remove` -> `.rwh/game/RimWorld/Mods/`]]>
+* `Rwh.Mods.ModManager.Sync` -> `Rwh.Manifest` + `Rwh.Selection` + `Runtime` -> `.rwh/game/RimWorld/Mods/` -> `ExpectedMods`
+* `Rwh.Mods.ModManager.Sync` -> `.rwh/state/mods.json` => `Rwh.Mods.Cache.Matches`
+* `Rwh.Mods.ModManager.Sync` -> `Rwh.Mods.ModManager.WriteConfig` -> `.rwh/game/AppData/Config/`
+* `Rwh.Mods.ModManager.Reset` -> `Rwh.Mods.LocalSource.Remove` -> `.rwh/game/RimWorld/Mods/`]]>
   </codemap>
 </m-mod-sync>

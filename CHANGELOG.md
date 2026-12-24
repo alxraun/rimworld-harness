@@ -10,9 +10,14 @@ section of the released version as the GitHub release notes.
 ### Added
 
 - SteamCMD import from `RWH_STEAM_CONFIG_FILE` (path to `config.vdf`) on every platform.
+- `install.ps1 -NoPathUpdate`: install without changing the user PATH.
 
 ### Changed
 
+- Names follow .NET conventions: projects, assemblies and namespaces are `Rwh`,
+ `Rwh.Protocol`, `RwhRuntime` and `RwhRuntime.Scripting`; the Windows install
+  directory is `%LOCALAPPDATA%\Programs\Rwh`. Prose keeps `RWH`, the command is
+  `rwh`, environment variables stay `RWH_*`.
 - `RWH_STEAM_CONFIG_BASE64` is refused on Windows with `INVALID_CONFIG`: a Windows
   environment value cannot carry a real `config.vdf`. Setting both variables is
   `INVALID_CONFIG` everywhere.
