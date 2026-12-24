@@ -12,7 +12,7 @@
 * `RWHRuntime.Engine.Dispatch` -> `request.type` == `readiness` => `Engine.Get`
 * `RWHRuntime.Engine.Dispatch` -> `request.type` == `exec` -> `RWHRuntime.Scripting.Compiler.Execute`
 * `RWHRuntime.Engine.Dispatch` -> `request.type` == `probe` => `Engine.Pump`
-* `RWHRuntime.Engine.Dispatch` -> `request.type` == `cancel` -> `RWH.CancellationToken` -> `Engine.current`
+* `RWHRuntime.Engine.Dispatch` -> `request.type` == `cancel` -> `Rwh.CancellationToken` -> `Engine.current`
 * `RWHRuntime.Engine.Dispatch` -> `request.type` == `shutdown` -> `Game.Shutdown`]]>
   </codemap>
 </m-runtime-server>

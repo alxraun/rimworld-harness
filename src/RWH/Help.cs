@@ -195,7 +195,7 @@ static class Help
           rwh exec 'Console.WriteLine(Current.ProgramState);'
           rwh exec --file scenario.csx
           rwh exec --json --timeout 15 <<'CS'
-          await RWH.WaitFrames(2);
+          await Rwh.WaitFrames(2);
           Console.WriteLine(Current.ProgramState);
           CS
 

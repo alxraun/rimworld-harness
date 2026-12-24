@@ -262,7 +262,7 @@ public static partial class Scenarios
             ["cli"] = [.. Commands.Select(c => "rwh " + c), ".rwh/runs/", "EXEC_BUSY", "--json"],
             ["configuration"] = ["profiles:", "hooks:", "timeouts:", "RWH_GAME_PATH"],
             ["cs-scripting"] = ["using RWHRuntime", "#load", "WaitFrames", "WaitTicks", "CancellationToken",
-                "RWH.Screen", "RWH.Mouse", "RWH.Keyboard", "RWH.DPA", "DpaSnapshot"]
+                "Rwh.Screen", "Rwh.Mouse", "Rwh.Keyboard", "Rwh.DPA", "DpaSnapshot"]
         })
         {
             string path = $"references/{topic}.md";

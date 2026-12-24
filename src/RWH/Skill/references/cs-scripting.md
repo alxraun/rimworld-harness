@@ -6,7 +6,7 @@
 rwh exec 'Console.WriteLine(Current.ProgramState);'
 rwh exec --file scenario.csx
 rwh exec --json --timeout 15 <<'CS'
-await RWH.WaitFrames(2);
+await Rwh.WaitFrames(2);
 Console.WriteLine(Current.ProgramState);
 CS
 ```
@@ -53,7 +53,7 @@ thread        game thread on entry and ordinary await; keep game API there
 ## Timing and cancellation
 
 ```csharp
-// RWHRuntime.RWH
+// RWHRuntime.Rwh
 CancellationToken CancellationToken { get; }
 Task WaitFrames(int count = 1); // subsequent game updates, even paused
 Task WaitTicks(int count = 1);  // actual simulation ticks, preserves pause
@@ -62,8 +62,8 @@ Task WaitTicks(int count = 1);  // actual simulation ticks, preserves pause
 ```
 
 ```csharp
-RWH.CancellationToken.ThrowIfCancellationRequested(); // inside loops
-await Task.Delay(500, RWH.CancellationToken);          // wall time
+Rwh.CancellationToken.ThrowIfCancellationRequested(); // inside loops
+await Task.Delay(500, Rwh.CancellationToken);          // wall time
 ```
 
 ```text
@@ -78,16 +78,16 @@ disconnect     outcome uncertain; check state before retrying mutations, no roll
 ## Screen
 
 ```csharp
-// RWH.Screen
+// Rwh.Screen
 (int Width, int Height) Resolution { get; }
 Task<string> Screenshot(string? fileName = null);
 Task<string> Screenshot(int x, int y, int width, int height, string? fileName = null);
 ```
 
 ```csharp
-var (width, height) = RWH.Screen.Resolution;
+var (width, height) = Rwh.Screen.Resolution;
 Console.WriteLine($"{width} x {height}");
-Console.WriteLine(await RWH.Screen.Screenshot());
+Console.WriteLine(await Rwh.Screen.Screenshot());
 ```
 
 ```text
@@ -103,7 +103,7 @@ automatic    skip occupied numbers
 ## Input
 
 ```csharp
-// RWH.Mouse
+// Rwh.Mouse
 Task Move(int x, int y);
 Task Down(MouseButton button = MouseButton.Left);
 Task Up(MouseButton button = MouseButton.Left);
@@ -112,7 +112,7 @@ Task DoubleClick(int x, int y, MouseButton button = MouseButton.Left);
 Task Drag(int x1, int y1, int x2, int y2, MouseButton button = MouseButton.Left);
 Task Scroll(int steps);
 
-// RWH.Keyboard
+// Rwh.Keyboard
 Task Press(params KeyCode[] keys);
 Task Down(KeyCode key);
 Task Up(KeyCode key);
@@ -121,10 +121,10 @@ Task Type(string text);
 
 ```csharp
 // Crop origin (400, 250), text field center (100, 50) inside crop
-await RWH.Mouse.Click(400 + 100, 250 + 50);
-await RWH.Keyboard.Press(KeyCode.LeftControl, KeyCode.A);
-await RWH.Keyboard.Type("Νέα αποικία");
-Console.WriteLine(await RWH.Screen.Screenshot(400, 250, 300, 100));
+await Rwh.Mouse.Click(400 + 100, 250 + 50);
+await Rwh.Keyboard.Press(KeyCode.LeftControl, KeyCode.A);
+await Rwh.Keyboard.Type("Νέα αποικία");
+Console.WriteLine(await Rwh.Screen.Screenshot(400, 250, 300, 100));
 ```
 
 ```text
@@ -143,7 +143,7 @@ holds         keep Down/Up in one script; completion, failure or cancellation re
 Enable Dubs Performance Analyzer and dependencies as ordinary [profile mods](configuration.md).
 
 ```csharp
-// RWH.DPA, method types from System.Reflection
+// Rwh.DPA, method types from System.Reflection
 void Start(Type type, DpaMode mode = DpaMode.Tick);
 void Start(MethodInfo method, DpaMode mode = DpaMode.Tick);
 void Start(IEnumerable<MethodInfo> methods, DpaMode mode = DpaMode.Tick);
@@ -161,19 +161,19 @@ record DpaEntry(MethodBase Method, string Label, double TotalMs, double AverageM
 ```csharp
 // Start in a loaded game. Substitute the active mod type and overload.
 var target = typeof(MyMod.Worker).GetMethod("Calculate", new[] { typeof(int) });
-RWH.DPA.Start(target ?? throw new MissingMethodException());
+Rwh.DPA.Start(target ?? throw new MissingMethodException());
 ```
 
 ```csharp
 // Separate exec after exercising the target during the sampled phase.
-var sample = RWH.DPA.Snapshot();
+var sample = Rwh.DPA.Snapshot();
 Console.WriteLine(sample.Cycles);
 foreach (var row in sample.Entries)
     Console.WriteLine($"{row.Label} {row.TotalCalls} {row.TotalMs}");
 ```
 
 ```csharp
-await RWH.DPA.Stop(); // also ends measurements started in the native UI
+await Rwh.DPA.Stop(); // also ends measurements started in the native UI
 ```
 
 ```text

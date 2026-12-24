@@ -234,7 +234,7 @@ public static partial class Scenarios
         var run = await Game.Run("default", "-quicktest");
         long n = Game.Number(run);
         // Imports: everything below compiles without a single using directive.
-        var imports = await Game.Exec("var l = new List<int>{1,2}; Console.WriteLine($\"{l.Select(x=>x*2).Sum()} {Find.TickManager != null} {Time.frameCount >= 0} {RWH.CancellationToken.CanBeCanceled} {typeof(RimWorld.IncidentDef).Name} X\");");
+        var imports = await Game.Exec("var l = new List<int>{1,2}; Console.WriteLine($\"{l.Select(x=>x*2).Sum()} {Find.TickManager != null} {Time.frameCount >= 0} {Rwh.CancellationToken.CanBeCanceled} {typeof(RimWorld.IncidentDef).Name} X\");");
         Cli.Equal("6 True True True IncidentDef X\n", Game.Out2(imports), "default imports cover System, Linq, Threading, Tasks, Verse, RimWorld, UnityEngine and RWHRuntime");
         var extra = await Game.Exec("using System.Reflection; Console.WriteLine(typeof(string).GetMethod(\"ToString\", Type.EmptyTypes) != null);");
         Cli.Equal("True\n", Game.Out2(extra), "an explicit additional using works");
@@ -253,51 +253,51 @@ public static partial class Scenarios
         Cli.Equal("42 3\n", Game.Out2(mod), "the script reaches the loaded test mod");
         var roslyn = await Game.Exec("Console.WriteLine(string.Join(\", \", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name is \"Microsoft.CodeAnalysis.CSharp\" or \"RWHRuntime.Scripting\" or \"RWHRuntime\").Select(a => a.GetName().Name + \"@\" + (a.Location == \"\" ? \"memory\" : \"file\"))));");
         Cli.Check(Game.Out2(roslyn).Contains("Microsoft.CodeAnalysis.CSharp@", StringComparison.Ordinal) && Game.Out2(roslyn).Contains("RWHRuntime.Scripting@", StringComparison.Ordinal), "Roslyn and RWHRuntime.Scripting are loaded inside the game process", Game.Out2(roslyn));
-        var runtimeVersion = await Game.Exec("Console.WriteLine(typeof(RWH).Assembly.GetName().Version + \" \" + typeof(RWH).Assembly.GetName().Name);");
+        var runtimeVersion = await Game.Exec("Console.WriteLine(typeof(Rwh).Assembly.GetName().Version + \" \" + typeof(Rwh).Assembly.GetName().Name);");
         // The interface version is what the loaded Runtime must match (m-runtime-client.availability), not the product SemVer.
         string interfaceVersion = (string?)((await Cli.Call("--version", "--json"))["interface"]) ?? "";
         string[] rt = Game.Out2(runtimeVersion).Split(' ');
         Cli.Check(interfaceVersion.Length > 0 && rt[0].Split('.').Take(3).SequenceEqual(interfaceVersion.Split('.')), "loaded Runtime version equals the CLI interface version", interfaceVersion, rt[0]);
         // Thread identity: the script and its continuations run on the thread that draws the window.
-        await Game.Exec("TestMod.Probe.Open(); await RWH.WaitFrames(3);");
-        var thread = await Game.Exec("var a = Thread.CurrentThread.ManagedThreadId; await RWH.WaitFrames(3); var b = Thread.CurrentThread.ManagedThreadId; await Task.Delay(50); var c = Thread.CurrentThread.ManagedThreadId; await RWH.WaitTicks(2); var d = Thread.CurrentThread.ManagedThreadId; Console.WriteLine($\"{a} {b} {c} {d} {TestMod.Probe.MainThreadId}\");");
+        await Game.Exec("TestMod.Probe.Open(); await Rwh.WaitFrames(3);");
+        var thread = await Game.Exec("var a = Thread.CurrentThread.ManagedThreadId; await Rwh.WaitFrames(3); var b = Thread.CurrentThread.ManagedThreadId; await Task.Delay(50); var c = Thread.CurrentThread.ManagedThreadId; await Rwh.WaitTicks(2); var d = Thread.CurrentThread.ManagedThreadId; Console.WriteLine($\"{a} {b} {c} {d} {TestMod.Probe.MainThreadId}\");");
         var ids = Game.Out2(thread).Trim().Split(' ').Select(long.Parse).ToArray();
         Cli.Check(ids.Length == 5 && ids[0] == ids[1] && ids[0] == ids[2] && ids[0] == ids[3], "thread id is identical before and after WaitFrames, Task.Delay and WaitTicks", "first four equal", Game.Out2(thread));
         Cli.Check(ids[4] == 0, "headless draws no window (ProbeWindow.DoWindowContents never ran)", 0, ids[4]);
         // Waits: default, several, zero, negative.
         var waits = await Game.Exec("""
-            var f0 = Time.frameCount; await RWH.WaitFrames(); var f1 = Time.frameCount;
-            await RWH.WaitFrames(5); var f2 = Time.frameCount; await RWH.WaitFrames(0); var f3 = Time.frameCount;
-            string neg; try { await RWH.WaitFrames(-1); neg = "none"; } catch (ArgumentOutOfRangeException) { neg = "frames"; }
-            try { await RWH.WaitTicks(-1); neg += "+none"; } catch (ArgumentOutOfRangeException) { neg += "+ticks"; }
-            await RWH.WaitTicks(0);
-            Console.WriteLine($"{f1 - f0} {f2 - f1} {f3 - f2} {neg} {RWH.CancellationToken.IsCancellationRequested}");
+            var f0 = Time.frameCount; await Rwh.WaitFrames(); var f1 = Time.frameCount;
+            await Rwh.WaitFrames(5); var f2 = Time.frameCount; await Rwh.WaitFrames(0); var f3 = Time.frameCount;
+            string neg; try { await Rwh.WaitFrames(-1); neg = "none"; } catch (ArgumentOutOfRangeException) { neg = "frames"; }
+            try { await Rwh.WaitTicks(-1); neg += "+none"; } catch (ArgumentOutOfRangeException) { neg += "+ticks"; }
+            await Rwh.WaitTicks(0);
+            Console.WriteLine($"{f1 - f0} {f2 - f1} {f3 - f2} {neg} {Rwh.CancellationToken.IsCancellationRequested}");
             """);
         var w = Game.Out2(waits).Trim().Split(' ');
         Cli.Check(w.Length == 5 && int.Parse(w[0]) >= 1 && int.Parse(w[1]) >= 5 && int.Parse(w[2]) >= 0 && w[3] == "frames+ticks" && w[4] == "False", "WaitFrames default=1 and N≥N complete, zero is immediate, negative throws ArgumentOutOfRangeException, token fresh", "≥1 ≥5 ≥0 frames+ticks False", w);
         await Game.WaitPlaying();
-        var ticks = await Game.Exec("var t0 = Find.TickManager.TicksGame; await RWH.WaitTicks(20); Console.WriteLine($\"{Find.TickManager.TicksGame - t0} {Find.TickManager.Paused}\");");
+        var ticks = await Game.Exec("var t0 = Find.TickManager.TicksGame; await Rwh.WaitTicks(20); Console.WriteLine($\"{Find.TickManager.TicksGame - t0} {Find.TickManager.Paused}\");");
         Cli.Equal("20 False\n", Game.Out2(ticks), "WaitTicks(20) returns after exactly 20 simulation ticks");
         // Pause: frames continue, ticks never advance, WaitTicks is cancelled by exec timeout without unpausing.
-        await Game.Exec("Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; await RWH.WaitFrames(3); Console.WriteLine(Find.TickManager.Paused);");
-        var pausedWait = await Game.Exec("var f0 = Time.frameCount; var k0 = Find.TickManager.TicksGame; await RWH.WaitFrames(10); Console.WriteLine($\"{Time.frameCount - f0} {Find.TickManager.TicksGame - k0} {Find.TickManager.Paused}\");");
+        await Game.Exec("Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; await Rwh.WaitFrames(3); Console.WriteLine(Find.TickManager.Paused);");
+        var pausedWait = await Game.Exec("var f0 = Time.frameCount; var k0 = Find.TickManager.TicksGame; await Rwh.WaitFrames(10); Console.WriteLine($\"{Time.frameCount - f0} {Find.TickManager.TicksGame - k0} {Find.TickManager.Paused}\");");
         var pw = Game.Out2(pausedWait).Trim().Split(' ');
         Cli.Check(pw.Length == 3 && int.Parse(pw[0]) >= 10 && pw[1] == "0" && pw[2] == "True", "on pause WaitFrames keeps counting updates and no tick passes", "≥10 0 True", pw);
         var sw = Stopwatch.StartNew();
-        var cancelledWait = await Game.ExecFail("EXEC_TIMEOUT", "await RWH.WaitTicks(3); Console.WriteLine(\"never\");", 3);
+        var cancelledWait = await Game.ExecFail("EXEC_TIMEOUT", "await Rwh.WaitTicks(3); Console.WriteLine(\"never\");", 3);
         Cli.Check(sw.ElapsedMilliseconds is >= 2500 and < 9000 && Game.Out2(cancelledWait) == "", "WaitTicks on pause honours the exec timeout (EXEC_TIMEOUT, no partial stdout) within the limit", "EXEC_TIMEOUT after ~3 s", cancelledWait);
         if (await Game.WaitExecIdle()) Cli.Check(true, "execState returns to idle after the cancelled wait"); else Cli.Check(false, "execState returns to idle after the cancelled wait");
         var stillPaused = await Game.Exec("Console.WriteLine(Find.TickManager.Paused); Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;");
         Cli.Equal("True\n", Game.Out2(stillPaused), "cancelling WaitTicks does not lift the pause");
-        var multi = await Game.Exec("var f0 = Time.frameCount; var k0 = Find.TickManager.TicksGame; await RWH.WaitFrames(120); Console.WriteLine($\"{(Find.TickManager.TicksGame - k0) / (double)(Time.frameCount - f0):F3} {Time.frameCount - f0}\");");
+        var multi = await Game.Exec("var f0 = Time.frameCount; var k0 = Find.TickManager.TicksGame; await Rwh.WaitFrames(120); Console.WriteLine($\"{(Find.TickManager.TicksGame - k0) / (double)(Time.frameCount - f0):F3} {Time.frameCount - f0}\");");
         var m = Game.Out2(multi).Trim().Split(' ');
         Cli.Note($"ticks per frame at Ultrafast headless: {m[0]} (over {m[1]} frames); several ticks per frame is not asserted headless (frames run far faster than the tick clock)");
         // Errors and cancellation.
         var boom = await Cli.Fail("SCRIPT_ERROR", "exec", "throw new InvalidOperationException(\"boom-runtime\");");
         Cli.Check(((string?)boom["message"])!.Contains("boom-runtime", StringComparison.Ordinal), "an unhandled script exception is SCRIPT_ERROR with its message", boom["message"]);
-        var fresh = await Game.Exec("Console.WriteLine(RWH.CancellationToken.IsCancellationRequested);");
+        var fresh = await Game.Exec("Console.WriteLine(Rwh.CancellationToken.IsCancellationRequested);");
         Cli.Equal("False\n", Game.Out2(fresh), "the next exec gets an independent, uncancelled token");
-        var loop = await Game.ExecFail("EXEC_TIMEOUT", "while (true) { RWH.CancellationToken.ThrowIfCancellationRequested(); await Task.Delay(50, RWH.CancellationToken); }", 2);
+        var loop = await Game.ExecFail("EXEC_TIMEOUT", "while (true) { Rwh.CancellationToken.ThrowIfCancellationRequested(); await Task.Delay(50, Rwh.CancellationToken); }", 2);
         var idle = await Stand.WaitExecState(["idle", "cancelling"]);
         if (idle == "cancelling") { var competing = await Cli.Fail("EXEC_BUSY", "exec", "Console.WriteLine(1);"); Cli.Note($"EXEC_BUSY observed while the cancelled script was still finishing: {competing.ToJsonString()}"); }
         if (await Game.WaitExecIdle()) Cli.Check(true, "cooperatively cancelled loop finishes and execState is idle"); else Cli.Check(false, "cooperatively cancelled loop finishes and execState is idle");
@@ -349,7 +349,7 @@ public static partial class Scenarios
         Console.WriteLine($"native profiling={an.GetProperty("CurrentlyProfiling")!.GetValue(null)} patched={mb.GetField("isPatched")!.GetValue(null)} profiles={profiles.Count} dpaPatches=[{string.Join(",", dpaHarmony.GetPatchedMethods().Select(m => m.Name))}]");
         """;
     const string DpaUnhook = """var h = new HarmonyLib.Harmony("rwh.checks.dpa"); h.UnpatchAll("rwh.checks.dpa"); Console.WriteLine("unhooked");""";
-    const string DpaEntry = """var s = RWH.DPA.Snapshot(); var e = s.Entries.FirstOrDefault(x => x.Method.Name == "Calculate"); Console.WriteLine($"{s.Cycles}|{s.Entries.Count}|{e?.Method}|{e?.TotalCalls}|{e?.MaxCalls}|{e?.AverageMs:F6}|{e?.TotalMs:F6}|{e?.Label}|{s.Mode}|" + string.Join(",", s.Entries.Select(x => x.Method + "=" + x.TotalCalls))); """;
+    const string DpaEntry = """var s = Rwh.DPA.Snapshot(); var e = s.Entries.FirstOrDefault(x => x.Method.Name == "Calculate"); Console.WriteLine($"{s.Cycles}|{s.Entries.Count}|{e?.Method}|{e?.TotalCalls}|{e?.MaxCalls}|{e?.AverageMs:F6}|{e?.TotalMs:F6}|{e?.Label}|{s.Mode}|" + string.Join(",", s.Entries.Select(x => x.Method + "=" + x.TotalCalls))); """;
 
     // scenario: game/dpa
 // summary: DPA profiling scenarios on the real game
@@ -364,10 +364,10 @@ public static partial class Scenarios
         // No -quicktest here: the DPA_UNAVAILABLE checks need no ticks and must not depend on world generation.
         var runA = await Game.Run("default");
         long a = Game.Number(runA);
-        await Game.ExecFail("DPA_UNAVAILABLE", "RWH.DPA.Start(typeof(TestMod.Probe));");
-        await Game.ExecFail("DPA_UNAVAILABLE", "Console.WriteLine(RWH.DPA.Snapshot().Cycles);");
-        await Game.ExecFail("DPA_UNAVAILABLE", "await RWH.DPA.Stop();");
-        var still = await Game.Exec("await RWH.WaitFrames(2); Console.WriteLine(TestMod.Probe.Calculate(1));");
+        await Game.ExecFail("DPA_UNAVAILABLE", "Rwh.DPA.Start(typeof(TestMod.Probe));");
+        await Game.ExecFail("DPA_UNAVAILABLE", "Console.WriteLine(Rwh.DPA.Snapshot().Cycles);");
+        await Game.ExecFail("DPA_UNAVAILABLE", "await Rwh.DPA.Stop();");
+        var still = await Game.Exec("await Rwh.WaitFrames(2); Console.WriteLine(TestMod.Probe.Calculate(1));");
         Cli.Equal("2\n", Game.Out2(still), "other Runtime functions work after DPA_UNAVAILABLE");
         await Cli.Call("stop");
         Game.Audit(a);
@@ -377,36 +377,36 @@ public static partial class Scenarios
         var loaded = await Game.Exec("Console.WriteLine(LoadedModManager.RunningMods.Select(m => m.PackageId).ToCommaList());");
         Cli.Check(Game.Out2(loaded).Contains("dubwise.dubsperformanceanalyzer", StringComparison.Ordinal), "DPA is an active mod of this Run", Game.Out2(loaded));
         await Game.WaitPlaying();
-        var empty = await Game.Exec("var s = RWH.DPA.Snapshot();");
+        var empty = await Game.Exec("var s = Rwh.DPA.Snapshot();");
         Cli.Check(Game.Out2(empty) == "", "Snapshot prints nothing by itself");
         var emptyState = await Game.Exec(DpaEntry);
         var e0 = Game.Out2(emptyState).Trim().Split('|');
         Cli.Check(e0[0] == "0" && e0[1] == "0", "an untouched DPA state has zero cycles and no entries", "0|0|…", e0);
         // MethodInfo: only Calculate(int) is instrumented; direct calls from exec are gated natively.
-        var started = await Game.Exec("var m = typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!; RWH.DPA.Start(m, DpaMode.Update); await RWH.WaitFrames(5); " + DpaState);
+        var started = await Game.Exec("var m = typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!; Rwh.DPA.Start(m, DpaMode.Update); await Rwh.WaitFrames(5); " + DpaState);
         Cli.Check(Game.Out2(started).Contains("native profiling=True", StringComparison.Ordinal) && Game.Out2(started).Contains("profiles=1", StringComparison.Ordinal), "Start(MethodInfo) creates exactly one native profiler and starts profiling", Game.Out2(started));
-        var direct = await Game.Exec("for (int i = 0; i < 10; i++) TestMod.Probe.Calculate(100 + i); await RWH.WaitFrames(5); " + DpaEntry);
+        var direct = await Game.Exec("for (int i = 0; i < 10; i++) TestMod.Probe.Calculate(100 + i); await Rwh.WaitFrames(5); " + DpaEntry);
         var d = Game.Out2(direct).Trim().Split('|');
         Cli.Check(int.Parse(d[0]) > 0 && d[1] == "0", "calls from exec continuations lie outside the profiled phase and are not counted (native gating)", "cycles>0, 0 entries", d);
         // In-phase calls through a foreign Harmony patch inside GameComponentTick.
-        var inphase = await Game.Exec(DpaHead + DpaHook(10, "int") + " await RWH.WaitTicks(10); TestMod.Probe.Hold = RWH.DPA.Snapshot(); " + DpaEntry);
+        var inphase = await Game.Exec(DpaHead + DpaHook(10, "int") + " await Rwh.WaitTicks(10); TestMod.Probe.Hold = Rwh.DPA.Snapshot(); " + DpaEntry);
         var parts = Game.Last(inphase).Split('|');
         int cycles = int.Parse(parts[0]);
         Cli.Check(parts[1] == "1" && parts[2] == "Int32 Calculate(Int32)" && parts[3] == "10" && parts[4] == "1", "in-phase calls of Calculate(int) are measured with the exact MethodInfo", "…|1|Int32 Calculate(Int32)|10|1|…", parts);
         double avg = double.Parse(parts[5], System.Globalization.CultureInfo.InvariantCulture), total = double.Parse(parts[6], System.Globalization.CultureInfo.InvariantCulture);
         Cli.Check(total > 0 && Math.Abs(avg * cycles - total) <= Math.Max(0.05 * total, 0.0005), "AverageMs is TotalMs over all cycles including those without calls", $"avg*{cycles} ≈ total", $"{avg} * {cycles} vs {total}");
         // Repeated Start: refused with DPA_BUSY, history and targets untouched.
-        await Game.ExecFail("DPA_BUSY", "RWH.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!, DpaMode.Update);");
-        await Game.ExecFail("DPA_BUSY", "RWH.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick);");
-        var kept = await Game.Exec("var s = RWH.DPA.Snapshot(); var calls = s.Entries.Count > 0 ? s.Entries[0].TotalCalls : -1; Console.WriteLine(s.Mode + \" \" + (s.Cycles > 0) + \" \" + s.Entries.Count + \" \" + calls);");
+        await Game.ExecFail("DPA_BUSY", "Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!, DpaMode.Update);");
+        await Game.ExecFail("DPA_BUSY", "Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick);");
+        var kept = await Game.Exec("var s = Rwh.DPA.Snapshot(); var calls = s.Entries.Count > 0 ? s.Entries[0].TotalCalls : -1; Console.WriteLine(s.Mode + \" \" + (s.Cycles > 0) + \" \" + s.Entries.Count + \" \" + calls);");
         var kp = Game.Out2(kept).Trim().Split(' ');
         Cli.Check(kp[0] == "Update" && kp[1] == "True", "after refused Starts the measurement continues unchanged (mode Update, cycles not reset)", "Update True …", kp);
         Cli.Note($"entries after the refused Starts: count={kp[2]} calls={kp[3]} (headless Update cycles run far faster than ticks, so the 10-call window may already be displaced)");
         // Snapshot independence: S1 is held; more cycles, Reset and Stop must not alter it.
         var s1Before = await Game.Exec("var s1 = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine($\"{s1.Mode}|{s1.Cycles}|{s1.Entries.Count}|{s1.Entries[0].TotalCalls}|{s1.Entries[0].TotalMs:F6}\");");
         string s1 = Game.Out2(s1Before).Trim();
-        await Game.Exec("await RWH.WaitTicks(20);");
-        var s2 = await Game.Exec("var s1 = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; var s2 = RWH.DPA.Snapshot(); Console.WriteLine($\"{s2.Cycles > s1.Cycles}|{s1.Cycles}|{s2.Cycles}|{s1.Entries.Count}\");");
+        await Game.Exec("await Rwh.WaitTicks(20);");
+        var s2 = await Game.Exec("var s1 = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; var s2 = Rwh.DPA.Snapshot(); Console.WriteLine($\"{s2.Cycles > s1.Cycles}|{s1.Cycles}|{s2.Cycles}|{s1.Entries.Count}\");");
         var s2p = Game.Out2(s2).Trim().Split('|');
         Cli.Check(int.Parse(s2p[2]) >= int.Parse(s2p[1]) && s2p[3] == "1", "a later snapshot reports the current window while the held snapshot keeps its cycle count and entry", "s2 >= s1, held entries 1", string.Join("|", s2p));
         Cli.Note(s2p[0] == "False" ? "Update ring already saturated at 2000 cycles in headless (frames far faster than ticks): Cycles cannot grow further" : "S2 shows more cycles than S1");
@@ -414,55 +414,55 @@ public static partial class Scenarios
         await Cli.Fail("SCRIPT_ERROR", "exec", "throw new Exception(\"dpa-state\");");
         await Game.ExecFail("EXEC_TIMEOUT", "await Task.Delay(10000);", 2);
         await Game.WaitExecIdle();
-        var survived = await Game.Exec("var s = RWH.DPA.Snapshot(); Console.WriteLine(s.Cycles > 0); try { RWH.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
+        var survived = await Game.Exec("var s = Rwh.DPA.Snapshot(); Console.WriteLine(s.Cycles > 0); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
         Cli.Equal("True\nDPA_BUSY\n", Game.Out2(survived), "the measurement survives script exception and cancellation (cycles kept, Start still refused)");
         // Reset: measurements cleared, instrumentation retained, Start still refused.
-        var reset = await Game.Exec("RWH.DPA.Reset(); var s = RWH.DPA.Snapshot(); var held = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine(s.Cycles + \"|\" + s.Entries.Count + \"|\" + held.Cycles + \"|\" + s.Mode); try { RWH.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
+        var reset = await Game.Exec("Rwh.DPA.Reset(); var s = Rwh.DPA.Snapshot(); var held = (RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!; Console.WriteLine(s.Cycles + \"|\" + s.Entries.Count + \"|\" + held.Cycles + \"|\" + s.Mode); try { Rwh.DPA.Start(typeof(TestMod.Probe)); Console.WriteLine(\"start-accepted\"); } catch (RWHRuntime.RuntimeException e) { Console.WriteLine(e.Code); }");
         var rl = Game.Out2(reset).Split('\n', StringSplitOptions.RemoveEmptyEntries); var rp = rl[0].Split('|');
         Cli.Check(rp[0] == "0" && rp[1] == "0" && int.Parse(rp[2]) > 0 && rp[3] == "Update" && rl.Length > 1 && rl[1] == "DPA_BUSY", "Reset clears cycles and entries, keeps mode, measurement (Start still DPA_BUSY) and the held snapshot", "0|0|<n>|Update then DPA_BUSY", string.Join(" / ", rl));
-        var again = await Game.Exec(DpaHead + DpaHook(0, "int") + " for (int i = 0; i < 5; i++) TestMod.Probe.Calculate(i); await RWH.WaitFrames(3); " + DpaEntry);
+        var again = await Game.Exec(DpaHead + DpaHook(0, "int") + " for (int i = 0; i < 5; i++) TestMod.Probe.Calculate(i); await Rwh.WaitFrames(3); " + DpaEntry);
         Cli.Note($"direct calls after Reset (exec phase, natively gated): {Game.Out2(again).Trim()}");
-        var hooked = await Game.Exec(DpaHead + DpaHook(5, "int") + " await RWH.WaitTicks(5); " + DpaEntry);
+        var hooked = await Game.Exec(DpaHead + DpaHook(5, "int") + " await Rwh.WaitTicks(5); " + DpaEntry);
         var hp = Game.Last(hooked).Split('|');
         Cli.Check(hp[1] == "1" && hp[3] == "5", "after Reset the retained instrumentation measures new in-phase calls", "…|1|Int32 Calculate(Int32)|5|…", hp);
         // Stop: cleanup confirmed, foreign patch intact, immediate restart, no late cleanup.
-        var stopped = await Game.Exec("await RWH.DPA.Stop(); " + DpaState + " var s = RWH.DPA.Snapshot(); Console.WriteLine($\"snapshot-after-stop {s.Cycles} {s.Entries.Count} held={((RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!).Cycles}\");");
+        var stopped = await Game.Exec("await Rwh.DPA.Stop(); " + DpaState + " var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"snapshot-after-stop {s.Cycles} {s.Entries.Count} held={((RWHRuntime.DpaSnapshot)TestMod.Probe.Hold!).Cycles}\");");
         string stoppedOut = Game.Out2(stopped);
         Cli.Check(stoppedOut.Contains("native profiling=False patched=False profiles=0 dpaPatches=[]", StringComparison.Ordinal), "Stop ends profiling, clears history and removes every DPA profiler Harmony patch", "profiling=False patched=False profiles=0 dpaPatches=[]", stoppedOut);
         Cli.Check(s1.Split('|')[1] == Regex.Match(stoppedOut, @"held=(\d+)").Groups[1].Value, "the held snapshot S1 is unchanged after more cycles, Reset and Stop", s1, stoppedOut);
-        var foreign = await Game.Exec("await RWH.WaitTicks(5); var s = RWH.DPA.Snapshot(); Console.WriteLine($\"{TestMod.Probe.Calculate(1)}|{s.Entries.Count}\");");
+        var foreign = await Game.Exec("await Rwh.WaitTicks(5); var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"{TestMod.Probe.Calculate(1)}|{s.Entries.Count}\");");
         Cli.Equal("2|0\n", Game.Out2(foreign), "the game and the foreign patch keep working after Stop; nothing new is measured");
-        var restart = await Game.Exec(DpaHead + "RWH.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick); " + DpaHook(3, "both") + " await RWH.WaitTicks(10); " + DpaEntry);
+        var restart = await Game.Exec(DpaHead + "Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick); " + DpaHook(3, "both") + " await Rwh.WaitTicks(10); " + DpaEntry);
         var rs = Game.Last(restart);
         Cli.Check(rs.Contains("|Tick|", StringComparison.Ordinal), "immediately after Stop a new measurement with another target and mode starts without DPA_BUSY", "…|Tick", rs);
         Cli.Check(rs.Contains("Calculate(System.String)=3", StringComparison.Ordinal) && !rs.Contains("Calculate(Int32)", StringComparison.Ordinal), "the new measurement holds only the new target's data", "Calculate(System.String)=3 and no Calculate(Int32)", rs);
         Cli.Note($"restart measurement: {rs}");
-        await Game.Exec("await RWH.DPA.Stop(); " + DpaUnhook);
+        await Game.Exec("await Rwh.DPA.Stop(); " + DpaUnhook);
         // Type and IEnumerable variants: what DPA makes of two overloads.
-        var typeRun = await Game.Exec(DpaHead + "RWH.DPA.Start(typeof(TestMod.Probe)); await RWH.WaitFrames(10); " + DpaHook(3, "both") + " await RWH.WaitTicks(10); " + DpaState + " " + DpaEntry);
+        var typeRun = await Game.Exec(DpaHead + "Rwh.DPA.Start(typeof(TestMod.Probe)); await Rwh.WaitFrames(10); " + DpaHook(3, "both") + " await Rwh.WaitTicks(10); " + DpaState + " " + DpaEntry);
         Cli.Check(Game.Out2(typeRun).Contains("native profiling=True", StringComparison.Ordinal), "Start(Type) uses the native method selection and starts", Game.Out2(typeRun));
         string tr = Game.Last(typeRun);
         var trCalls = Regex.Match(tr, @"Calculate\([^)]*\)=(\d+)").Groups[1].Value;
         Cli.Check(tr.Contains("Calculate", StringComparison.Ordinal) && trCalls.Length > 0 && int.Parse(trCalls) >= 3, "Start(Type) defaults to Tick and measures the control type's methods called in-phase", "…Calculate…=N≥3", tr);
         Cli.Note($"Start(Type) native overload handling (combined or separate, longFormNames): {tr}");
-        await Game.Exec("await RWH.DPA.Stop(); " + DpaUnhook);
-        var linqRun = await Game.Exec(DpaHead + "var ms = typeof(TestMod.Probe).GetMethods().Where(m => m.Name == \"Calculate\").ToArray(); RWH.DPA.Start(ms, DpaMode.Update); await RWH.WaitFrames(10); " + DpaHook(3, "both") + " await RWH.WaitTicks(10); " + DpaState + " " + DpaEntry);
+        await Game.Exec("await Rwh.DPA.Stop(); " + DpaUnhook);
+        var linqRun = await Game.Exec(DpaHead + "var ms = typeof(TestMod.Probe).GetMethods().Where(m => m.Name == \"Calculate\").ToArray(); Rwh.DPA.Start(ms, DpaMode.Update); await Rwh.WaitFrames(10); " + DpaHook(3, "both") + " await Rwh.WaitTicks(10); " + DpaState + " " + DpaEntry);
         string lr = Game.Last(linqRun);
         var lrCycles = int.Parse(lr.Split('|')[0]);
         var lrCalls = Regex.Matches(lr, @"Calculate\([^)]*\)=(\d+)").Select(m => int.Parse(m.Groups[1].Value)).ToArray();
         Cli.Check(lr.Contains("Calculate", StringComparison.Ordinal) && lrCalls.Sum() >= 3, "Start(IEnumerable<MethodInfo>) instruments the exact LINQ selection and measures the in-phase calls", "Calculate…=N≥3 in Update mode", lr);
         Cli.Note($"Start(IEnumerable<MethodInfo>): DPA reports {lrCalls.Length} entry/entries for two overloads ({lr}) — overloads {(lrCalls.Length == 1 ? "are merged natively into one entry" : "are kept separate")}; cycles={lrCycles}");
         // Ring window: a call in cycle one is still reported at 2000 completed cycles and evicted after 2001.
-        await Game.Exec("await RWH.DPA.Stop(); " + DpaUnhook + " Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;");
-        var ring0 = await Game.Exec(DpaHead + "var m = typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!; RWH.DPA.Start(m, DpaMode.Tick); " + DpaHook(1, "int") + " await RWH.WaitTicks(3); " + DpaEntry);
+        await Game.Exec("await Rwh.DPA.Stop(); " + DpaUnhook + " Find.TickManager.CurTimeSpeed = TimeSpeed.Ultrafast;");
+        var ring0 = await Game.Exec(DpaHead + "var m = typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!; Rwh.DPA.Start(m, DpaMode.Tick); " + DpaHook(1, "int") + " await Rwh.WaitTicks(3); " + DpaEntry);
         var r0 = Game.Last(ring0).Split('|');
-        var ring1 = await Game.Exec("await RWH.WaitTicks(Math.Max(0, 2000 - RWH.DPA.Snapshot().Cycles)); " + DpaEntry, 120);
+        var ring1 = await Game.Exec("await Rwh.WaitTicks(Math.Max(0, 2000 - Rwh.DPA.Snapshot().Cycles)); " + DpaEntry, 120);
         var r2 = Game.Out2(ring1).Trim().Split('|');
-        var ring2 = await Game.Exec("await RWH.WaitTicks(3); " + DpaEntry, 60);
+        var ring2 = await Game.Exec("await Rwh.WaitTicks(3); " + DpaEntry, 60);
         var r3 = Game.Out2(ring2).Trim().Split('|');
         Cli.Check(r0[3] == "1" && r2[0] == "2000" && r2[3] == "1", "the cycle-one call is still inside the window at 2000 completed cycles", "…|2000|…|1", $"{string.Join("|", r0)} / {string.Join("|", r2)}");
         Cli.Check(r3[0] == "2000" && r3[3] == "", "after cycle 2001 the oldest cycle is displaced and the call leaves the statistics", "2000 and no Calculate entry", string.Join("|", r3));
-        var final = await Game.Exec("await RWH.DPA.Stop(); " + DpaUnhook + DpaState);
+        var final = await Game.Exec("await Rwh.DPA.Stop(); " + DpaUnhook + DpaState);
         Cli.Check(Game.Out2(final).Contains("profiles=0 dpaPatches=[]", StringComparison.Ordinal), "final Stop leaves DPA clean", Game.Out2(final));
         var stopRun = await Cli.Call("stop");
         Cli.Check((string?)stopRun["state"] == "finished", "stop finishes the Run", stopRun);
@@ -470,7 +470,7 @@ public static partial class Scenarios
         // 3. A new process starts fresh.
         var runB = await Game.Run("profiling", "-quicktest");
         long b = Game.Number(runB);
-        var fresh = await Game.Exec("var s = RWH.DPA.Snapshot(); Console.WriteLine($\"{s.Cycles} {s.Entries.Count}\"); RWH.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!); await RWH.WaitFrames(3); var t = RWH.DPA.Snapshot(); Console.WriteLine($\"{t.Mode} {t.Entries.Count}\"); await RWH.DPA.Stop();");
+        var fresh = await Game.Exec("var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"{s.Cycles} {s.Entries.Count}\"); Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(int) })!); await Rwh.WaitFrames(3); var t = Rwh.DPA.Snapshot(); Console.WriteLine($\"{t.Mode} {t.Entries.Count}\"); await Rwh.DPA.Stop();");
         Cli.Equal("0 0\nTick 0\n", Game.Out2(fresh), "a new game process has no previous measurement and Start is accepted");
         await Cli.Call("stop");
         Game.Audit(b);
@@ -600,7 +600,7 @@ public static partial class Scenarios
         string log = Game.RunLog(n);
         // Live log: what the game logs now is readable from the host while the Run is open.
         long before = new FileInfo(Stand.At(log)).Length;
-        var marker = await Game.Exec("Log.Message(\"RWH_LIVE_MARKER_1\"); await RWH.WaitFrames(3); Console.WriteLine(\"logged\");");
+        var marker = await Game.Exec("Log.Message(\"RWH_LIVE_MARKER_1\"); await Rwh.WaitFrames(3); Console.WriteLine(\"logged\");");
         var liveSw = Stopwatch.StartNew(); bool seen = false;
         while (liveSw.ElapsedMilliseconds < 20000 && !(seen = File.Exists(Stand.At(log)) && Stand.Text(log).Contains("RWH_LIVE_MARKER_1", StringComparison.Ordinal))) await Task.Delay(100);
         long after = new FileInfo(Stand.At(log)).Length;

@@ -3,9 +3,9 @@
   <purpose>Bound main script lifetime and cooperative cancellation.</purpose>
   <statements>
     <clock>One real-time limit from server acceptance covers compilation and all awaits even paused. Check cancellation before invoking code. Never reset timer.</clock>
-    <token>Read-only System.Threading.CancellationToken RWH.CancellationToken per call. Timeout, CLI interrupt and disconnect signal it. No forced interruption of uncooperative code, rollback or game termination.</token>
+    <token>Read-only System.Threading.CancellationToken Rwh.CancellationToken per call. Timeout, CLI interrupt and disconnect signal it. No forced interruption of uncooperative code, rollback or game termination.</token>
     <completion>Wait for main script including awaited work only. Do not monitor, wait or kill detached tasks. Remove waits, release virtual input and close output before releasing slot. Propagate unhandled RWH codes, otherwise SCRIPT_ERROR.</completion>
-    <token-scope>Verify cancellation of a loop with ThrowIfCancellationRequested and of a Task.Delay wait with RWH.CancellationToken on timeout, CLI interruption and client disconnect. Verify that the cancellation request reaches the script, that the game stays running and that after the script completes the next exec receives an independent token with IsCancellationRequested = false. Verify that WaitFrames and WaitTicks work without explicit token passing.</token-scope>
+    <token-scope>Verify cancellation of a loop with ThrowIfCancellationRequested and of a Task.Delay wait with Rwh.CancellationToken on timeout, CLI interruption and client disconnect. Verify that the cancellation request reaches the script, that the game stays running and that after the script completes the next exec receives an independent token with IsCancellationRequested = false. Verify that WaitFrames and WaitTicks work without explicit token passing.</token-scope>
     <detached>In a controlled scenario, start a background task waiting for an external signal and complete the main script without waiting for the task. Verify that exec is released and the next call is available before the signal is sent. Then release the task by test means. In a control variant with await, verify that EXEC_BUSY applies until the awaited operation completes.</detached>
   </statements>
   <codemap>

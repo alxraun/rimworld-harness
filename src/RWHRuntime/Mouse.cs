@@ -8,7 +8,7 @@ namespace RWHRuntime;
 
 public enum MouseButton { Left, Right, Middle }
 
-public static partial class RWH
+public static partial class Rwh
 {
     public static class Mouse
     {

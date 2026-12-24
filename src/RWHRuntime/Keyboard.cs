@@ -6,7 +6,7 @@ using UnityEngine.InputSystem.Controls;
 
 namespace RWHRuntime;
 
-public static partial class RWH
+public static partial class Rwh
 {
     public static class Keyboard
     {

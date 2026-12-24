@@ -12,6 +12,6 @@
 * `RWHRuntime.Engine.Dispatch` -> `RWHRuntime.Scripting.Compiler.Execute` -> `RWHRuntime.Router` -> `RWH.Protocol.Wire.Send`
 * `RWH.Sources.Gather` -> `RWH.Protocol.Wire` -> `RWHRuntime.Scripting.Packet`
 * `RWHRuntime.Scripting.Compiler.Execute` -> `RWHRuntime.Scripting.Sources` -> `RWHRuntime.Engine.Session`
-* `RWHRuntime.RWH.WaitFrames` + `RWHRuntime.RWH.WaitTicks` -> `RWHRuntime.Engine.Frame` + `RWHRuntime.Engine.Tick`]]>
+* `RWHRuntime.Rwh.WaitFrames` + `RWHRuntime.Rwh.WaitTicks` -> `RWHRuntime.Engine.Frame` + `RWHRuntime.Engine.Tick`]]>
   </codemap>
 </s-scripting>

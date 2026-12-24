@@ -12,7 +12,7 @@ public sealed class RuntimeException(string code,string message) : Exception(mes
     public string Code { get; } = code;
 }
 
-public static partial class RWH
+public static partial class Rwh
 {
     internal static readonly AsyncLocal<CancellationToken> Token=new();
     public static CancellationToken CancellationToken => Token.Value;
@@ -81,7 +81,7 @@ internal static class Engine
     internal static Task Wait(bool tick,int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        var ct=RWH.CancellationToken;
+        var ct=Rwh.CancellationToken;
         ct.ThrowIfCancellationRequested();
         if(count==0) return Task.CompletedTask;
         var tcs=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -167,7 +167,7 @@ internal static class Engine
             if(timeout>0) source.CancelAfter(TimeSpan.FromSeconds(timeout));
             await wire.Send("accepted",new {remainingMs=timeout==0?(long?)null:timeout*1000L});
             _=CancelOnLoss(wire,source,end.Token);
-            RWH.Token.Value=source.Token;
+            Rwh.Token.Value=source.Token;
             Router.Output.Value=sink;
             message=await compile(req.ToJsonString(),thread.Dispatch,source.Token);
             if(message!=null) error="COMPILE_ERROR";
@@ -182,7 +182,7 @@ internal static class Engine
         finally
         {
             end.Cancel();
-            RWH.Token.Value=default;
+            Rwh.Token.Value=default;
             try { await thread.Dispatch(Game.ReleaseInput); }
             catch(Exception ex) { error="SCRIPT_ERROR";message=ex.ToString(); }
             lock(waits) waits.Clear();

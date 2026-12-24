@@ -30,8 +30,8 @@ internal static class VirtualInput
     {
         if (!Game.Rendering)
             throw new RuntimeException("CAPABILITY_UNAVAILABLE", "Game window input is unavailable.");
-        RWH.CancellationToken.ThrowIfCancellationRequested();
-        return Queue(steps, RWH.CancellationToken);
+        Rwh.CancellationToken.ThrowIfCancellationRequested();
+        return Queue(steps, Rwh.CancellationToken);
     }
 
     private static Task Queue(Action[] steps, CancellationToken token)

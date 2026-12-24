@@ -13,7 +13,7 @@ public sealed record DpaSnapshot(DpaMode Mode, int Cycles, IReadOnlyList<DpaEntr
 public sealed record DpaEntry(MethodBase Method, string Label, double TotalMs, double AverageMs, double MaxMs,
     long TotalCalls, int MaxCalls);
 
-public static partial class RWH
+public static partial class Rwh
 {
     public static class DPA
     {

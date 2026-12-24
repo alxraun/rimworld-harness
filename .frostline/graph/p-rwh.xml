@@ -26,7 +26,7 @@
 * `RWH.Cli.Main` -> `RWH.Cli.Parse` -> `RWH.Workspace.Locate` -> `RWH.Workspace.Init` | `RWH.Supervisor.Client.Control` | `RWH.Supervisor.Client.Exec` | `RWH.Mods.ModManager.Update` | `RWH.Cli.Maintain`
 * `RWH.Supervisor.Owner.MainLoop` -> `RWH.Supervisor.Owner.Admit` -> `RWH.Supervisor.Processes.Start` -> `RWH.Sandbox.Linux.Launch` | `RWH.Sandbox.Mac.Launch` | `RWH.Sandbox.Windows.Launch` -> `RWHRuntime.RuntimeMod`
 * `RWHRuntime.Engine.Start` -> `RWH.Protocol.Wire.Serve` -> `RWH.Protocol.Wire.Connect` -> `RWH.Supervisor.Client.GameCall` | `RWH.Supervisor.Client.Exec`
-* `RWHRuntime.RWH` -> `RWHRuntime.Screen` + `RWHRuntime.Mouse` + `RWHRuntime.Keyboard` + `RWHRuntime.DPA` + `RWHRuntime.Engine.WaitFrames` + `RWHRuntime.Engine.WaitTicks`
+* `RWHRuntime.Rwh` -> `RWHRuntime.Screen` + `RWHRuntime.Mouse` + `RWHRuntime.Keyboard` + `RWHRuntime.DPA` + `RWHRuntime.Engine.WaitFrames` + `RWHRuntime.Engine.WaitTicks`
 * `RWH.Mods.ModManager` -> `RWH.Mods.Sync` + `RWH.Mods.Storage` + `RWH.Mods.Order` + `RWH.Mods.Resolution` + `RWH.Mods.SteamCmd` + `RWH.Mods.Workshop` + `RWH.Mods.GithubReleases` + `RWH.Mods.LocalSource`
 * `src/RWH/RWH.csproj` -> `RWH.Protocol` + `RWHRuntime.Scripting` + `RWHRuntime.zip`]]>
   </codemap>
