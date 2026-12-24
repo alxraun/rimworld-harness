@@ -209,18 +209,15 @@ def smoke_test(binary: Path, version: str) -> None:
 
 
 def run_tests(binary: Path) -> None:
-    with step("Offline E2E (A)"):
-        run("dotnet", "build", "tests/E2E", "-m:1", "--disable-build-servers")
-        run("dotnet", "publish", "tests/Fixture", "-m:1", "--disable-build-servers", "-p:PublishSingleFile=false", "-o", ".work/e2e/pub/fixture")
-        runner = ROOT / "tests" / "E2E" / "bin" / "Debug" / "net10.0" / "E2E"
-        fixture = ROOT / ".work" / "e2e" / "pub" / "fixture" / "RimWorld"
-        result = run(runner, binary, fixture, "A", check=False)
-        print(result.stdout.rstrip())
+    with step("Checks (cli sandbox)"):
+        run("dotnet", "build", "tests/Checks", "-m:1", "--disable-build-servers")
+        run("dotnet", "publish", "tests/StandIn", "-m:1", "--disable-build-servers", "-p:PublishSingleFile=false", "-o", ".work/checks/pub/standin")
+        runner = ROOT / "tests" / "Checks" / "bin" / "Debug" / "net10.0" / "Checks"
+        stand_in = ROOT / ".work" / "checks" / "pub" / "standin" / "RimWorld"
+        result = run(runner, binary, stand_in, "cli", "sandbox", check=False)
         if result.returncode != 0:
-            raise ReleaseError(f"offline E2E group A exited {result.returncode}; see the session directory in the output above")
+            raise ReleaseError(f"checks (cli sandbox) exited {result.returncode}; see the session directory in the output above")
 
-
-# -------------------------------------------------------------------------------- workflow
 
 def preflight(args, tag: str, repo: str) -> dict:
     with step("Checking git and GitHub"):
@@ -325,7 +322,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--dry-run", action="store_true", help="build and verify locally; no Git tags, no GitHub")
     parser.add_argument("--repo", metavar="OWNER/NAME", help="target repository (default: $RWH_RELEASE_REPO, else the origin remote)")
     parser.add_argument("--resume", action="store_true", help="continue a draft release whose tag already points at HEAD")
-    parser.add_argument("--skip-tests", action="store_true", help="publish without running offline E2E group A")
+    parser.add_argument("--skip-tests", action="store_true", help="publish without running checks cli sandbox")
     parser.add_argument("-v", "--verbose", action="store_true", help="print every command")
     args = parser.parse_args(argv)
     VERBOSE = args.verbose
@@ -348,9 +345,9 @@ def main(argv: list[str]) -> int:
             return 0
         state = preflight(args, tag, repo)
         if args.skip_tests:
-            skipped("Offline E2E (A)", "--skip-tests")
+            skipped("Checks (cli sandbox)", "--skip-tests")
         elif not sys.platform.startswith("linux"):
-            raise ReleaseError("offline E2E runs on Linux; publish from Linux or pass --skip-tests")
+            raise ReleaseError("checks run on Linux; publish from Linux or pass --skip-tests")
         else:
             run_tests(assets["rwh-linux-x64"])
         url = publish(args, version, tag, repo, state, assets)

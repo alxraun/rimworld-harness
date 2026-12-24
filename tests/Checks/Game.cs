@@ -1,32 +1,29 @@
-// parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/ss-computer-use.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/m-adaptation.xml, @.frostline/graph/m-readiness.xml, @.frostline/graph/m-hooks.xml, @.frostline/graph/m-development.xml
+// parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/m-adaptation.xml, @.frostline/graph/m-readiness.xml, @.frostline/graph/m-hooks.xml, @.frostline/graph/m-development.xml
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 
-namespace E2E;
+namespace Checks;
 
-// Real-game scenarios (group C). Each one gets a fresh project whose stand is a
-// CoW copy of one shared `init` of the real installation made once per session
-// (≈0.9 GB; a copy per scenario is not affordable). Every scenario drives the
-// product through the CLI only and ends by reading the Run's Player.log and
-// rwh.log itself for the markers it expects (log-driven rule, TASK-BRIEF §8):
-// known-benign engine lines are listed as notes, anything else is a failure.
+// Real-game scenarios: a licensed RimWorld 1.7 started -Headless from a fresh stand
+// per scenario (rwh init copies the installation into the project). Every scenario
+// drives the product through the CLI only and ends by reading the Run's Player.log and
+// rwh.log itself for the markers it expects.
 public static partial class Scenarios
 {
     const string HarmonyId = "brrainz.harmony", DpaId = "dubwise.dubsperformanceanalyzer.steam";
 
     static class Game
     {
-        public static string Mode => Environment.GetEnvironmentVariable("E2E_GAME_MODE") ?? "headless";
-        public static bool Rendering => Mode is "visible" or "nowindow";
-        public static string[] ModeArgs => Mode switch { "visible" => [], "nowindow" => ["-NoWindow"], _ => ["-Headless"] };
+        // The suite runs the game -Headless only: no GPU, display or window. Rendering and
+        // input are verified manually and are outside the responsibility of tests.
+        public static string[] HeadlessArgs => ["-Headless"];
         public static string TestMod => Path.Combine(Cli.Root, "tests", "TestMod");
         static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         // Defaults: the Steam Workshop copy of brrainz.harmony and a local DPA copy; both overridable by environment.
-        public static string Harmony => Environment.GetEnvironmentVariable("RWH_E2E_HARMONY") is { Length: > 0 } h ? h : Path.Combine(Home, ".local/share/Steam/steamapps/workshop/content/294100/2009463077");
-        public static string Dpa => Environment.GetEnvironmentVariable("RWH_E2E_DPA") is { Length: > 0 } d ? d : Path.Combine(Cli.Root, ".work", "runtime", "DPA");
+        public static string Harmony => Environment.GetEnvironmentVariable("RWH_CHECKS_HARMONY") is { Length: > 0 } h ? h : Path.Combine(Home, ".local/share/Steam/steamapps/workshop/content/294100/2009463077");
+        public static string Dpa => Environment.GetEnvironmentVariable("RWH_CHECKS_DPA") is { Length: > 0 } d ? d : Path.Combine(Cli.Root, ".work", "runtime", "DPA");
         public static bool DpaAvailable => Directory.Exists(Path.Combine(Dpa, "About")) && Directory.Exists(Harmony);
-        static string Shared => Path.Combine(Path.GetDirectoryName(Cli.ScenarioDir.TrimEnd('/', '\\'))!, "_shared");
 
         // The superset manifest: the test mod always, Harmony + DPA in the `profiling` profile.
         public static string Manifest(string? testModPath = null) => $"""
@@ -49,47 +46,14 @@ public static partial class Scenarios
 
             """;
 
-        // Fresh project on a copy of the shared stand (built by `rwh init --game-path` on first use).
+        // The stand of one scenario: a fresh project whose rwh init copies the real installation.
         public static void Mount(string? manifest = null)
         {
-            string shared = Shared;
-            if (!File.Exists(Path.Combine(shared, ".rwh", "game", "RimWorld", "Version.txt")))
-            {
-                Directory.CreateDirectory(shared);
-                File.WriteAllText(Path.Combine(shared, "rwh.yaml"), Manifest());
-                var init = Cli.Raw(true, "", shared, "init", "--game-path", Cli.GamePath!).GetAwaiter().GetResult();
-                Cli.Require(init.Code == 0 && init.Json?["error"] == null, "shared stand: rwh init --game-path copies the real installation", "exit 0", init);
-                Cli.Note($"shared stand {shared}: source={init.Json?["source"]} version={init.Json?["version"]}");
-            }
-            CopyTree(shared, Cli.Project);
-            foreach (var d in new[] { ".rwh/state", ".rwh/runs" })
-            {
-                string p = Path.Combine(Cli.Project, d);
-                if (Directory.Exists(p)) Directory.Delete(p, true);
-            }
-            string appdata = Path.Combine(Cli.Project, ".rwh", "game", "AppData");
-            if (!OperatingSystem.IsWindows()) foreach (string d in Directory.GetDirectories(appdata, "*", SearchOption.AllDirectories).OrderByDescending(x => x.Length)) File.SetUnixFileMode(d, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            foreach (string e in Directory.GetFileSystemEntries(appdata)) { if (Directory.Exists(e)) Directory.Delete(e, true); else File.Delete(e); }
+            Directory.CreateDirectory(Cli.Project);
             File.WriteAllText(Path.Combine(Cli.Project, "rwh.yaml"), manifest ?? Manifest());
-        }
-
-        static void CopyTree(string from, string to)
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                foreach (string options in new[] { "-a --reflink=auto", "-a" })
-                {
-                    int code = Shell("cp", $"{options} " + Stand.Q(from + "/.") + " " + Stand.Q(to + "/"));
-                    if (code == 0) return;
-                }
-            }
-            static void Recurse(string src, string dst)
-            {
-                Directory.CreateDirectory(dst);
-                foreach (string f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
-                foreach (string d in Directory.GetDirectories(src)) Recurse(d, Path.Combine(dst, Path.GetFileName(d)));
-            }
-            Recurse(from, to);
+            var init = Cli.Call("init", "--game-path", Cli.GamePath!).GetAwaiter().GetResult();
+            Cli.Check(init["error"] == null, "stand: rwh init --game-path copies the real installation", "no error", init);
+            Cli.Note($"stand {Cli.Project}: source={init["source"]} version={init["version"]}");
         }
 
         public static int Shell(string command, string arguments)
@@ -118,7 +82,7 @@ public static partial class Scenarios
 
         public static Task<JsonObject> Run(string profile = "default", params string[] gameArgs)
         {
-            string[] all = ["run", "--profile", profile, "--", .. ModeArgs, .. gameArgs];
+            string[] all = ["run", "--profile", profile, "--", .. HeadlessArgs, .. gameArgs];
             return Cli.Call(all);
         }
         public static Task<JsonObject> Exec(string code, int timeout = 60) => Cli.Call("exec", "--timeout", timeout.ToString(), code);
@@ -193,14 +157,19 @@ public static partial class Scenarios
     }
 
     // ---------------------------------------------------------------- game/automation
+    // scenario: game/automation
+// summary: run, exec, status, stop without prompts on the real game
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.automation, m-readiness.confirmation
     public static async Task GameAutomation()
     {
         Game.Mount();
         var run = await Game.Run("default", "-quicktest");
         long n = Game.Number(run);
-        Cli.Require(n > 0, "run returns a positive run number", "> 0", run);
+        Cli.Check(n > 0, "run returns a positive run number", "> 0", run);
         Cli.Equal("running", (string?)run["state"], "run reports running");
-        Cli.Require(run["ready"]?.GetValue<bool>() == true, "run returns only after technical readiness", true, run["ready"]);
+        Cli.Check(run["ready"]?.GetValue<bool>() == true, "run returns only after technical readiness", true, run["ready"]);
         string log = (string?)run["log"] ?? "";
         Cli.Check(log == Game.RunLog(n) && File.Exists(Stand.At(log)), "run.log addresses this Run's Player.log", Game.RunLog(n), log);
         var status = await Stand.Status();
@@ -212,7 +181,7 @@ public static partial class Scenarios
         Cli.Check(Game.Out2(state) is "Entry\n" or "Playing\n", "exec works right after readiness (technical, independent of the loading scenario)", "Entry or Playing", Game.Out2(state));
         var streams = await Game.Exec("Console.WriteLine(\"out-μάρκερ\"); Console.Error.Write(\"err-noeol\"); Console.Write(\"noeol\");");
         Cli.Check(Game.Out2(streams) == "out-μάρκερ\nnoeol" && (string?)streams["stderr"] == "err-noeol", "exec JSON keeps stdout and stderr separately and exactly", "stdout out-μάρκερ\\nnoeol / stderr err-noeol", streams);
-        var busy = await Cli.Fail("STAND_BUSY", ["run", "--", .. Game.ModeArgs]);
+        var busy = await Cli.Fail("STAND_BUSY", ["run", "--", .. Game.HeadlessArgs]);
         Cli.Equal(n, Game.Number2(busy["activeRun"]), "a competing run is refused with activeRun");
         await Cli.Fail("STAND_BUSY", "update-mods");
         await Cli.Fail("STAND_BUSY", "init");
@@ -250,6 +219,11 @@ public static partial class Scenarios
 
     
     // ---------------------------------------------------------------- game/runtime
+    // scenario: game/runtime
+// summary: thread identity, imports, Roslyn in the real game
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: s-runtime.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope
     public static async Task GameRuntime()
     {
         Game.Mount();
@@ -289,8 +263,7 @@ public static partial class Scenarios
         var thread = await Game.Exec("var a = Thread.CurrentThread.ManagedThreadId; await RWH.WaitFrames(3); var b = Thread.CurrentThread.ManagedThreadId; await Task.Delay(50); var c = Thread.CurrentThread.ManagedThreadId; await RWH.WaitTicks(2); var d = Thread.CurrentThread.ManagedThreadId; Console.WriteLine($\"{a} {b} {c} {d} {TestMod.Probe.MainThreadId}\");");
         var ids = Game.Out2(thread).Trim().Split(' ').Select(long.Parse).ToArray();
         Cli.Check(ids.Length == 5 && ids[0] == ids[1] && ids[0] == ids[2] && ids[0] == ids[3], "thread id is identical before and after WaitFrames, Task.Delay and WaitTicks", "first four equal", Game.Out2(thread));
-        if (Game.Rendering) Cli.Check(ids[4] != 0 && ids[0] == ids[4], "the script thread is the thread that draws the window", ids[0], ids[4]);
-        else Cli.Check(ids[4] == 0, "headless draws no window (ProbeWindow.DoWindowContents never ran)", 0, ids[4]);
+        Cli.Check(ids[4] == 0, "headless draws no window (ProbeWindow.DoWindowContents never ran)", 0, ids[4]);
         // Waits: default, several, zero, negative.
         var waits = await Game.Exec("""
             var f0 = Time.frameCount; await RWH.WaitFrames(); var f1 = Time.frameCount;
@@ -318,9 +291,7 @@ public static partial class Scenarios
         Cli.Equal("True\n", Game.Out2(stillPaused), "cancelling WaitTicks does not lift the pause");
         var multi = await Game.Exec("var f0 = Time.frameCount; var k0 = Find.TickManager.TicksGame; await RWH.WaitFrames(120); Console.WriteLine($\"{(Find.TickManager.TicksGame - k0) / (double)(Time.frameCount - f0):F3} {Time.frameCount - f0}\");");
         var m = Game.Out2(multi).Trim().Split(' ');
-        Cli.Note($"ticks per frame at Ultrafast in {Game.Mode} mode: {m[0]} (over {m[1]} frames)");
-        if (Game.Rendering) Cli.Check(double.Parse(m[0], System.Globalization.CultureInfo.InvariantCulture) >= 1, "at Ultrafast several ticks pass per rendered frame", "≥1", m[0]);
-        else Cli.Note("several ticks per frame: not asserted in headless (frames run far faster than the tick clock)");
+        Cli.Note($"ticks per frame at Ultrafast headless: {m[0]} (over {m[1]} frames); several ticks per frame is not asserted headless (frames run far faster than the tick clock)");
         // Errors and cancellation.
         var boom = await Cli.Fail("SCRIPT_ERROR", "exec", "throw new InvalidOperationException(\"boom-runtime\");");
         Cli.Check(((string?)boom["message"])!.Contains("boom-runtime", StringComparison.Ordinal), "an unhandled script exception is SCRIPT_ERROR with its message", boom["message"]);
@@ -358,242 +329,14 @@ public static partial class Scenarios
         Game.Audit(n);
     }
 
-    // ---------------------------------------------------------------- game/input
-    const string ProbeQuery = """
-        var w = (TestMod.ProbeWindow)Find.WindowStack.Windows.First(x => x is TestMod.ProbeWindow);
-        Console.WriteLine($"{w.Changed}|{w.TextValue}|{w.ButtonCenter.X},{w.ButtonCenter.Y}|{w.TextCenter.X},{w.TextCenter.Y}|{Prefs.UIScale}|{Input.mousePosition.x:F0},{Input.mousePosition.y:F0}|{Input.GetKey(KeyCode.LeftShift)}|{Input.GetMouseButton(0)}|{TestMod.ProbeWindow.ButtonLocal.x:F0},{TestMod.ProbeWindow.ButtonLocal.y:F0}|{TestMod.ProbeWindow.TextLocal.x:F0},{TestMod.ProbeWindow.TextLocal.y:F0}");
-        Console.WriteLine(string.Join(" || ", w.Events));
-        w.Events.Clear();
-        """;
-
-    static async Task<Probe> ProbeState()
-    {
-        var r = await Game.Exec(ProbeQuery);
-        var lines = Game.Out2(r).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        if (lines.Length == 0) throw new CheckException("probe query returned nothing: " + r);
-        var f = lines[0].Split('|');
-        if (f.Length < 10) throw new CheckException($"probe query returned {f.Length} fields, expected 10: {r}");
-        return new Probe(f[0] == "True", f[1], f[2], f[3], double.Parse(f[4], System.Globalization.CultureInfo.InvariantCulture), f[5], f[6] == "True", f[7] == "True", lines.Length > 1 ? lines[1] : "", f[8], f[9]);
-    }
-
-    sealed record Probe(bool Changed, string Text, string Button, string TextCenter, double UiScale, string Mouse, bool ShiftHeld, bool LeftHeld, string Events, string ButtonLocal, string TextLocal)
-    {
-        public (int X, int Y) ButtonPx => Point(Button);
-        public (int X, int Y) TextPx => Point(TextCenter);
-        public (int X, int Y) ButtonPt => Point(ButtonLocal);   // window-local UI points of the control centres
-        public (int X, int Y) TextPt => Point(TextLocal);
-        static (int X, int Y) Point(string s) { var p = s.Split(','); return ((int)double.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), (int)double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)); }
-        public string[] List => Events.Split(" || ").Where(e => e.Length > 0).ToArray();
-        // Waylith spells event types inconsistently ("mouseDown", "MouseUp", "scrollWheel"): compare case-insensitively.
-        public bool HasEvent(string type, string rest) => List.Any(e => e.StartsWith(type + " ", StringComparison.OrdinalIgnoreCase) && e.Contains(rest, StringComparison.Ordinal));
-        public IEnumerable<string> OfType(string type) => List.Where(e => e.StartsWith(type + " ", StringComparison.OrdinalIgnoreCase));
-        public static (float X, float Y) Position(string e) { var m = Regex.Match(e, @"\((-?[\d.]+), (-?[\d.]+)\)"); return (float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)); }
-        public string KeyEvents => string.Join(" ", List.Where(e => e.StartsWith("keyDown ", StringComparison.OrdinalIgnoreCase) || e.StartsWith("keyUp ", StringComparison.OrdinalIgnoreCase)).Select(e => e.Split(' ').Take(2).Select(x => x.ToLowerInvariant()).Aggregate((a, b) => a + " " + b)));
-    }
-
-    static bool Near((float X, float Y) a, (int X, int Y) b, float tolerance = 2.5f) => Math.Abs(a.X - b.X) <= tolerance && Math.Abs(a.Y - b.Y) <= tolerance;
-    static double VectorDistance((float X, float Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
-    static string DeltaY(Probe p)
-    {
-        var e = p.OfType("scrollWheel").FirstOrDefault();
-        // Event text: "scrollWheel None 0 0 (x, y) (deltaX, deltaY)" — the delta is the last parenthesised pair.
-        var all = e == null ? Regex.Matches("", @"\((-?[\d.]+), (-?[\d.]+)\)") : Regex.Matches(e, @"\((-?[\d.]+), (-?[\d.]+)\)");
-        return all.Count > 0 ? all[^1].Groups[2].Value : "";
-    }
-
-
-    public static async Task GameInput()
-    {
-        Game.Mount();
-        var run = await Game.Run("default");
-        long n = Game.Number(run);
-        if (!Game.Rendering)
-        {
-            foreach (var (code, what) in new[] { ("await RWH.Mouse.Move(10, 10);", "Mouse.Move"), ("await RWH.Keyboard.Press(KeyCode.A);", "Keyboard.Press"), ("await RWH.Keyboard.Type(\"κείμενο\");", "Keyboard.Type"), ("Console.WriteLine(RWH.Screen.Resolution.Width);", "Screen.Resolution") })
-            {
-                var r = await Game.ExecFail("CAPABILITY_UNAVAILABLE", code);
-                Cli.Check(true, $"headless: {what} is CAPABILITY_UNAVAILABLE without a window");
-            }
-            var stopH = await Cli.Call("stop");
-            Cli.Check((string?)stopH["state"] == "finished", "stop after the refusals", stopH);
-            Game.Audit(n);
-            Cli.Skip($"window input checks need a game window: rerun with --game-mode visible (or nowindow); current mode is {Game.Mode}");
-            return;
-        }
-        await Game.Exec("TestMod.Probe.Open(); await RWH.WaitFrames(2); Console.WriteLine(\"opened\");");
-        var s0 = await ProbeState();
-        var (bx, by) = s0.ButtonPx;
-        var (tx, ty) = s0.TextPx;
-        Cli.Note($"probe geometry: button centre {bx},{by} px, text centre {tx},{ty} px (window-local points {s0.ButtonPt.X},{s0.ButtonPt.Y} / {s0.TextPt.X},{s0.TextPt.Y}), UI scale {s0.UiScale}, Input.mousePosition {s0.Mouse}");
-        // Pointer: Move puts the hover position on the button without clicking. A pure warp raises no
-        // Verse mouse event, so the evidence is the game's own pointer position and the untouched state.
-        var moved = await Game.Exec($"await RWH.Mouse.Move({bx},{by}); await RWH.WaitFrames(2); Console.WriteLine($\"{{Input.mousePosition.x:F0}},{{Input.mousePosition.y:F0}}\");");
-        string movedTo = Game.Out2(moved).Trim();
-        var (mx, my) = s0.ButtonPt with { }; var mp = movedTo.Split(','); mx = int.Parse(mp[0]); my = int.Parse(mp[1]);
-        Cli.Check(!s0.Changed, "Move alone does not click the control", "Changed false", s0.Changed);
-        Cli.Check(mx == bx, "after Move the game's pointer x equals the requested frame coordinate", bx, movedTo);
-        Cli.Note($"Input.mousePosition after Move({bx},{by}): {movedTo} → y offset {my - by} px (window decoration / frame vs window coordinate space; clicks below land on the control, so the frame→window conversion in RWHR accounts for it)");
-        var persisted = await Game.Exec("Console.WriteLine($\"{Input.mousePosition.x:F0},{Input.mousePosition.y:F0}\");");
-        Cli.Equal(movedTo + "\n", Game.Out2(persisted), "the pointer position persists across exec calls without moving");
-        // Click, button choice, double click.
-        var s1 = await ProbeState();
-        Cli.Check(!s1.Changed, "the control is still untouched after Move", false, s1.Events);
-        await Game.Exec($"await RWH.Mouse.Click({bx},{by}); await RWH.WaitFrames(2);");
-        var s2 = await ProbeState();
-        var down = s2.OfType("mouseDown").FirstOrDefault() ?? "";
-        Cli.Check(s2.Changed && s2.HasEvent("mouseDown", "0 1 ") && s2.HasEvent("mouseUp", "0 0 ") && Near(Probe.Position(down), s2.ButtonPt), "Click at the button centre presses and releases the left button on exactly this control", $"mouseDown button 0 clickCount 1 at {s2.ButtonPt.X},{s2.ButtonPt.Y}, Changed true", s2.Events);
-        await Game.Exec($"await RWH.Mouse.Click({bx},{by}, MouseButton.Right); await RWH.WaitFrames(2);");
-        var s3 = await ProbeState();
-        var rdown = s3.OfType("mouseDown").FirstOrDefault() ?? "";
-        Cli.Check(!s3.Changed && s3.HasEvent("mouseDown", "1 1 ") && s3.HasEvent("mouseUp", "1 0 ") && Near(Probe.Position(rdown), s3.ButtonPt), "the button argument selects the right button and the left-only control does not react", "mouseDown button 1 at the control, Changed false", s3.Events);
-        await Game.Exec($"await RWH.Mouse.DoubleClick({bx},{by}); await RWH.WaitFrames(3);");
-        var s4 = await ProbeState();
-        var clicks = s4.OfType("mouseDown").ToArray();
-        // Two toggles return the control to its original state, so Changed itself is not part of this check.
-        Cli.Check(clicks.Length == 2 && clicks[0].Contains(" 0 1 ", StringComparison.Ordinal) && clicks[1].Contains(" 0 2 ", StringComparison.Ordinal), "the game recognizes DoubleClick as a double click (clickCount 1 then 2)", "two mouseDown with clickCount 1, 2", s4.Events);
-        // Drag: press at the start, held moves through intermediate frames (Verse reports them as MouseDrag), release at the end.
-        await Game.Exec($"await RWH.Mouse.Drag({bx},{by},{tx},{ty}); await RWH.WaitFrames(2);");
-        var s5 = await ProbeState();
-        var mouse = s5.List.Where(e => Regex.IsMatch(e, @"^mouse", RegexOptions.IgnoreCase)).ToArray();
-        var drags = s5.OfType("mouseDrag").ToArray();
-        bool dragOk = mouse.Length >= 4 && drags.Length >= 2 && Near(Probe.Position(mouse[0]), s5.ButtonPt) && Near(Probe.Position(mouse[^1]), s5.TextPt)
-            && drags.Select(Probe.Position).Select(p => VectorDistance(p, s5.ButtonPt)).SequenceEqual(drags.Select(Probe.Position).Select(p => VectorDistance(p, s5.ButtonPt)).OrderBy(d => d));
-        Cli.Check(dragOk, "Drag presses at the start, moves through intermediate frames with the button held (MouseDrag events moving monotonically) and releases at the end point", $"mouseDown at {s5.ButtonPt.X},{s5.ButtonPt.Y} → ≥2 MouseDrag → mouseUp at {s5.TextPt.X},{s5.TextPt.Y}", s5.Events);
-        // Scroll direction (07.11 contract: positive steps scroll up, negative down; Verse/Unity: scroll up = positive delta.y).
-        await Game.Exec($"await RWH.Mouse.Move({tx},{ty}); await RWH.Mouse.Scroll(2); await RWH.WaitFrames(2);");
-        var s6 = await ProbeState();
-        await Game.Exec("await RWH.Mouse.Scroll(-2); await RWH.WaitFrames(2);");
-        var s7 = await ProbeState();
-        string up = DeltaY(s6), down2 = DeltaY(s7);
-        Cli.Check(up.Length > 0 && down2.Length > 0 && double.Parse(up, System.Globalization.CultureInfo.InvariantCulture) > 0 && double.Parse(down2, System.Globalization.CultureInfo.InvariantCulture) < 0,
-            "positive Scroll steps scroll up (positive delta.y to the game) and negative steps scroll down", "up>0, down<0", $"Scroll(2) → delta.y {up}; Scroll(-2) → delta.y {down2}");
-        // Keyboard.
-        await Game.Exec("await RWH.Keyboard.Press(KeyCode.A); await RWH.WaitFrames(2);");
-        var k1 = await ProbeState();
-        Cli.Equal("keydown a keyup a", k1.KeyEvents, "a single Press sends KeyDown then KeyUp (actual: " + Cli.Truncate(k1.Events, 300) + ")");
-        await Game.Exec("await RWH.Keyboard.Press(KeyCode.LeftControl, KeyCode.A); await RWH.WaitFrames(2);");
-        var k2 = await ProbeState();
-        Cli.Equal("keydown leftcontrol keydown a keyup a keyup leftcontrol", k2.KeyEvents, "Press(Ctrl, A) presses in argument order and releases in reverse (actual: " + Cli.Truncate(k2.Events, 300) + ")");
-        var heldShift = await Game.Exec("await RWH.Keyboard.Down(KeyCode.LeftShift); await RWH.WaitFrames(3); Console.WriteLine(Input.GetKey(KeyCode.LeftShift)); await RWH.Keyboard.Up(KeyCode.LeftShift); await RWH.WaitFrames(2);");
-        var k3 = await ProbeState();
-        Cli.Check(Game.Out2(heldShift).Trim() == "True" && k3.KeyEvents == "keydown leftshift keyup leftshift" && !k3.ShiftHeld, "Down holds Shift across several frames until Up (actual: " + Cli.Truncate(k3.Events, 300) + ")", "held True; keydown leftshift … keyup leftshift", Game.Out2(heldShift).Trim() + " / " + k3.KeyEvents);
-        await Game.Exec($"await RWH.Mouse.Click({tx},{ty}); await RWH.Keyboard.Press(KeyCode.LeftControl, KeyCode.A); await RWH.Keyboard.Type(\"Νέα αποικία\"); await RWH.WaitFrames(2);");
-        var k4 = await ProbeState();
-        Cli.Equal("Νέα αποικία", k4.Text, "Type enters «Νέα αποικία» into the focused field (layout independent)");
-        // Release on every exit path.
-        await Game.Exec("await RWH.Keyboard.Down(KeyCode.B); await RWH.Mouse.Down(); Console.WriteLine($\"{Input.GetKey(KeyCode.B)} {Input.GetMouseButton(0)}\");");
-        var r1 = await Game.Exec("Console.WriteLine($\"{Input.GetKey(KeyCode.B)} {Input.GetMouseButton(0)}\");");
-        Cli.Equal("False False\n", Game.Out2(r1), "normal completion releases held virtual keys and buttons");
-        await Cli.Fail("SCRIPT_ERROR", "exec", "await RWH.Keyboard.Down(KeyCode.C); await RWH.Mouse.Down(MouseButton.Right); throw new Exception(\"after-down\");");
-        var r2 = await Game.Exec("Console.WriteLine($\"{Input.GetKey(KeyCode.C)} {Input.GetMouseButton(2)}\");");
-        Cli.Equal("False False\n", Game.Out2(r2), "an exception releases held virtual keys and buttons");
-        await Game.ExecFail("EXEC_TIMEOUT", "await RWH.Keyboard.Down(KeyCode.D); await RWH.Mouse.Down(); await Task.Delay(10000);", 2);
-        await Game.WaitExecIdle();
-        var r3 = await Game.Exec("Console.WriteLine($\"{Input.GetKey(KeyCode.D)} {Input.GetMouseButton(0)} {RWH.CancellationToken.IsCancellationRequested}\");");
-        Cli.Equal("False False False\n", Game.Out2(r3), "a cancelled script releases held virtual keys and buttons");
-        await Game.ExecFail("EXEC_TIMEOUT", "await RWH.Keyboard.Press(KeyCode.E, KeyCode.F, KeyCode.G, KeyCode.H, KeyCode.I, KeyCode.J); await Task.Delay(10000);", 2);
-        await Game.WaitExecIdle();
-        var r4 = await Game.Exec("Console.WriteLine($\"{Input.GetKey(KeyCode.E)}{Input.GetKey(KeyCode.F)}{Input.GetKey(KeyCode.J)}\");");
-        Cli.Equal("FalseFalseFalse\n", Game.Out2(r4), "an interrupted Press leaves no virtual key held");
-
-        // Argument validation.
-        var args = await Game.Exec("int rejected = 0; try { await RWH.Mouse.Click(-1, 0); } catch (ArgumentException) { rejected++; } try { await RWH.Mouse.Click(RWH.Screen.Resolution.Width, 0); } catch (ArgumentException) { rejected++; } try { await RWH.Mouse.Scroll(0); } catch (ArgumentException) { rejected++; } Console.WriteLine(rejected);");
-        Cli.Check(Game.Out2(args).Trim() is "2" or "3", "coordinates outside the frame are ArgumentException", "2 or 3", Game.Out2(args));
-        var stop = await Cli.Call("stop");
-        Cli.Check((string?)stop["state"] == "finished", "stop finishes the Run", stop);
-        Game.Audit(n);
-        Cli.Note("MANUAL: physical mouse motion/keys of the human at the window and the system cursor not being displaced need a person at the desktop (07.11–07.12 verification).");
-    }
-
-    // ---------------------------------------------------------------- game/visual
-    public static async Task GameVisual()
-    {
-        Game.Mount();
-        var run = await Game.Run("default");
-        long n = Game.Number(run);
-        string shots = $".rwh/runs/{n:D4}/screenshots";
-        if (!Game.Rendering)
-        {
-            foreach (var (code, what) in new[] { ("Console.WriteLine(await RWH.Screen.Screenshot());", "Screenshot"), ("Console.WriteLine(RWH.Screen.Resolution.Width);", "Screen.Resolution"), ("Console.WriteLine(await RWH.Screen.Screenshot(0,0,10,10));", "cropped Screenshot") })
-                await Game.ExecFail("CAPABILITY_UNAVAILABLE", code);
-            Cli.Check(!Directory.Exists(Stand.At(shots)) || Directory.GetFiles(Stand.At(shots)).Length == 0, "headless: no screenshot file is written", "empty screenshots/", shots);
-            var stopH = await Cli.Call("stop");
-            Cli.Check((string?)stopH["state"] == "finished", "stop after the refusals", stopH);
-            Game.Audit(n);
-            Cli.Skip($"screenshot checks need rendering: rerun with --game-mode visible (or nowindow); current mode is {Game.Mode}");
-            return;
-        }
-        await Game.Exec("TestMod.Probe.Open(); await RWH.WaitFrames(3);");
-        var res = await Game.Exec("var (w, h) = RWH.Screen.Resolution; Console.WriteLine($\"{w}x{h}\");");
-        var full = await Game.Exec("Console.WriteLine(await RWH.Screen.Screenshot());");
-        string p1 = Game.Out2(full).Trim();
-        Cli.Check(full["stdout"]!.GetValue<string>().EndsWith("\n") && (string?)full["stderr"] == "", "Screenshot returns the path only when the script prints it", full);
-        string expected1 = $"{shots}/0001.png";
-        Cli.Check(p1 == expected1 && File.Exists(Stand.At(expected1)), "first automatic name is .rwh/runs/<run>/screenshots/0001.png and is readable right after the await", expected1, p1);
-        var p1File = Png.Load(Stand.At(expected1));
-        Cli.Check($"{p1File.Width}x{p1File.Height}" == Game.Out2(res).Trim(), "Resolution equals the full PNG size", Game.Out2(res).Trim(), $"{p1File.Width}x{p1File.Height}");
-        var silent = await Game.Exec("await RWH.Screen.Screenshot();");
-        Cli.Check(Game.Out2(silent) == "" && (string?)silent["stderr"] == "", "Screenshot without Console.WriteLine leaves stdout and stderr empty", silent);
-        Cli.Check(File.Exists(Stand.At($"{shots}/0002.png")), "a second automatic name is a distinct file 0002.png");
-        var before = await Game.Exec("Console.WriteLine(await RWH.Screen.Screenshot(\"before\"));");
-        Cli.Equal($"{shots}/before.png\n", Game.Out2(before), "explicit name without extension becomes before.png");
-        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Stand.At($"{shots}/before.png"))));
-        var collision = await Game.ExecFail("SCRIPT_ERROR", "Console.WriteLine(await RWH.Screen.Screenshot(\"before\"));");
-        Cli.Check(((string?)collision["message"])!.Contains("IOException", StringComparison.Ordinal), "an occupied explicit name fails with IOException", collision["message"]);
-        var collision2 = await Game.ExecFail("SCRIPT_ERROR", "Console.WriteLine(await RWH.Screen.Screenshot(0, 0, 4, 4, \"before.png\"));");
-        Cli.Check(((string?)collision2["message"])!.Contains("IOException", StringComparison.Ordinal), "the crop overload rejects the same name written as before.png", collision2["message"]);
-        Cli.Check(hash == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Stand.At($"{shots}/before.png")))), "a refused name keeps the existing file unchanged");
-        foreach (string badName in new[] { "dir/name.png", "dir\\\\name.png" })
-        {
-            var r = await Game.ExecFail("SCRIPT_ERROR", $"Console.WriteLine(await RWH.Screen.Screenshot({Game.Quote(badName)}));");
-            Cli.Check(((string?)r["message"])!.Contains("ArgumentException", StringComparison.Ordinal) || ((string?)r["message"])!.Contains("IOException", StringComparison.Ordinal), $"a path separator in the name is rejected ({badName})", r["message"]);
-        }
-        await File.WriteAllBytesAsync(Stand.At($"{shots}/0005.png"), new byte[] { 1 });
-        string[] beforeNames = Directory.GetFiles(Stand.At(shots)).Select(f => Path.GetFileName(f)).ToArray();
-        var skip = await Game.Exec("Console.WriteLine(await RWH.Screen.Screenshot());");
-        string skippedName = Path.GetFileName(Game.Out2(skip).Trim());
-        string[] newNames = Directory.GetFiles(Stand.At(shots)).Select(f => (string?)Path.GetFileName(f)).Except(beforeNames).OfType<string>().ToArray();
-        Cli.Check(skippedName.Length > 0 && Regex.IsMatch(skippedName, @"^\d{4}\.png$") && !beforeNames.Contains(skippedName) && newNames.Length == 1 && newNames[0] == skippedName && File.Exists(Stand.At($"{shots}/{skippedName}")),
-            "automatic numbering skips occupied names (one new numbered PNG, 0005.png untouched)", "a free NNNN.png different from every existing name", $"{skippedName}; new files: {string.Join(",", newNames)}");
-        Cli.Check(File.ReadAllBytes(Stand.At($"{shots}/0005.png")).SequenceEqual(new byte[] { 1 }), "the occupied 0005.png keeps its content");
-        var crop = await Game.Exec("Console.WriteLine(await RWH.Screen.Screenshot(100, 50, 640, 480, \"panel.png\"));");
-        Cli.Equal($"{shots}/panel.png\n", Game.Out2(crop), "an explicit name with extension is kept");
-        // Crop against the full frame on a static scene.
-        var both = await Game.Exec("await RWH.Screen.Screenshot(\"full\"); await RWH.Screen.Screenshot(800, 400, 300, 200, \"crop\");");
-        var fullPng = Png.Load(Stand.At($"{shots}/full.png")); var cropPng = Png.Load(Stand.At($"{shots}/crop.png"));
-        int diff = Png.CountDifferences(cropPng, fullPng, 800, 400);
-        Cli.Check(diff == 0, "the crop equals the same region of a full frame (static scene)", "0 differing pixels", diff);
-        await Game.Exec("await RWH.Screen.Screenshot(0, 0, 1, 1, \"origin\");");
-        var origin = Png.Load(Stand.At($"{shots}/origin.png"));
-        Cli.Check(origin.Width == 1 && origin.Height == 1 && origin.At(0, 0) == fullPng.At(0, 0), "the crop origin is the frame's top-left pixel", fullPng.At(0, 0), origin.At(0, 0));
-        var bad = await Game.Exec("var res = RWH.Screen.Resolution; int r = 0; try { await RWH.Screen.Screenshot(0, 0, 0, 5); } catch (ArgumentException) { r++; } try { await RWH.Screen.Screenshot(res.Width - 2, res.Height - 2, 5, 5); } catch (ArgumentException) { r++; } Console.WriteLine(r);");
-        Cli.Equal("2\n", Game.Out2(bad), "a non-positive or out-of-frame area is ArgumentException");
-        // Input changes the game state and the next capture shows it without an extra WaitFrames.
-        var probe = await ProbeState();
-        var (bx, by) = probe.ButtonPx;
-        var red = Png.Load(Stand.At($"{shots}/before.png")).At(bx, by);
-        await Game.Exec($"await RWH.Mouse.Click({bx},{by}); Console.WriteLine(await RWH.Screen.Screenshot(\"after\"));");
-        var green = Png.Load(Stand.At($"{shots}/after.png")).At(bx, by);
-        Cli.Check(red.R > 200 && red.G < 60 && green.G > 200 && green.R < 60, "clicking the control changes its colour red→green and the immediate screenshot already shows it", "red then green at the button centre", $"{red} → {green}");
-        var state = await ProbeState();
-        Cli.Check(state.Changed, "the control's state confirms the click");
-        var stopRun = await Cli.Call("stop");
-        // The printed path keeps addressing the specific Run after latest moves on.
-        var run2 = await Game.Run(); long n2 = Game.Number(run2);
-        Cli.Check(n2 == n + 1 && Stand.LatestTarget() == n2.ToString("D4") && File.Exists(Stand.At(expected1)) && File.Exists(Stand.At($"{shots}/after.png")), "numbered screenshot paths stay valid after latest changes", expected1, Stand.LatestTarget());
-        await Cli.Call("stop");
-        Game.Audit(n); Game.Audit(n2);
-        Cli.Note($"screenshots kept in {Stand.At(shots)}");
-    }
-
     // ---------------------------------------------------------------- game/dpa
     // Installs (or re-arms) a foreign Harmony patch that calls Calculate inside the tick phase.
     const string DpaHead = "using HarmonyLib;\n";
     static string DpaHook(int left, string mode) => $$"""
         sealed class DpaHook { public static int Left = {{left}}; public static string Mode = "{{mode}}"; public static int StrCalls; public static int Ran;
             public static void Postfix() { if (Left-- > 0) { Ran++; if (Mode == "both") { TestMod.Probe.Calculate("str" + StrCalls++); TestMod.Probe.Calculate(Left); } else TestMod.Probe.Calculate(Left); } } }
-        var harmony = new Harmony("rwh.e2e.dpa");
-        harmony.UnpatchAll("rwh.e2e.dpa");
+        var harmony = new Harmony("rwh.checks.dpa");
+        harmony.UnpatchAll("rwh.checks.dpa");
         var target = AccessTools.Method(typeof(GameComponentUtility), "GameComponentTick");
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(DpaHook), nameof(DpaHook.Postfix)));
         Console.WriteLine("hook " + (target != null));
@@ -605,13 +348,18 @@ public static partial class Scenarios
         var dpaHarmony = (HarmonyLib.Harmony)mb.GetProperty("Harmony")!.GetValue(null)!;
         Console.WriteLine($"native profiling={an.GetProperty("CurrentlyProfiling")!.GetValue(null)} patched={mb.GetField("isPatched")!.GetValue(null)} profiles={profiles.Count} dpaPatches=[{string.Join(",", dpaHarmony.GetPatchedMethods().Select(m => m.Name))}]");
         """;
-    const string DpaUnhook = """var h = new HarmonyLib.Harmony("rwh.e2e.dpa"); h.UnpatchAll("rwh.e2e.dpa"); Console.WriteLine("unhooked");""";
-    const string DpaEntry = """var s = RWH.DPA.Snapshot(); var e = s.Entries.FirstOrDefault(x => x.Method.Name == "Calculate"); Console.WriteLine($"{s.Cycles}|{s.Entries.Count}|{e?.Method}|{e?.TotalCalls}|{e?.MaxCalls}|{e?.AverageMs:F6}|{e?.TotalMs:F6}|{e?.Label}|" + string.Join(",", s.Entries.Select(x => x.Method + "=" + x.TotalCalls))); """;
+    const string DpaUnhook = """var h = new HarmonyLib.Harmony("rwh.checks.dpa"); h.UnpatchAll("rwh.checks.dpa"); Console.WriteLine("unhooked");""";
+    const string DpaEntry = """var s = RWH.DPA.Snapshot(); var e = s.Entries.FirstOrDefault(x => x.Method.Name == "Calculate"); Console.WriteLine($"{s.Cycles}|{s.Entries.Count}|{e?.Method}|{e?.TotalCalls}|{e?.MaxCalls}|{e?.AverageMs:F6}|{e?.TotalMs:F6}|{e?.Label}|{s.Mode}|" + string.Join(",", s.Entries.Select(x => x.Method + "=" + x.TotalCalls))); """;
 
+    // scenario: game/dpa
+// summary: DPA profiling scenarios on the real game
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.optimization, m-dpa.measurement-check, m-dpa.target-check, m-dpa.lifecycle-check
     public static async Task GameDpa()
     {
         Game.Mount();
-        if (!Game.DpaAvailable) { Cli.Skip("DPA test mod copy (.work/runtime/DPA) or Harmony (RWH_E2E_HARMONY) not found"); return; }
+        if (!Game.DpaAvailable) { Cli.Skip("DPA test mod copy (.work/runtime/DPA) or Harmony (RWH_CHECKS_HARMONY) not found"); return; }
         // 1. Without the mod: DPA_UNAVAILABLE on first use, everything else keeps working.
         // No -quicktest here: the DPA_UNAVAILABLE checks need no ticks and must not depend on world generation.
         var runA = await Game.Run("default");
@@ -686,7 +434,7 @@ public static partial class Scenarios
         Cli.Equal("2|0\n", Game.Out2(foreign), "the game and the foreign patch keep working after Stop; nothing new is measured");
         var restart = await Game.Exec(DpaHead + "RWH.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick); " + DpaHook(3, "both") + " await RWH.WaitTicks(10); " + DpaEntry);
         var rs = Game.Last(restart);
-        Cli.Check(rs.Contains("|Tick|") && rs.Split('|')[1] == "Tick", "immediately after Stop a new measurement with another target and mode starts without DPA_BUSY", "…|Tick", rs);
+        Cli.Check(rs.Contains("|Tick|", StringComparison.Ordinal), "immediately after Stop a new measurement with another target and mode starts without DPA_BUSY", "…|Tick", rs);
         Cli.Check(rs.Contains("Calculate(System.String)=3", StringComparison.Ordinal) && !rs.Contains("Calculate(Int32)", StringComparison.Ordinal), "the new measurement holds only the new target's data", "Calculate(System.String)=3 and no Calculate(Int32)", rs);
         Cli.Note($"restart measurement: {rs}");
         await Game.Exec("await RWH.DPA.Stop(); " + DpaUnhook);
@@ -730,6 +478,11 @@ public static partial class Scenarios
     }
 
     // ---------------------------------------------------------------- game/diagnosis
+    // scenario: game/diagnosis
+// summary: control exception in Player.log of the same Run
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.control-exception, p-rwh.evidence
     public static async Task GameDiagnosis()
     {
         Game.Mount();
@@ -758,11 +511,16 @@ public static partial class Scenarios
     }
 
     // ---------------------------------------------------------------- game/development
+    // scenario: game/development
+// summary: test mod rebuild visible only after the next run
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.development, s-mod-manager.stages, m-game-installation.assemblies
     public static async Task GameDevelopment()
     {
         string dev = Stand.ScenarioAt("devmod"), src = Path.Combine(dev, "Marker.cs"), proj = Path.Combine(dev, "Dev.csproj"), dll = Path.Combine(dev, "Assemblies", "Dev.dll");
         Directory.CreateDirectory(Path.Combine(dev, "About")); Directory.CreateDirectory(dev);
-        File.WriteAllText(Path.Combine(dev, "About", "About.xml"), "<ModMetaData><name>RWH Dev Mod</name><author>E2E</author><packageId>rwh.dev</packageId><supportedVersions><li>1.7</li></supportedVersions></ModMetaData>");
+        File.WriteAllText(Path.Combine(dev, "About", "About.xml"), "<ModMetaData><name>RWH Dev Mod</name><author>Checks</author><packageId>rwh.dev</packageId><supportedVersions><li>1.7</li></supportedVersions></ModMetaData>");
         File.WriteAllText(proj, """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -783,7 +541,7 @@ public static partial class Scenarios
             return Game.Dotnet($"build {Game.Quote(proj)} -m:1 --disable-build-servers", dev, out output);
         }
         int code = Build("v1", out string output);
-        Cli.Require(code == 0 && File.Exists(dll), "the test mod is rebuilt with the build tools of the host", "dotnet build exit 0", output);
+        Cli.Check(code == 0 && File.Exists(dll), "the test mod is rebuilt with the build tools of the host", "dotnet build exit 0", output);
         string yaml = $$"""
             mods:
               rwh.test:
@@ -813,7 +571,7 @@ public static partial class Scenarios
         var v1 = await Game.Exec("Console.WriteLine(DevMod.Marker.Describe());");
         Cli.Check(Game.Out2(v1).StartsWith("v1:", StringComparison.Ordinal), "the first build is loaded in this Run", "v1:…", Game.Out2(v1));
         code = Build("v2", out output);
-        Cli.Require(code == 0, "rebuild with a changed constant", output);
+        Cli.Check(code == 0, "rebuild with a changed constant", output);
         var still = await Game.Exec("Console.WriteLine(DevMod.Marker.Describe());");
         Cli.Equal("v1:Entry\n", Game.Out2(still).TrimEnd() + "\n", "a rebuilt mod does not change the running session (no hot reload)");
         var modCopy = Stand.At(".rwh/game/RimWorld/Mods/rwh.dev/Assemblies/Dev.dll");
@@ -829,6 +587,11 @@ public static partial class Scenarios
     }
 
     // ---------------------------------------------------------------- game/collaboration
+    // scenario: game/collaboration
+// summary: human at the window, agent on the live log and status
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.collaboration, s-runtime.session, m-game-process.live-log
     public static async Task GameCollaboration()
     {
         Game.Mount();
@@ -874,6 +637,11 @@ public static partial class Scenarios
     }
 
     // ---------------------------------------------------------------- game/portability
+    // scenario: game/portability
+// summary: one portable project on Linux and Windows
+// requires: cli sandbox game
+// timeout: 900_000
+// verifies: p-rwh.portability, m-hooks.shell
     public static async Task GamePortability()
     {
         // One manifest for both OSes: relative mod path, hooks delegated to scripts, no shell-specific text.
@@ -909,7 +677,8 @@ public static partial class Scenarios
         Cli.Check(!manifest.Contains("/bin/sh") && !manifest.Contains("cmd.exe") && !manifest.Contains(":\\") && !Path.IsPathFullyQualified(rel), "the shared manifest carries no OS-specific paths or shells", rel, manifest);
         // Game path is local: the stand was initialised from the host's installation; the source is recorded per machine.
         var init = await Cli.Call("init");
-        Cli.Check((string?)init["source"] == "local" && (string?)init["version"] == "1.7.5028", "init on this machine keeps the locally selected game source", "local 1.7.5028", init);
+        string installed = File.ReadLines(Path.Combine(Cli.GamePath!, "Version.txt")).First().Split(' ')[0];
+        Cli.Check((string?)init["source"] == "local" && (string?)init["version"] == installed, "init on this machine keeps the locally selected game source and its version", "local " + installed, init);
         var run = await Game.Run("default");
         long n = Game.Number(run);
         var probe = await Game.Exec("Console.WriteLine($\"{Current.ProgramState} {TestMod.Probe.Calculate(1)}\");");

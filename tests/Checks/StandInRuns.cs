@@ -3,16 +3,16 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace E2E;
+namespace Checks;
 
-// Group B: Runs with the fixture process inside the product sandbox. If the host
+// Group B: Runs with the stand-in process inside the product sandbox. If the host
 // cannot provide the sandbox the product answers SANDBOX_UNAVAILABLE and the
 // scenario is reported as blocked — never as passed.
 public static partial class Scenarios
 {
     static string Core => "ludeon.rimworld";
     static string Runtime => "rwh.runtime";
-    static string[] GameArgs => Stand.Headless ? ["-savedatafolder=../AppData", "-Headless"] : ["-savedatafolder=../AppData"];
+    static string[] GameArgs => ["-savedatafolder=../AppData", "-Headless"];
 
     static void EqualMods(string[] expected, JsonNode? actual, string description) =>
         Cli.Equal(string.Join(",", expected), string.Join(",", actual?.AsArray().Select(x => (string?)x) ?? []), description);
@@ -37,21 +37,25 @@ public static partial class Scenarios
             if (last["busy"]?.GetValue<bool>() != true) return last;
             await Task.Delay(150);
         }
-        Cli.Require(false, "Run finishes by itself", "busy false", last);
+        Cli.Check(false, "Run finishes by itself", "busy false", last);
         return last;
     }
 
     // ------------------------------------------------------------------ lifecycle
+    // scenario: run/lifecycle
+// summary: run → status → stop on a ready Run: fields, snapshot, args, logs, latest
+// requires: cli sandbox
+// verifies: m-run-lifecycle.admission, m-run-lifecycle.prepare, m-run-lifecycle.watch, m-output.run, m-output.status, m-run-history.paths, m-game-process.log
     public static async Task RunLifecycle()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         var run = await Cli.Call("run", "--", "delay=0");
         Cli.Equal("1", run["run"]?.ToString(), "first Run is numbered 1");
         Cli.Equal("running", (string?)run["state"], "run returns on readiness with state running");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "run reports ready");
         Cli.Equal(".rwh/runs/0001/logs/Player.log", (string?)run["log"], "run points at this Run's Player.log");
-        Cli.Check(run["exitCode"] == null && Stand.Text(".rwh/runs/0001/logs/Player.log").Contains("Fixture started", StringComparison.Ordinal), "live Player.log of the Run exists; no exitCode while busy", run);
+        Cli.Check(run["exitCode"] == null && Stand.Text(".rwh/runs/0001/logs/Player.log").Contains("Stand-in started", StringComparison.Ordinal), "live Player.log of the Run exists; no exitCode while busy", run);
 
         var snapshot = Stand.Run()!;
         Cli.Check(snapshot["owner"]!.GetValue<int>() > 0 && snapshot["game"]!["pid"]!.GetValue<int>() > 0 && snapshot["launched"] != null && snapshot["intent"]!.GetValue<bool>(),
@@ -69,7 +73,7 @@ public static partial class Scenarios
         Cli.Check(platformEnv.All(env.Contains), "game environment carries the protocol and platform variables", string.Join(",", platformEnv), env);
         Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_STEAM_CONFIG_FILE") && !env.Contains("RWH_TEST_MARKER"), "host variables are not passed to the game", env);
         Cli.Check(snapshot["game"]!["pid"]!.GetValue<int>() > 0 && args["pid"]!.GetValue<int>() > 0, "args.json and run.json record process ids", "both > 0", $"{args["pid"]} / {snapshot["game"]!["pid"]}");
-        Cli.Note($"recorded game identity pid {snapshot["game"]!["pid"]} path {snapshot["game"]!["path"]}; fixture pid {args["pid"]}" +
+        Cli.Note($"recorded game identity pid {snapshot["game"]!["pid"]} path {snapshot["game"]!["path"]}; stand-in pid {args["pid"]}" +
             (OperatingSystem.IsWindows() ? " (AppContainer/Job)" : " (bwrap with --unshare-pid forks the game)"));
 
         var status = await Cli.Call("status");
@@ -86,7 +90,7 @@ public static partial class Scenarios
         var stop = await Cli.Call("stop");
         foreach (var (field, expected) in new[] { ("run", "1"), ("state", "\"finished\""), ("reason", "\"stopped\""), ("forced", "false"), ("exitCode", "0"), ("log", "\".rwh/runs/0001/logs/Player.log\"") })
             Cli.Equal(expected, stop[field]?.ToJsonString(), $"stop result: {field}");
-        Cli.Check(!stop.ContainsKey("runError") && Stand.Text(".rwh/runs/0001/logs/Player.log").Contains("Fixture stopped", StringComparison.Ordinal), "stop finalizes cleanly and the game wrote its whole log", stop);
+        Cli.Check(!stop.ContainsKey("runError") && Stand.Text(".rwh/runs/0001/logs/Player.log").Contains("Stand-in stopped", StringComparison.Ordinal), "stop finalizes cleanly and the game wrote its whole log", stop);
 
         var after = await Cli.Call("status");
         foreach (var (field, expected) in new[] { ("state", "\"finished\""), ("busy", "false"), ("ready", "true"), ("responsive", "null"), ("execState", "null"), ("exitCode", "0") })
@@ -100,9 +104,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ readiness timeout
+    // scenario: run/ready-timeout
+// summary: RUN_TIMEOUT ends the client wait only; later status confirms readiness
+// requires: cli sandbox
+// verifies: m-run-lifecycle.watch, m-readiness.probe, m-output.run
     public static async Task RunReadyTimeout()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(timeouts: "  run: 2\n"));
         var sw = Stopwatch.StartNew();
         var run = await Cli.Fail("RUN_TIMEOUT", "run", "--", "delay=4000");
@@ -123,9 +131,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ exit before readiness, exit code after readiness
+    // scenario: run/early-exit
+// summary: exit before readiness is GAME_EXITED_BEFORE_READY with the exit code
+// requires: cli sandbox
+// verifies: m-run-state.result, m-run-lifecycle.finalize
     public static async Task RunEarlyExit()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(hooks: "  afterStop:\n    - " + Stand.ShellAppend(Stand.ScenarioAt("after.txt"), "after") + "\n"));
         var zero = await Cli.Fail("GAME_EXITED_BEFORE_READY", "run", "--", "early", "exit=0");
         Cli.Equal("0", zero["exitCode"]?.ToJsonString(), "early exit with code 0 reports exitCode 0");
@@ -146,9 +158,13 @@ public static partial class Scenarios
         Cli.Equal("3", nonzero["run"]?.ToString(), "next Run gets the next number");
     }
 
+    // scenario: run/exit-code
+// summary: nonzero exit after readiness is finished with that exitCode
+// requires: cli sandbox
+// verifies: m-run-state.result, s-supervisor.outcomes
     public static async Task RunExitCode()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         var run = await Cli.Call("run", "--", "selfexit=300", "exit=1");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
@@ -161,9 +177,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ hooks decide the technical result
+    // scenario: run/afterstop-error
+// summary: afterStop error fails the Run, every afterStop runs, status exits 0
+// requires: cli sandbox
+// verifies: m-run-lifecycle.finalize, s-supervisor.outcomes, m-output.stop
     public static async Task RunAfterStopError()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string second = Stand.ScenarioAt("second.txt");
         Stand.Manifest(Stand.Yaml(hooks: $"  afterStop:\n    - {Stand.ShellExit(1)}\n    - {Stand.ShellWrite(second, "second")}\n"));
         var run = await Cli.Call("run", "--", "selfexit=200", "exit=0");
@@ -179,9 +199,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ competing runs
+    // scenario: run/competing
+// summary: two concurrent runs: one accepted, one STAND_BUSY with activeRun
+// requires: cli sandbox
+// verifies: s-supervisor.exclusion, s-supervisor.race, m-run-lifecycle.admission
     public static async Task RunCompeting()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string counter = Stand.ScenarioAt("before.txt");
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellAppend(counter, "before")}\n"));
         var first = await Cli.Background("run", "--", "delay=2500");
@@ -203,9 +227,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ beforeRun failure
+    // scenario: run/beforerun-error
+// summary: beforeRun failure keeps logs, skips launch, later hooks and afterStop
+// requires: cli sandbox
+// verifies: s-supervisor.race, m-run-lifecycle.prepare
     public static async Task RunBeforeRunError()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string second = Stand.ScenarioAt("second.txt"), after = Stand.ScenarioAt("after.txt");
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellExit(3)}\n    - {Stand.ShellWrite(second, "second")}\n  afterStop:\n    - {Stand.ShellWrite(after, "after")}\n"));
         var run = await Cli.Fail("HOOK_FAILED", "run");
@@ -224,9 +252,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ stop on every phase
+    // scenario: run/stop-phases
+// summary: stop during preparing, starting, running and after finalization; repeated stop
+// requires: cli sandbox
+// verifies: m-run-lifecycle.stop, s-supervisor.race, m-output.stop
     public static async Task RunStopPhases()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string after = Stand.ScenarioAt("after.txt");
         string hooks = $"  afterStop:\n    - {Stand.ShellWrite(after, "after")}\n";
         // preparing: cancelled before a process exists
@@ -271,9 +303,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ supervisor crash and recovery
+    // scenario: run/kill-rwhs
+// summary: SIGKILL to the supervisor: next status recovers the same Run, exec and stop work
+// requires: cli sandbox
+// verifies: m-recovery.claim, m-recovery.resume, m-recovery.fault-injection
     public static async Task RunKillRwhs()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         var client = await Cli.Background("run");
         await Stand.WaitReady();
@@ -285,14 +321,13 @@ public static partial class Scenarios
         await Task.Delay(300);
         Cli.Note(OperatingSystem.IsWindows()
             ? $"Process.Kill sent to supervisor pid {owner}; recorded game identity pid {game} (AppContainer/Job Object)"
-            : $"SIGKILL sent to supervisor pid {owner}; recorded game identity pid {game} (bwrap wrapper), fixture runs in a PID namespace so liveness is proven by the next status probe");
+            : $"SIGKILL sent to supervisor pid {owner}; recorded game identity pid {game} (bwrap wrapper), stand-in runs in a PID namespace so liveness is proven by the next status probe");
         var status = await Cli.Call("status");
         foreach (var (field, expected) in new[] { ("run", "1"), ("state", "\"running\""), ("busy", "true"), ("ready", "true"), ("responsive", "true"), ("execState", "\"idle\"") })
             Cli.Equal(expected, status[field]?.ToJsonString(), $"status after supervisor crash: {field}");
         Cli.Check(Stand.Run()!["owner"]!.GetValue<int>() != owner && Stand.Run()!["owner"]!.GetValue<int>() > 0, "a replacement supervisor owns the same Run", owner, Stand.Run());
         Cli.Check(Stand.RwhLog().Contains("Recovering", StringComparison.Ordinal), "rwh.log records the recovery", Stand.RwhLog());
-        var exec = await Cli.Call("exec", "Console.WriteLine(1 + 1);");
-        Cli.Equal("2" + Stand.Nl, (string?)exec["stdout"], "exec works in the recovered session");
+        // exec in the recovered session is verified on the game stand: game/recovery.
         var clientResult = await client.Result();
         Cli.Note($"original run client ended with exit {clientResult.Code}: {clientResult.Stdout.Trim()}{clientResult.Stderr.Trim()}");
         var stop = await Cli.Call("stop");
@@ -310,9 +345,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ forced stop when shutdown is ignored
+    // scenario: run/ignore-shutdown
+// summary: ignored shutdown forces termination at timeouts.stop with forced true
+// requires: cli sandbox
+// verifies: m-run-lifecycle.stop, m-game-process.session
     public static async Task RunIgnoreShutdown()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(timeouts: "  stop: 2\n"));
         var run = await Cli.Call("run", "--", "ignore", "selfexit=60000");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
@@ -329,9 +368,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ unresponsive game thread
+    // scenario: run/unresponsive
+// summary: unresponsive game thread: responsive false, execState null, stop works
+// requires: cli sandbox
+// verifies: m-run-state.observation, m-output.status, m-runtime-client.availability
     public static async Task RunUnresponsive()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         var run = await Cli.Call("run", "--", "unresponsive");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
@@ -346,9 +389,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ hooks on the host, outside the sandbox
+    // scenario: run/hooks
+// summary: hooks in project root on the host, env without Steam secret, output in rwh.log, hook timeout
+// requires: cli sandbox
+// verifies: m-hooks.shell, m-hooks.progress, m-hooks.timeout, m-steamcmd.secrecy
     public static async Task RunHooks()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string pwd = Stand.ScenarioAt("pwd.txt"), marker = Stand.ScenarioAt("marker.txt"), names = Stand.ScenarioAt("envnames.txt"), out1 = Stand.ScenarioAt("stdout.txt");
         string portable = "echo portable-hook";
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellPwd(pwd)}\n    - {Stand.ShellEnv("RWH_TEST_MARKER", marker)}\n    - {Stand.ShellEnvNames(names)}\n    - {portable}\n  afterStop:\n    - {Stand.ShellAppend(out1, "after")}\n"));
@@ -390,11 +437,15 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ secrets never reach game, hooks, logs or output
+    // scenario: isolation/secrets
+// summary: Steam secret and host variables absent from game env, hooks, stand files and CLI output
+// requires: cli sandbox
+// verifies: s-sandbox.boundary, m-steamcmd.secrecy, m-steamcmd.verify-secret
     public static async Task IsolationSecrets()
     {
-        await Cli.InitFixture();
-        string secret = "e2e-secret-" + Guid.NewGuid().ToString("N");
-        string marker = "e2e-marker-" + Guid.NewGuid().ToString("N");
+        await Cli.InitStand();
+        string secret = "checks-secret-" + Guid.NewGuid().ToString("N");
+        string marker = "checks-marker-" + Guid.NewGuid().ToString("N");
         string hookSecret = Stand.ScenarioAt("hook-secret.txt"), hookMarker = Stand.ScenarioAt("hook-marker.txt");
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {Stand.ShellEnv("RWH_STEAM_CONFIG_BASE64", hookSecret)}\n    - {Stand.ShellEnv("RWH_STEAM_CONFIG_FILE", hookSecret)}\n    - {Stand.ShellEnv("RWH_TEST_MARKER", hookMarker)}\n"));
         string? savedMarker = Environment.GetEnvironmentVariable("RWH_TEST_MARKER"), savedSecret = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64"), savedFile = Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_FILE");
@@ -405,8 +456,6 @@ public static partial class Scenarios
         {
             var run = await Cli.Call("run");
             Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
-            var exec = await Cli.Call("exec", "Console.WriteLine(string.Join(\"|\", new[] { Environment.GetEnvironmentVariable(\"RWH_STEAM_CONFIG_BASE64\"), Environment.GetEnvironmentVariable(\"RWH_STEAM_CONFIG_FILE\") }.Select(v => string.IsNullOrEmpty(v) ? \"none\" : v)));");
-            Cli.Equal("none|none" + Stand.Nl, (string?)exec["stdout"], "the game process does not see the secret or its path");
             await Cli.Call("stop");
         }
         finally { Environment.SetEnvironmentVariable("RWH_TEST_MARKER", savedMarker); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", savedSecret); Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile); }
@@ -434,11 +483,15 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ access boundary
+    // scenario: isolation/access
+// summary: control file, project, state and previous Runs hidden; Temp redirected and persistent
+// requires: cli sandbox
+// verifies: s-sandbox.denials, s-sandbox.environment
     public static async Task IsolationAccess()
     {
-        await Cli.InitFixture();
-        // init's own manifest has no game section; a display would render the fixture.
-        if (Stand.Headless) Stand.Manifest(Stand.Yaml());
+        await Cli.InitStand();
+        // init's own manifest has no game section; a display would render the stand-in.
+        Stand.Manifest(Stand.Yaml());
         Stand.WriteScenario("control.txt", "control-content");
         string control = Stand.ScenarioAt("control.txt");
         string tempMarker = Stand.Write(".rwh/game/AppData/Temp/persist.txt", "temp");
@@ -456,8 +509,6 @@ public static partial class Scenarios
                     "the game socket directory is owner-only (0700)");
         }
         else Cli.Note("owner-only socket directory permissions are checked on Linux only");
-        var exec = await Cli.Call("exec", $"Console.WriteLine(System.IO.File.Exists({Stand.Quote(control)}) + \" \" + System.IO.File.Exists({Stand.Quote(Stand.At("rwh.yaml"))}));");
-        Cli.Equal("False False" + Stand.Nl, (string?)exec["stdout"], "exec inside the game cannot read the control file or the project manifest");
         await Cli.Call("stop");
         var access = Stand.Access()!;
         Cli.Check(access["control"]!["readable"]!.GetValue<bool>() == false && access["control"]!["writable"]!.GetValue<bool>() == false, "control file outside the stand is neither readable nor writable", access["control"]);
@@ -469,11 +520,11 @@ public static partial class Scenarios
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Cli.Check((string?)access["home"] != home && (string?)access["temp"] != Path.GetTempPath(), "home and temp are redirected", $"{home} / {Path.GetTempPath()}", $"{access["home"]} / {access["temp"]}");
         Cli.Check(access["latest"]!.GetValue<bool>(), ".rwh/runs/latest from the game cwd resolves to the current Run (args.json visible)", access);
-        Cli.Note($"fixture latestIsOwn={access["latestIsOwn"]} compares path strings (/artifacts vs /game/RimWorld/.rwh/runs/latest are the same directory) — informational");
-        Cli.Check(Stand.Exists(".rwh/game/AppData/Temp/fixture"), "Temp is writable by the game");
+        Cli.Note($"stand-in latestIsOwn={access["latestIsOwn"]} compares path strings (/artifacts vs /game/RimWorld/.rwh/runs/latest are the same directory) — informational");
+        Cli.Check(Stand.Exists(".rwh/game/AppData/Temp/stand-in"), "Temp is writable by the game");
         // Temp persists across runs and init, disappears after reset.
-        await Cli.InitFixture();
-        Cli.Check(Stand.Exists(".rwh/game/AppData/Temp/persist.txt") && Stand.Exists(".rwh/game/AppData/Temp/fixture"), "Temp survives init and runs");
+        await Cli.InitStand();
+        Cli.Check(Stand.Exists(".rwh/game/AppData/Temp/persist.txt") && Stand.Exists(".rwh/game/AppData/Temp/stand-in"), "Temp survives init and runs");
         var second = await Cli.Call("run", "--", $"previous={Stand.At(".rwh/runs/0001")} project={Stand.Project}");
         Cli.Equal("2", second["run"]?.ToString(), "second Run is numbered 2");
         await Cli.Call("stop");
@@ -484,9 +535,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ game-written staging links
+    // scenario: isolation/staging-links
+// summary: a game-written .rwh/game/Previous or Incoming link is refused by init
+// requires: cli sandbox
+// verifies: m-mod-sync.safety, s-sandbox.denials
     public static async Task IsolationStagingLinks()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         await Cli.Call("run", "--", "delay=0");
         await Cli.Call("stop");
@@ -494,7 +549,7 @@ public static partial class Scenarios
         Directory.CreateDirectory(target);
         File.WriteAllText(Path.Combine(target, "keep.txt"), "outside");
         string previous = Stand.At(".rwh/game/Previous");
-        Cli.Require(!Directory.Exists(previous) && !File.Exists(previous),
+        Cli.Check(!Directory.Exists(previous) && !File.Exists(previous),
             "the Run leaves no Previous staging directory", "absent", SnapshotDirectory(Stand.At(".rwh/game")));
         // The game owns .rwh/game, so it can leave a link there (08.17, 08.20).
         Stand.LinkDirectory(previous, target);
@@ -517,9 +572,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ sandbox refusal never starts an unprotected game
+    // scenario: isolation/refusal
+// summary: missing sandbox mechanism: SANDBOX_UNAVAILABLE, no Run, no game process
+// requires: cli sandbox
+// verifies: s-sandbox.refusal, s-sandbox.failure, m-linux-sandbox.boundaries
     public static async Task IsolationRefusal()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         if (OperatingSystem.IsWindows()) { Cli.Skip("sandbox mechanism refusal is not simulated on Windows (AppContainer profile cannot be hidden without admin)"); return; }
         string? savedPath = Environment.GetEnvironmentVariable("PATH");
@@ -549,9 +608,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ display preflight refusals
+    // scenario: isolation/display-refusal
+// summary: missing X/Wayland sockets and unsupported DISPLAY: SANDBOX_UNAVAILABLE without a game
+// requires: cli sandbox
+// verifies: m-linux-sandbox.mounts, s-sandbox.failure
     public static async Task IsolationDisplayRefusal()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         // Rendered on purpose: the refusals under test precede any -Headless exemption.
         Stand.Manifest(Stand.Yaml(game: "  args: []\n"));
         if (!OperatingSystem.IsLinux()) { Cli.Skip("Linux display preflight is verified on Linux only"); return; }
@@ -613,9 +676,13 @@ public static partial class Scenarios
         await WaitFinished();
     }
 
+    // scenario: history/rotation
+// summary: runs.keep 5, 0 and 2; failed preparations rotate too; latest pointer
+// requires: cli sandbox
+// verifies: m-run-history.rotation, m-run-history.latest, m-run-history.number
     public static async Task HistoryRotation()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         for (int i = 0; i < 7; i++) await QuickRun();
         Cli.Equal("3,4,5,6,7", string.Join(',', Stand.RunNumbers()), "default keep 5 rotates at acceptance");
@@ -636,9 +703,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ mod composition
+    // scenario: mods/order
+// summary: MOD_LIST_MISMATCH keeps the session, expected/actual mods, --without, --with, exclude
+// requires: cli sandbox
+// verifies: m-mod-resolution.overrides, m-mod-sync.identity, m-mod-sync.completion, m-local-source.filters
     public static async Task ModsOrder()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.LocalMod("author.local", "mods/local");
         Stand.Write("mods/local/skip/file.txt", "skipped");
         Stand.Write("mods/local/keep.txt", "kept");
@@ -650,8 +721,6 @@ public static partial class Scenarios
         var status = await Cli.Call("status");
         Cli.Equal("MOD_LIST_MISMATCH", (string?)RunError(status)["code"], "status runError is MOD_LIST_MISMATCH");
         Cli.Equal("false", status["ready"]?.ToJsonString(), "mismatch is never ready");
-        var live = await Cli.Call("exec", "Console.WriteLine(\"live\");");
-        Cli.Equal("live" + Stand.Nl, (string?)live["stdout"], "exec is available in a mismatched live session");
         await Cli.Call("stop");
         Cli.Check(!Directory.Exists(Stand.At(".rwh/game/RimWorld/Mods/author.local/skip")) && Stand.Exists(".rwh/game/RimWorld/Mods/author.local/keep.txt"), "local mod is copied after exclude");
 
@@ -670,17 +739,21 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ game arguments
+    // scenario: run/args
+// summary: game.args then -- arguments in order, -savedatafolder first, sandbox cwd
+// requires: cli sandbox
+// verifies: m-commands.arguments, s-sandbox.environment
     public static async Task RunArgs()
     {
-        await Cli.InitFixture();
-        // The first game argument is arbitrary to the ordering under test; -NoWindow needs a display.
-        string first = Stand.Headless ? "-Headless" : "-NoWindow";
+        await Cli.InitStand();
+        // The first game argument is arbitrary to the ordering under test.
+        const string first = "-Headless";
         Stand.Manifest(Stand.Yaml(game: $"  args:\n    - {first}\n    - delay=0\n"));
         var run = await Cli.Call("run", "--", "extra arg", "-quicktest", "-ping");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
         var args = Stand.Args();
         Cli.Equal($"-savedatafolder=../AppData|{first}|delay=0|extra arg|-quicktest|-ping", string.Join('|', args["args"]!.AsArray().Select(a => (string?)a)), "game.args then literal -- arguments in order, savedatafolder first");
-        Cli.Note($"recorded game identity pid {Stand.Run()!["game"]!["pid"]}; fixture pid {args["pid"]}");
+        Cli.Note($"recorded game identity pid {Stand.Run()!["game"]!["pid"]}; stand-in pid {args["pid"]}");
         var access = Stand.Access()!;
         string install = Path.TrimEndingDirectorySeparator(Stand.At(".rwh/game/RimWorld"));
         foreach (var (source, cwdValue) in new[] { ("args.json", (string?)args["cwd"] ?? ""), ("access.json", (string?)access["cwd"] ?? "") })
@@ -696,9 +769,13 @@ public static partial class Scenarios
     }
 
     // ------------------------------------------------------------------ interrupting the CLI
+    // scenario: run/interrupt
+// summary: Ctrl+C: run exits 130 with INTERRUPTED and the accepted Run continues
+// requires: cli sandbox
+// verifies: m-output.exit, m-messages.cancel
     public static async Task RunInterrupt()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         if (OperatingSystem.IsWindows()) { Cli.Skip("Ctrl+C checks need a console control event and run on Linux only"); return; }
         using var process = Cli.Interruptible(Stand.Project, "--json", "run", "--", "delay=3000");
@@ -711,182 +788,11 @@ public static partial class Scenarios
         Cli.Check(exited && process.ExitCode == 130 && (string?)JsonNode.Parse(text.Trim())?["error"] == "INTERRUPTED", "Ctrl+C during run exits 130 with INTERRUPTED", "130 INTERRUPTED", $"exit {process.ExitCode}: {text}");
         var status = await Cli.Call("status");
         Cli.Equal("true", status["busy"]?.ToJsonString(), "the accepted Run continues after the client is interrupted");
-        await Stand.WaitReady();
-
-        using var exec = Cli.Interruptible(Stand.Project, "--json", "exec", "Console.Write(\"s\"); await Task.Delay(8000); Console.Write(\"e\");");
-        var eo = exec.StandardOutput.ReadToEndAsync(); var ee = exec.StandardError.ReadToEndAsync();
-        await Task.Delay(1500);
-        for (int attempt = 0; attempt < 20 && !exec.HasExited; attempt++) { Cli.Signal(exec.Id, "INT"); exec.WaitForExit(500); }
-        string etext = await eo;
-        Cli.Check(exec.ExitCode == 130 && (string?)JsonNode.Parse(etext.Trim())?["error"] == "INTERRUPTED" && (string?)JsonNode.Parse(etext.Trim())?["stdout"] == "s",
-            "Ctrl+C during exec exits 130 with INTERRUPTED and the output so far", "130, stdout \"s\"", $"exit {exec.ExitCode}: {etext} {await ee}");
-        string? state = await Stand.WaitExecState(["cancelling", "idle"], 5000);
-        Cli.Check(state == "cancelling", "status shows cancelling while the interrupted script finishes", "cancelling", state);
-        await Stand.WaitExecIdle(12000);
+        var ready = await Stand.WaitReady();
+        Cli.Equal("running", (string?)ready["state"], "the interrupted client's Run reaches readiness");
         await Cli.Call("stop");
         var stopped = await Cli.Call("status");
         Cli.Equal("false", stopped["busy"]?.ToJsonString(), "the stand is free after stop");
-    }
-
-    // ------------------------------------------------------------------ exec basics
-    public static async Task ExecBasic()
-    {
-        await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml(timeouts: "  exec: 30\n"));
-        await Cli.Call("run");
-        var hello = await Cli.Call("exec", "Console.WriteLine(\"42\");");
-        Cli.Equal("42" + Stand.Nl, (string?)hello["stdout"], "explicit stdout");
-        Cli.Equal("", (string?)hello["stderr"], "stderr is present and empty");
-        Cli.Check(!hello.ContainsKey("error") && !hello.ContainsKey("run"), "exec JSON has only stdout and stderr", hello);
-        var err = await Cli.Call("exec", "Console.Error.Write(\"e\");");
-        Cli.Equal("", (string?)err["stdout"], "stdout stays empty");
-        Cli.Equal("e", (string?)err["stderr"], "stderr without newline is exact");
-        var plain = await Cli.Plain("exec", "Console.WriteLine(\"plain\"); Console.Error.Write(\"err\");");
-        Cli.Check(plain.Code == 0 && plain.Stdout == "plain" + Stand.Nl && plain.Stderr == "err", "plain mode streams once without JSON", "plain\\n / err", plain);
-        var unicode = await Cli.Call("exec", "var s = \"Νέα\\nαποικία\";\nConsole.Write(s);");
-        Cli.Equal("Νέα\nαποικία", (string?)unicode["stdout"], "multiline argument with Unicode and embedded newline");
-        var stdin = await Cli.CallStdin("Console.WriteLine(\"from stdin\");\n", "exec");
-        Cli.Equal("from stdin" + Stand.Nl, (string?)stdin["stdout"], "redirected stdin");
-        Stand.Write("s.csx", "Console.WriteLine(\"file\");");
-        var file = await Cli.Call("exec", "--file", "s.csx");
-        Cli.Equal("file" + Stand.Nl, (string?)file["stdout"], "--file relative to the invocation directory");
-        var absolute = await Cli.Call("exec", "--file", Stand.At("s.csx"));
-        Cli.Equal("file" + Stand.Nl, (string?)absolute["stdout"], "--file absolute path");
-        var inSub = await Cli.CallIn(Stand.At(".rwh/runs"), "exec", "--file", "../../s.csx");
-        Cli.Equal("file" + Stand.Nl, (string?)inSub["stdout"], "--file from a subdirectory resolves from the invocation directory");
-        var api = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.RWH.CancellationToken.IsCancellationRequested); await RWHRuntime.RWH.WaitFrames(3); Console.WriteLine(typeof(Verse.NoGame).FullName);");
-        Cli.Equal("False" + Stand.Nl + "Verse.NoGame" + Stand.Nl, (string?)api["stdout"], "default imports and RWH primitives are available");
-        var custom = await Cli.Call("exec", "using System.Text;\nConsole.WriteLine(Encoding.UTF8.WebName);");
-        Cli.Equal("utf-8" + Stand.Nl, (string?)custom["stdout"], "script-level using works");
-        var retained = await Cli.Fail("COMPILE_ERROR", "exec", "Console.WriteLine(Encoding.UTF8.WebName);");
-        Cli.Check(((string?)retained["message"])!.Contains("Encoding", StringComparison.Ordinal), "imports are not retained between calls", retained["message"], retained);
-        var background = await Cli.BackgroundIn(null, ["exec", "await Task.Delay(3000); Console.WriteLine(\"late\");"]);
-        await Task.Delay(1200);
-        var running = await Cli.Call("status");
-        Cli.Equal("\"running\"", running["execState"]?.ToJsonString(), "status shows a running script");
-        var busy = await Cli.Fail("EXEC_BUSY", "exec", "Console.WriteLine(1);");
-        Cli.Check(((string?)busy["message"])!.Contains("Another script", StringComparison.Ordinal) && !busy.ContainsKey("stdout"), "concurrent exec is EXEC_BUSY before acceptance", busy);
-        await Stand.WaitExecIdle();
-        var bg = await background.Result();
-        Cli.Equal("late" + Stand.Nl, (string?)JsonNode.Parse(bg.Stdout.Trim())!["stdout"], "the first script finished normally");
-        var next = await Cli.Call("exec", "Console.WriteLine(\"next\");");
-        Cli.Equal("next" + Stand.Nl, (string?)next["stdout"], "the next exec is independent");
-        var unlimited = await Cli.Call("exec", "--timeout", "0", "await Task.Delay(2500); Console.WriteLine(\"unlimited\");");
-        Cli.Equal("unlimited" + Stand.Nl, (string?)unlimited["stdout"], "--timeout 0 disables the limit");
-        await Cli.Call("stop");
-    }
-
-    // ------------------------------------------------------------------ compile, runtime and source errors
-    public static async Task ExecErrors()
-    {
-        await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml());
-        await Cli.Call("run");
-        var compile = await Cli.Fail("COMPILE_ERROR", "exec", "Console.WriteLine(1+);");
-        Cli.Check(((string?)compile["message"])!.Contains("error CS", StringComparison.Ordinal) && ((string?)compile["message"])!.Contains(".csx(", StringComparison.Ordinal) && Regex.IsMatch((string)compile["message"]!, @"\(\d+,\d+\)"),
-            "compile error carries file, line, column and compiler code", "file.csx(line,col): error CSxxxx", compile["message"]);
-        Cli.Check(compile["stdout"]!.GetValue<string>() == "" && compile["stderr"]!.GetValue<string>() == "", "after acceptance stdout and stderr are present even when empty (m-output.streams)", compile);
-        var script = await Cli.Fail("SCRIPT_ERROR", "exec", "throw new Exception(\"boom-e2e\");");
-        Cli.Check(((string?)script["message"])!.Contains("boom-e2e", StringComparison.Ordinal), "runtime error carries the exception", script["message"], script);
-        var output = await Cli.Fail("SCRIPT_ERROR", "exec", "Console.WriteLine(\"before\"); throw new Exception(\"after-output\");");
-        Cli.Equal("before" + Stand.Nl, (string?)output["stdout"], "output before the error is kept");
-        int before = Stand.Execs().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
-        var reference = await Cli.Fail("COMPILE_ERROR", "exec", "#r \"System.Data\"");
-        Cli.Check(((string?)reference["message"])!.Contains("#r", StringComparison.Ordinal) && Stand.Execs().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == before, "#r is rejected on the CLI before transmission", reference["message"]);
-        var both = await Cli.Fail("SCRIPT_ERROR", "exec", "Console.Error.Write(\"w\"); Console.Write(\"o\"); throw new Exception(\"x\");");
-        Cli.Equal("o", (string?)both["stdout"], "stdout kept on error");
-        Cli.Equal("w", (string?)both["stderr"], "stderr kept on error");
-        await Cli.Call("stop");
-    }
-
-    // ------------------------------------------------------------------ exec timeout and cancellation
-    public static async Task ExecTimeout()
-    {
-        await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml());
-        await Cli.Call("run");
-        // The script ignores the token on purpose: it keeps running after cancellation so the
-        // cancelling state and EXEC_BUSY can be observed, then really finishes.
-        string script = "Console.Write(\"a\"); Console.Error.Write(\"w\"); Console.WriteLine(\"Νέα\"); await Task.Delay(4000); Console.Write(\"b\");";
-        var sw = Stopwatch.StartNew();
-        var timedOut = await Cli.Fail("EXEC_TIMEOUT", "exec", "--timeout", "3", script);
-        sw.Stop();
-        Cli.Check(sw.ElapsedMilliseconds < 6500, "CLI returns EXEC_TIMEOUT before the script finishes", "< 6.5 s", $"{sw.ElapsedMilliseconds} ms");
-        Cli.Equal("aΝέα" + Stand.Nl, (string?)timedOut["stdout"], "stdout collected until the timeout (Write then WriteLine, no newline between)");
-        Cli.Equal("w", (string?)timedOut["stderr"], "stderr collected until the timeout");
-        Cli.Check(((string?)timedOut["message"])!.Contains("Cancellation requested", StringComparison.Ordinal), "message says cancellation was requested", timedOut["message"]);
-        var status = await Cli.Call("status");
-        Cli.Equal("\"cancelling\"", status["execState"]?.ToJsonString(), "status shows cancelling while the script delays cancellation");
-        Cli.Equal("true", status["busy"]?.ToJsonString(), "the game session is preserved");
-        await Cli.Fail("EXEC_BUSY", "exec", "Console.WriteLine(1);");
-        await Stand.WaitExecIdle(10000);
-        var plain = await Cli.PlainStdin("", "exec", "--timeout", "3", script);
-        Cli.Check(plain.Code == 1 && plain.Stdout == "aΝέα" + Stand.Nl && plain.Stderr.StartsWith("w", StringComparison.Ordinal) && !plain.Stderr.Contains("Νέα", StringComparison.Ordinal),
-            "plain mode prints each fragment once", "stdout aΝέα\\n, stderr w…", plain);
-        await Stand.WaitExecIdle(10000);
-        var idle = await Cli.Call("status");
-        Cli.Equal("\"idle\"", idle["execState"]?.ToJsonString(), "execState returns to idle only after the script actually finished");
-        var next = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.RWH.CancellationToken.IsCancellationRequested);");
-        Cli.Equal("False" + Stand.Nl, (string?)next["stdout"], "the next exec gets an independent token");
-        var swCoop = Stopwatch.StartNew();
-        var cancelled = await Cli.Fail("EXEC_TIMEOUT", "exec", "--timeout", "2", "Console.Write(\"c\"); await Task.Delay(5000, RWHRuntime.RWH.CancellationToken); await Task.Delay(5000, RWHRuntime.RWH.CancellationToken);");
-        swCoop.Stop();
-        Cli.Equal("c", (string?)cancelled["stdout"], "cooperative script: output collected before the deadline");
-        // The script's two token-aware delays take 10 s in total; cooperative cancellation (07.25)
-        // must end it at the 2 s deadline instead of letting it run to the end. The bound leaves
-        // room for slower process startup on Windows while still far below the uncancelled run.
-        Cli.Check(swCoop.ElapsedMilliseconds < 6000, "cooperative cancellation ends the script at the deadline (07.25)", "< 6 s (uncancelled 10 s)", $"{swCoop.ElapsedMilliseconds} ms");
-        await Stand.WaitExecIdle(10000);
-        var released = await Cli.Call("status");
-        Cli.Equal("\"idle\"", released["execState"]?.ToJsonString(), "after a cancelled cooperative script the exec slot is idle again (07.20)");
-        var nextToken = await Cli.Call("exec", "Console.WriteLine(RWHRuntime.RWH.CancellationToken.IsCancellationRequested);");
-        Cli.Equal("False" + Stand.Nl, (string?)nextToken["stdout"], "the exec after a cancelled one gets an independent token (07.25)");
-        await Stand.WaitExecIdle(10000);
-        var stop = await Cli.Call("stop");
-        Cli.Equal("\"finished\"", stop["state"]?.ToJsonString(), "the session stopped normally after timeouts");
-    }
-
-    // ------------------------------------------------------------------ #load source set
-    public static async Task ExecSources()
-    {
-        await Cli.InitFixture();
-        Stand.Manifest(Stand.Yaml());
-        await Cli.Call("run");
-        Stand.Write("lib/helpers.csx", "int Helper() { return 7; }\n");
-        Stand.Write("lib/inner.csx", "#load \"../lib2/more.csx\"\nint Inner() { return More() + 1; }\n");
-        Stand.Write("lib2/more.csx", "int More() { return 10; }\n");
-        Stand.Write("sub/main.csx", "#load \"../lib/inner.csx\"\nConsole.WriteLine(Helper2());\n");
-        Stand.Write("lib/inner2.csx", "#load \"helpers.csx\"\n#load \"inner.csx\"\nint Helper2() { return Helper() + Inner(); }\n");
-        Stand.Write("sub/main.csx", "#load \"../lib/inner2.csx\"\nConsole.WriteLine(Helper2());\n");
-        Stand.WriteScenario("outside/outer.csx", "int Outer() { return 100; }\n");
-        string outside = Stand.ScenarioAt("outside/outer.csx");
-        var nested = await Cli.Call("exec", "--file", "sub/main.csx");
-        Cli.Equal("18" + Stand.Nl, (string?)nested["stdout"], "nested relative #load across directories");
-        var absolute = await Cli.Call("exec", $"#load {Stand.Quote(outside)}\nConsole.WriteLine(Outer());");
-        Cli.Equal("100" + Stand.Nl, (string?)absolute["stdout"], "absolute #load outside the project is read by the CLI");
-        var notVisible = await Cli.Call("exec", $"Console.WriteLine(System.IO.File.Exists({Stand.Quote(Stand.At("lib/helpers.csx"))}));");
-        Cli.Equal("False" + Stand.Nl, (string?)notVisible["stdout"], "the game cannot see the host source file: content was transmitted");
-        var fromSub = await Cli.CallIn(Stand.At("sub"), "exec", "--file", "main.csx");
-        Cli.Equal("18" + Stand.Nl, (string?)fromSub["stdout"], "--file relative to the invocation cwd from a subdirectory");
-        var stdinSub = await Cli.CallIn(Stand.At("sub"), "exec", "#load \"main.csx\"");
-        Cli.Equal("18" + Stand.Nl, (string?)stdinSub["stdout"], "#load in an argument resolves against the invocation cwd (07.19)");
-        var stdinRoot = await Cli.CallStdin("#load \"sub/main.csx\"", "exec");
-        Cli.Equal("18" + Stand.Nl, (string?)stdinRoot["stdout"], "#load in stdin resolves against the invocation cwd");
-        var missing = await Cli.Fail("SOURCE_READ_FAILED", "exec", "#load \"missing.csx\"");
-        Cli.Check(((string?)missing["message"])!.Contains("missing.csx", StringComparison.Ordinal) && ((string?)missing["message"])!.Contains("exec", StringComparison.Ordinal), "missing source names the path and the inclusion site", missing["message"]);
-        int before = Stand.Execs().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
-        Stand.Write("lib/deep.csx", "#load \"nowhere.csx\"\n");
-        var deepMissing = await Cli.Fail("SOURCE_READ_FAILED", "exec", "#load \"lib/deep.csx\"");
-        Cli.Check(((string?)deepMissing["message"])!.Contains("nowhere.csx", StringComparison.Ordinal) && ((string?)deepMissing["message"])!.Contains("deep.csx", StringComparison.Ordinal), "unavailable nested source reports path and including file", deepMissing["message"]);
-        Stand.Write("a.csx", "#load \"b.csx\"\n");
-        Stand.Write("b.csx", "#load \"a.csx\"\n");
-        var cycle = await Cli.Fail("SOURCE_READ_FAILED", "exec", "--file", "a.csx");
-        Cli.Check(((string?)cycle["message"])!.Contains("cyclic", StringComparison.Ordinal), "cyclic #load is refused", cycle["message"]);
-        await Cli.Fail("SOURCE_READ_FAILED", "exec", "#load \"lib\"");
-        Cli.Equal(before.ToString(), Stand.Execs().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length.ToString(), "no refused source set reached the runtime");
-        var after = await Cli.Call("exec", "Console.WriteLine(\"still\");");
-        Cli.Equal("still" + Stand.Nl, (string?)after["stdout"], "the session is usable after source errors");
-        await Cli.Call("stop");
     }
 
     // The client that triggers recovery can answer while the replacement owner is still
@@ -914,7 +820,7 @@ public static partial class Scenarios
     // (08.02) and the never-launched attempt must finalize with an error, not remain busy.
     static async Task<(CallResult Status, CallResult Stop, CallResult Run, bool Saved, bool Recovered)> CrashAfterStopDuringHook(string hook)
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {hook}\n", timeouts: "  hook: 0\n"));
         var run = await Cli.Background("run");
         await Stand.WaitUntil("run.json records the beforeRun hook", () => Stand.Run()?["hookGroup"] != null && Stand.Run()?["hook"] != null, 15000, 5);
@@ -943,6 +849,10 @@ public static partial class Scenarios
         return (status, stopResult, runResult, saved, recovered);
     }
 
+    // scenario: run/stop-recovery
+// summary: stop saved during beforeRun survives an owner crash; recovery records HOOK_OUTCOME_UNKNOWN and finalizes failed
+// requires: cli sandbox
+// verifies: m-recovery.claim, m-recovery.interrupted, m-recovery.hooks
     public static async Task RunStopRecovery()
     {
         // The trailing command keeps the shell as the hook process instead of exec'ing sleep,
@@ -978,10 +888,14 @@ public static partial class Scenarios
     }
 
     // A stop request saved while the game is live is the only reason a recovered Run stops:
-    // the fixture ignores shutdown, so the owner must be killed while the Run is still running.
+    // the stand-in ignores shutdown, so the owner must be killed while the Run is still running.
+    // scenario: run/stop-recovery-live
+// summary: stop saved during a live Run survives an owner crash and recovery finishes stopped
+// requires: cli sandbox
+// verifies: m-recovery.claim, m-recovery.resume
     public static async Task RunStopRecoveryLive()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(timeouts: "  stop: 3\n"));
         var run = await Cli.Call("run", "--", "ignore", "selfexit=60000");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
@@ -1024,7 +938,7 @@ public static partial class Scenarios
     // The recorded hook identity stays at the shell while /proc/<pid>/exe becomes the command.
     static async Task<(CallResult Status, CallResult Run, bool Recovered)> CrashDuringHook(string hook, int afterHookMs)
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest(Stand.Yaml(hooks: $"  beforeRun:\n    - {hook}\n", timeouts: "  hook: 0\n"));
         var run = await Cli.Background("run");
         await Stand.WaitUntil("run.json records the beforeRun hook", () => Stand.Run()?["hookGroup"] != null && Stand.Run()?["hook"] != null, 15000, 5);
@@ -1039,6 +953,10 @@ public static partial class Scenarios
         return (status, runResult, recovered);
     }
 
+    // scenario: run/hook-identity
+// summary: recovery confirms an interrupted hook whose shell exec'd its command instead of staying busy
+// requires: cli sandbox
+// verifies: m-recovery.hooks, m-recovery.fault-injection
     public static async Task RunStopRecoveryHookIdentity()
     {
         // The shell runs `sleep 1` and then replaces itself with `exec sleep 60`; by the time

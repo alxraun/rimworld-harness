@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace E2E;
+namespace Checks;
 
 // One invocation of the product binary. Stdout is kept verbatim so a failing
 // assertion can show what the CLI actually printed.
@@ -14,6 +14,7 @@ public sealed record CallResult(int Code, string Stdout, string Stderr, JsonObje
 
 sealed class CheckException(string message) : Exception(message);
 sealed class BlockedException(string reason) : Exception(reason);
+sealed class MultipleException(string message) : Exception(message);
 
 // Drives the product only through its public CLI and files on disk.
 public static class Cli
@@ -27,6 +28,8 @@ public static class Cli
     public static bool Skipped { get; set; }
     public static int Checks { get; private set; }
     static readonly List<string> Log = [];
+    static int soft;
+    static readonly List<string> SoftFailures = [];
 
     public static void Configure(string root, string binary, string project, string install, string scenarioDir)
     {
@@ -36,7 +39,7 @@ public static class Cli
 
     public static void Reset()
     {
-        Calls.Clear(); Failures.Clear(); Log.Clear(); Blocked = null; Skipped = false; Checks = 0; Last = null;
+        Calls.Clear(); Failures.Clear(); Log.Clear(); Blocked = null; Skipped = false; Checks = 0; Last = null; soft = 0; SoftFailures.Clear();
     }
 
     public static IReadOnlyList<string> Output => Log;
@@ -47,7 +50,8 @@ public static class Cli
         Console.WriteLine(text);
     }
 
-    // Records a failed expectation without stopping the scenario.
+    // One observation. A failure records expected and actual values and stops the scenario,
+    // as an assertion does in any test runner: later checks would depend on this one.
     public static void Check(bool ok, string description, object? expected = null, object? actual = null)
     {
         Checks++;
@@ -56,17 +60,28 @@ public static class Cli
                       (actual == null ? "" : $"\n       actual:   {actual}");
         Failures.Add(text);
         Line(text);
+        if (soft == 0) throw new CheckException(text);
+        SoftFailures.Add(text);
     }
 
-    // Records and stops the scenario: later steps depend on this one.
-    public static void Require(bool ok, string description, object? expected = null, object? actual = null)
+    // Independent checks: every one is recorded even after a failure; the scenario
+    // stops at the end of the block if any of them failed.
+    public static async Task Multiple(Func<Task> checks)
     {
-        Check(ok, description, expected, actual);
-        if (!ok) throw new CheckException(description);
+        if (soft > 0) throw new InvalidOperationException("Multiple cannot nest");
+        soft = 1;
+        try { await checks(); }
+        finally { soft = 0; }
+        if (SoftFailures.Count > 0)
+        {
+            string text = string.Join("\n", SoftFailures);
+            SoftFailures.Clear();
+            throw new MultipleException(text);
+        }
     }
 
     public static void Equal(object? expected, object? actual, string description) =>
-        Require(string.Equals(expected?.ToString(), actual?.ToString() ?? "null", StringComparison.Ordinal), description, expected, actual?.ToString() ?? "null");
+        Check(string.Equals(expected?.ToString(), actual?.ToString() ?? "null", StringComparison.Ordinal), description, expected, actual?.ToString() ?? "null");
 
     public static void Note(string text) => Line($"  note {text}");
     public static void Skip(string reason) { Skipped = true; Line($"  SKIP {reason}"); }
@@ -170,7 +185,7 @@ public static class Cli
     {
         var result = await Raw(true, stdin, cwd, args);
         string? error = (string?)result.Json?["error"];
-        Require(result.Code == 0 && error == null, $"rwh {result.Command} succeeds", "exit 0 without error", result);
+        Check(result.Code == 0 && error == null, $"rwh {result.Command} succeeds", "exit 0 without error", result);
         if (Blocked != null) throw new BlockedException(Blocked);
         return result.Json!;
     }
@@ -229,7 +244,7 @@ public static class Cli
         return process;
     }
 
-    public static Task<JsonObject> InitFixture() => Call("init", "--game-path", Install);
+    public static Task<JsonObject> InitStand() => Call("init", "--game-path", Install);
 
     // Best effort cleanup so a failed scenario leaves no game or supervisor behind.
     public static async Task Cleanup()

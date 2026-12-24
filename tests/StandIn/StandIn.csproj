@@ -2,7 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>RimWorld</AssemblyName>
+    <AssemblyName>RimWorld</AssemblyName> <!-- the executable name rwh expects in an installation -->
     <UseAppHost>true</UseAppHost>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -15,7 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RWH.Protocol/RWH.Protocol.csproj"/>
     <!-- The same compiler the product Runtime loads privately; scripts compile against
-         the fixture process instead of game assemblies. -->
+         the stand-in process instead of game assemblies. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.0.0"/>
   </ItemGroup>
 </Project>

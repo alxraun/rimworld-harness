@@ -3,30 +3,29 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
-namespace E2E;
+namespace Checks;
 
 // Builds the separate test installation that `rwh init --game-path` expects:
-// the fixture binary as the RimWorld entry point, Data/Core metadata, Version.txt
+// the stand-in binary as the RimWorld entry point, Data/Core metadata, Version.txt
 // and an Assembly-CSharp.dll placeholder (src/RWH/Workspace.cs Verify).
 public static class Install
 {
     public const string Version = "1.7.5041";
     public static string Executable => OperatingSystem.IsWindows() ? "RimWorld.exe" : "RimWorld";
 
-    public static string Build(string fixture, string dir, string version = Version)
+    public static string Build(string standIn, string dir, string version = Version)
     {
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
-        // The fixture is published non-single-file (Roslyn Scripting must reference the entry
-        // assembly by location), so the whole publish directory is the installation.
+        // The stand-in is published as a directory, so the whole publish directory is the installation.
         string exe = Path.Combine(dir, Executable);
         Directory.CreateDirectory(dir);
-        foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(fixture)!))
+        foreach (string file in Directory.EnumerateFiles(Path.GetDirectoryName(standIn)!))
             if (!file.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)) File.Copy(file, Path.Combine(dir, Path.GetFileName(file)), true);
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(exe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         Directory.CreateDirectory(Path.Combine(dir, "Data", "Core", "About"));
         File.WriteAllText(Path.Combine(dir, "Data", "Core", "About", "About.xml"),
             "<ModMetaData><name>Core</name><author>Ludeon Studios</author><packageId>ludeon.rimworld</packageId>" +
-            "<supportedVersions><li>1.7</li></supportedVersions><description>Fixture Core.</description></ModMetaData>");
+            "<supportedVersions><li>1.7</li></supportedVersions><description>Stand-in Core.</description></ModMetaData>");
         File.WriteAllText(Path.Combine(dir, "Version.txt"), version + " (Win64)" + Environment.NewLine);
         File.WriteAllText(Path.Combine(dir, "Assembly-CSharp.dll"), "");
         // A user mod in the original installation: init must not copy it (m-game-installation.copy).
@@ -72,19 +71,15 @@ public static class Stand
         return yaml;
     }
 
-    // The fixture opens no window. On Unix without DISPLAY and WAYLAND_DISPLAY (CI, agent sandboxes
-    // with no X socket) it runs -Headless; the default manifest is unchanged on a display, where the
-    // rendered sandbox path stays covered, as does isolation/display-refusal (rendered on purpose).
-    public static bool Headless => !OperatingSystem.IsWindows() &&
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) &&
-        string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+    // The stand-in never renders: its game arguments always include -Headless.
+    public static string[] HeadlessArgs => ["-Headless"];
 
     // Minimal valid manifest with optional sections; each section is a YAML fragment indented by the caller.
     public static string Yaml(string game = "", string mods = "", string profiles = "  default: []\n", string hooks = "",
         string timeouts = "", string runs = "", string extra = "")
     {
         var text = new StringBuilder();
-        if (game == "" && Headless) game = "  args: [-Headless]\n";
+        if (game == "") game = "  args: [-Headless]\n";
         if (game != "") text.Append("game:\n").Append(game);
         if (mods != "") text.Append("mods:\n").Append(mods);
         text.Append("profiles:\n").Append(profiles);
@@ -100,7 +95,7 @@ public static class Stand
         string dir = At(folder + "/About");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "About.xml"),
-            $"<ModMetaData><name>{id}</name><author>E2E</author><packageId>{id}</packageId><supportedVersions><li>1.7</li></supportedVersions>" +
+            $"<ModMetaData><name>{id}</name><author>Checks</author><packageId>{id}</packageId><supportedVersions><li>1.7</li></supportedVersions>" +
             (loadAfter == null ? "" : $"<loadAfter><li>{loadAfter}</li></loadAfter>") + "</ModMetaData>");
         return folder;
     }
@@ -122,7 +117,7 @@ public static class Stand
     public static string ShellEnvNames(string path) => Shell("env | cut -d= -f1 | sort > " + Q(path), "set > " + Q(path));
     public static string ShellFalse() => Shell("false", "ver > NUL & exit 1");
 
-    // Console.WriteLine in the game/fixture writes the OS newline; script output is not normalized.
+    // Console.WriteLine in the game/stand-in writes the OS newline; script output is not normalized.
     public static string Nl => Environment.NewLine;
 
     // A directory link for a game-writable staging name. Windows may deny symlink creation
@@ -210,7 +205,7 @@ public static class Stand
             if (last["ready"]?.GetValue<bool>() == true || last["run"] != null && last["busy"]?.GetValue<bool>() != true) break;
             await Task.Delay(150);
         }
-        Cli.Require(last["ready"]?.GetValue<bool>() == true, "status confirms readiness", "ready true", last);
+        Cli.Check(last["ready"]?.GetValue<bool>() == true, "status confirms readiness", "ready true", last);
         return last;
     }
 

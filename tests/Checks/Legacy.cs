@@ -1,5 +1,5 @@
 // parents: @.frostline/graph/m-help.xml
-namespace E2E;
+namespace Checks;
 
 // Byte-exact legacy references that previous RWH releases installed into
 // .agents/skills/rwh/references/ (parents comment stripped, version rendered). Used to verify that init retires unchanged

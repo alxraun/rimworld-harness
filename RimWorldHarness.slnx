@@ -3,7 +3,7 @@
   <Project Path="src/RWH/RWH.csproj" />
   <Project Path="src/RWHRuntime.Scripting/RWHRuntime.Scripting.csproj" />
   <Project Path="src/RWHRuntime/RWHRuntime.csproj" />
-  <Project Path="tests/E2E/E2E.csproj" />
-  <Project Path="tests/Fixture/Fixture.csproj" />
+  <Project Path="tests/Checks/Checks.csproj" />
+  <Project Path="tests/StandIn/StandIn.csproj" />
   <Project Path="tests/TestMod/TestMod.csproj" />
 </Solution>

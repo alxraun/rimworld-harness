@@ -5,21 +5,32 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
-namespace E2E;
+namespace Checks;
 
-public sealed record Scenario(string Name, char Group, string Verifies, Func<Task> Run, int TimeoutMs = 180_000, string[]? Statements = null);
+public sealed record ScenarioResult(string Name, string Requires, string Status, int Checks, string[] Failures, string? Error, string? Blocked, long DurationMs, string[] Output)
+{
+    public JsonObject ToJson(string[]? statements = null) => new()
+    {
+        ["name"] = Name, ["requires"] = Requires, ["status"] = Status, ["checks"] = Checks,
+        ["failures"] = new JsonArray(Failures.Select(f => (JsonNode)f).ToArray()), ["error"] = Error, ["blocked"] = Blocked,
+        ["durationMs"] = DurationMs,
+        ["statements"] = statements == null ? null : new JsonArray(statements.Select(s => (JsonNode)s).ToArray())
+    };
+}
 
-// Permanent E2E suite. The parent orchestrates; every scenario runs in a child
-// process so a crash or hang cannot take the suite down. The oracle is the Frostline
-// graph: Statements cites the node.statement ids each scenario verifies. See tests/README.md.
+// The suite. The parent orchestrates; every scenario runs in a child process so a crash
+// or hang cannot take the suite down. The oracle is the Frostline graph: each scenario
+// header cites the statements it verifies. See tests/README.md.
 public static class Program
 {
     // Evidence policy. A passing scenario leaves nothing behind (its lines are in the
     // console and results.json); any other outcome keeps logs, screenshots and the
-    // project minus the copied installs, which the fixture reproduces. Sessions are
-    // disposable: only the newest KeepSessions created by the runner are kept.
+    // project minus the copied installs. Sessions are disposable: only the newest
+    // KeepSessions created by the runner are kept.
     const int DefaultKeepSessions = 5;
     static readonly TimeSpan RotationGrace = TimeSpan.FromMinutes(15);
+    static string Root = "";
+
     public static async Task<int> Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -31,30 +42,33 @@ public static class Program
     static void Usage()
     {
         Console.WriteLine("""
-            E2E <rwh-binary> <fixture-binary> [selection...] [--game-path DIR] [--game-mode headless|nowindow|visible] [--session DIR] [--keep] [--keep-sessions N] [--list]
+            Checks <rwh-binary> <stand-in-binary> [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--list]
 
-            selection: scenario name, name prefix (run/), group letter A, B or C, or all (default: A B)
-              A  offline through the public CLI, no sandbox needed
-              B  sandboxed Runs with the fixture process instead of the game
-              C  real game (game/*, needs --game-path and --game-mode) and network sources (github, workshop, steam)
-              --game-mode  how game/* launch RimWorld: headless (default, no GPU or display needed), nowindow (-NoWindow), visible
-              --keep       retain everything, including passing scenarios and copied installs
-              --keep-sessions N   keep the N newest sessions in .work/e2e (default 5, 0 keeps all)
-            Exit codes: 0 all selected scenarios passed, 1 any failure (or skipped / not implemented), 3 only blocked scenarios remain.
+            selection: scenario name, name prefix (run/), a requirement (cli, sandbox, game, network) or all.
+                       A requirement selects every scenario whose most demanding requirement it is.
+                       Default: cli sandbox.
+                       cli      the rwh binary only
+                       sandbox  the product sandbox and the stand-in process (includes cli)
+                       game     a licensed RimWorld (needs --game-path), always -Headless (includes sandbox)
+                       network  GitHub Releases and SteamCMD with their authorization
+            --game-path DIR        installation for scenarios that require game
+            --session DIR          reuse DIR; default .work/checks/<timestamp>/
+            --keep                 retain everything, including passing scenarios and copied installs
+            --keep-sessions N      keep the N newest sessions in .work/checks (default 5, 0 keeps all)
+            --list                 inventory with requirements and verified statements
+            Exit codes: 0 all selected scenarios passed, 1 any failure or skip, 3 only blocked scenarios remain, 2 usage or inventory error.
             """);
     }
-
-    static string Root = "";
 
     // ------------------------------------------------------------------ parent
     static async Task<int> Parent(string[] args)
     {
         Root = Directory.GetCurrentDirectory();
         if (args.Length < 2 || args.Contains("--help") || args.Contains("-h")) { Usage(); return args.Length < 2 ? 2 : 0; }
-        string binary = Path.GetFullPath(args[0]), fixture = Path.GetFullPath(args[1]);
-        string? game = null, session = null, gameMode = "headless";
+        string binary = Path.GetFullPath(args[0]), standIn = Path.GetFullPath(args[1]);
+        string? game = null, session = null;
         string? sessionParent = null, sessionPrefix = null;
-        bool keep = false;
+        bool keep = false, list = false;
         int keepSessions = DefaultKeepSessions;
         var selection = new List<string>();
         for (int i = 2; i < args.Length; i++)
@@ -62,41 +76,69 @@ public static class Program
             switch (args[i])
             {
                 case "--game-path": game = Path.GetFullPath(args[++i]); break;
-                case "--game-mode":
-                    gameMode = args[++i];
-                    if (gameMode is not ("headless" or "nowindow" or "visible")) { Console.WriteLine($"unknown --game-mode {gameMode}"); return 2; }
-                    break;
                 case "--session": session = Path.GetFullPath(args[++i]); break;
                 case "--keep": keep = true; break;
+                case "--list": list = true; break;
                 case "--keep-sessions":
                     if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out keepSessions) || keepSessions < 0) { Console.WriteLine("--keep-sessions needs a non-negative number"); return 2; }
                     i++;
                     break;
-                case "--list":
-                    foreach (var s in Scenarios.All)
-                    {
-                        Console.WriteLine($"{s.Group}  {s.Name,-28} {s.Verifies}");
-                        if (s.Statements != null) Console.WriteLine($"{"",31}  statements: {string.Join(", ", s.Statements)}");
-                    }
-                    return 0;
                 default: selection.Add(args[i]); break;
             }
         }
         if (game != null && !Directory.Exists(game)) { Console.WriteLine($"game path not found: {game}"); return 2; }
         if (!File.Exists(binary)) { Console.WriteLine($"rwh binary not found: {binary}"); return 2; }
-        if (!File.Exists(fixture)) { Console.WriteLine($"fixture binary not found: {fixture}"); return 2; }
-        string version = Version(binary);
-        if (selection.Count == 0) selection.AddRange(["A", "B"]);
-        var chosen = Scenarios.All.Where(s => selection.Any(sel => Matches(s, sel))).ToArray();
-        var unknown = selection.Where(sel => !Scenarios.All.Any(s => Matches(s, sel))).ToArray();
+        if (!File.Exists(standIn)) { Console.WriteLine($"stand-in binary not found: {standIn}"); return 2; }
+        string? repository = Inventory.RepositoryRoot(Root);
+        if (repository == null) { Console.WriteLine($"no .frostline/graph found above {Root}"); return 2; }
+
+        List<Scenario> all;
+        try { all = Inventory.Load(Sources()); }
+        catch (InvalidDataException e) { Console.WriteLine("inventory error: " + e.Message); return 2; }
+        var known = Inventory.Statements(repository);
+        var unknownStatements = all.SelectMany(s => s.Verifies.Select(v => (s.Name, Id: v))).Where(x => !known.Contains(x.Id)).ToArray();
+        if (unknownStatements.Length > 0)
+        {
+            Console.WriteLine("scenarios cite statements that are not in .frostline/graph:");
+            foreach (var (name, id) in unknownStatements) Console.WriteLine($"  {name}: {id}");
+            return 2;
+        }
+
+        bool Has(Scenario s, string requirement) => s.Requires.Contains(requirement);
+        bool Available(Scenario s) => !Has(s, "game") || game != null;
+        // A requirement selects every scenario whose most demanding requirement it is:
+        // cli = the binary only, sandbox = stand-in runs, game = the real game, network = external services.
+        int Rank(string r) => Array.IndexOf(Inventory.Requirements, r);
+        bool Matches(Scenario s, string sel) =>
+            sel.Equals("all", StringComparison.OrdinalIgnoreCase) ||
+            sel.Equals(s.Name, StringComparison.OrdinalIgnoreCase) ||
+            s.Name.StartsWith(sel.EndsWith('/') ? sel : sel + "/", StringComparison.OrdinalIgnoreCase) ||
+            s.Requires.Contains(sel, StringComparer.OrdinalIgnoreCase) && s.Requires.All(r => Rank(r) <= Rank(sel));
+
+        if (list)
+        {
+            var shown = selection.Count == 0 ? all : all.Where(s => selection.Any(sel => Matches(s, sel))).ToList();
+            foreach (var s in shown)
+            {
+                Console.WriteLine($"{s.Stand,-16} {s.Name,-28} {(Available(s) ? "" : "(unavailable: --game-path) ")}{s.Summary}");
+                Console.WriteLine($"{"",47}verifies: {string.Join(", ", s.Verifies)}");
+            }
+            Console.WriteLine($"{shown.Count} scenarios ({all.Count} total); {known.Count} statements in the graph; {all.SelectMany(s => s.Verifies).Distinct().Count(id => known.Contains(id))} cited by at least one scenario");
+            return 0;
+        }
+
+        if (selection.Count == 0) selection.AddRange(["cli", "sandbox"]);
+        var chosen = all.Where(s => selection.Any(sel => Matches(s, sel))).ToArray();
+        var unknown = selection.Where(sel => !all.Any(s => Matches(s, sel))).ToArray();
         if (unknown.Length > 0) { Console.WriteLine("No scenario matches: " + string.Join(", ", unknown)); Usage(); return 2; }
 
         session ??= SessionDirectory(Root, out sessionParent, out sessionPrefix);
         Directory.CreateDirectory(session);
-        Console.WriteLine($"E2E session {session}");
+        string version = Version(binary);
+        Console.WriteLine($"Checks session {session}");
         Console.WriteLine($"rwh {binary} ({version})");
-        Console.WriteLine($"fixture {fixture}");
-        Console.WriteLine($"game {game ?? "(none)"} mode {gameMode}");
+        Console.WriteLine($"stand-in {standIn}");
+        Console.WriteLine($"game {game ?? "(none)"} (-Headless)");
         Console.WriteLine($"OS {Environment.OSVersion} {RuntimeInformation.OSArchitecture}, {RuntimeInformation.FrameworkDescription}");
         Console.WriteLine($"scenarios: {chosen.Length} ({string.Join(", ", chosen.Select(s => s.Name))})");
         Console.WriteLine($"evidence: {(keep ? "everything retained (--keep)" : $"kept for non-passing scenarios; newest {keepSessions} sessions")}");
@@ -107,8 +149,11 @@ public static class Program
             string dir = Path.Combine(session, scenario.Name.Replace('/', '_'));
             Directory.CreateDirectory(dir);
             Console.WriteLine();
-            Console.WriteLine($"==== {scenario.Name} ({scenario.Group}) — {scenario.Verifies}");
-            var result = await RunChild(binary, fixture, scenario, dir, game, gameMode);
+            Console.WriteLine($"==== {scenario.Name} [{scenario.Stand}] — {scenario.Summary}");
+            // A requirement the machine cannot meet is blocked, never passed or skipped silently.
+            ScenarioResult result = Available(scenario) ? await RunChild(binary, standIn, scenario, dir, game)
+                : new ScenarioResult(scenario.Name, scenario.Stand, "blocked", 0, [],
+                    "requires game: pass --game-path DIR with a licensed RimWorld installation", "no game installation on this host (--game-path DIR)", 0, []);
             results.Add(result);
             File.WriteAllText(Path.Combine(dir, "output.log"), string.Join('\n', result.Output));
             File.WriteAllText(Path.Combine(dir, "scenario.json"), result.ToJson().ToJsonString());
@@ -116,38 +161,42 @@ public static class Program
             Console.WriteLine($"==== {scenario.Name}: {result.Status.ToUpperInvariant()} checks={result.Checks} in {result.DurationMs} ms" +
                 (result.Error == null ? "" : $"\n     {result.Error}"));
             // Stands are disposable: keep the logs, screenshots and reports, drop the
-            // copied game/fixture installs so a session does not grow to gigabytes.
+            // copied game/stand-in installs so a session does not grow to gigabytes.
             if (!keep) Retain(dir, result.Status);
         }
-        if (!keep) Prune(Path.Combine(session, "_shared"));
 
         var summary = new JsonObject
         {
-            ["session"] = session, ["rwh"] = binary, ["rwhVersion"] = version, ["fixture"] = fixture,
+            ["session"] = session, ["rwh"] = binary, ["rwhVersion"] = version, ["standIn"] = standIn, ["game"] = game,
             ["os"] = Environment.OSVersion.ToString(), ["runtime"] = RuntimeInformation.FrameworkDescription,
-            ["game"] = game, ["gameMode"] = gameMode, ["startedAt"] = DateTimeOffset.UtcNow.ToString("O"),
-            ["results"] = new JsonArray(results.Select((r, i) => r.ToJson(chosen[i].Statements)).ToArray())
+            ["startedAt"] = DateTimeOffset.UtcNow.ToString("O"),
+            ["results"] = new JsonArray(results.Select((r, i) => r.ToJson(chosen[i].Verifies)).ToArray())
         };
         File.WriteAllText(Path.Combine(session, "results.json"), summary.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        File.WriteAllText(Path.Combine(session, "summary.md"), Summary(results, session, binary, version, game, gameMode));
+        File.WriteAllText(Path.Combine(session, "summary.md"), Summary(results, session, binary, version, game));
         // Only sessions the runner created by timestamp are rotated, never a --session
         // directory; a session still being written (another run in parallel) is spared.
         if (!keep && keepSessions > 0 && sessionParent != null) Rotate(sessionParent, sessionPrefix!, session, keepSessions);
 
         Console.WriteLine();
-        Console.WriteLine(Summary(results, session, binary, version, game, gameMode));
+        Console.WriteLine(Summary(results, session, binary, version, game));
         bool anyFailure = results.Any(r => r.Status is "failed" or "timeout" or "skipped" or "not-implemented");
         bool anyBlocked = results.Any(r => r.Status == "blocked");
         int code = anyFailure ? 1 : anyBlocked ? 3 : 0;
-        Console.WriteLine($"E2E exit {code}" + (anyBlocked && code == 3 ? " (sandbox-dependent scenarios blocked on this host)" : ""));
+        Console.WriteLine($"Checks exit {code}" + (anyBlocked && code == 3 ? " (scenarios blocked on this host: see blocked)" : ""));
         return code;
     }
 
-    static bool Matches(Scenario s, string selection) =>
-        selection.Equals("all", StringComparison.OrdinalIgnoreCase) ||
-        selection.Equals(s.Name, StringComparison.OrdinalIgnoreCase) ||
-        s.Name.StartsWith(selection.EndsWith("/") ? selection : selection + "/", StringComparison.OrdinalIgnoreCase) ||
-        (selection.Length == 1 && selection.Equals(s.Group.ToString(), StringComparison.OrdinalIgnoreCase));
+    static IEnumerable<(string File, string Text)> Sources()
+    {
+        var assembly = Assembly.GetEntryAssembly()!;
+        foreach (string name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("Source/", StringComparison.Ordinal)))
+        {
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            using var reader = new StreamReader(stream);
+            yield return (name["Source/".Length..], reader.ReadToEnd());
+        }
+    }
 
     static void Prune(string dir)
     {
@@ -160,7 +209,7 @@ public static class Program
     }
 
     // A passing scenario is ephemeral; any other outcome keeps its evidence pruned
-    // to what the fixture cannot reproduce: logs, screenshots, state and reports.
+    // to what the stand cannot reproduce: logs, screenshots, state and reports.
     static void Retain(string dir, string status)
     {
         if (status == "passed")
@@ -178,7 +227,7 @@ public static class Program
         parent = null; prefix = null;
         try
         {
-            string dir = Path.Combine(root, ".work", "e2e", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            string dir = Path.Combine(root, ".work", "checks", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
             Directory.CreateDirectory(dir);
             // Closed before deletion: Windows refuses to remove a file that is still open.
             using (var probe = new FileStream(Path.Combine(dir, ".write-probe"), FileMode.Create, FileAccess.Write, FileShare.None)) { }
@@ -188,10 +237,10 @@ public static class Program
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            prefix = "rwh-e2e-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            prefix = "rwh-checks-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
             string dir = Path.Combine(Path.GetTempPath(), prefix);
             Directory.CreateDirectory(dir);
-            parent = Path.GetTempPath(); prefix = "rwh-e2e-";
+            parent = Path.GetTempPath(); prefix = "rwh-checks-";
             return dir;
         }
     }
@@ -230,16 +279,15 @@ public static class Program
         return info.ProductVersion is { Length: > 0 } v ? v : "unknown";
     }
 
-    static async Task<ScenarioResult> RunChild(string binary, string fixture, Scenario scenario, string dir, string? game, string gameMode)
+    static async Task<ScenarioResult> RunChild(string binary, string standIn, Scenario scenario, string dir, string? game)
     {
         var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Root };
         if (Path.GetFileNameWithoutExtension(Environment.ProcessPath) is "dotnet" or "dotnet.exe")
             start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
-        start.ArgumentList.Add(binary); start.ArgumentList.Add(fixture); start.ArgumentList.Add("__scenario");
+        start.ArgumentList.Add(binary); start.ArgumentList.Add(standIn); start.ArgumentList.Add("__scenario");
         start.ArgumentList.Add(scenario.Name); start.ArgumentList.Add(dir);
         if (game != null) start.ArgumentList.Add(game);
-        start.Environment["E2E_ROOT"] = Root;
-        start.Environment["E2E_GAME_MODE"] = gameMode;
+        start.Environment["CHECKS_ROOT"] = Root;
         var sw = Stopwatch.StartNew();
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
@@ -257,38 +305,43 @@ public static class Program
         string err = await Task.WhenAny(stderr, Task.Delay(2000)) == stderr ? await stderr : "";
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
         JsonObject? json = null;
-        string? last = lines.LastOrDefault(l => l.StartsWith("E2E-RESULT ", StringComparison.Ordinal));
+        string? last = lines.LastOrDefault(l => l.StartsWith("Checks-Result ", StringComparison.Ordinal));
         if (last != null)
         {
-            try { json = JsonNode.Parse(last["E2E-RESULT ".Length..])?.AsObject(); } catch (System.Text.Json.JsonException) { }
+            try { json = JsonNode.Parse(last["Checks-Result ".Length..])?.AsObject(); } catch (System.Text.Json.JsonException) { }
             lines.Remove(last);
         }
         if (json != null)
-            return new ScenarioResult(scenario.Name, scenario.Group, (string)json["status"]!, json["checks"]?.GetValue<int>() ?? 0,
+            return new ScenarioResult(scenario.Name, scenario.Stand, (string)json["status"]!, json["checks"]?.GetValue<int>() ?? 0,
                 json["failures"]?.AsArray().Select(f => (string?)f ?? "").ToArray() ?? [], json["error"]?.GetValue<string>(),
                 json["blocked"]?.GetValue<string>(), sw.ElapsedMilliseconds, lines.ToArray());
         // No result line: the scenario crashed or hung. Report the raw output honestly.
         if (err.Length > 0) lines.Add("stderr: " + err.TrimEnd());
-        return new ScenarioResult(scenario.Name, scenario.Group, status == "timeout" ? "timeout" : "failed", 0, [],
-            status == "timeout" ? $"scenario exceeded {scenario.TimeoutMs} ms and was killed (exit {process.ExitCode})" : $"scenario process exited with {process.ExitCode} without E2E-RESULT",
+        return new ScenarioResult(scenario.Name, scenario.Stand, status == "timeout" ? "timeout" : "failed", 0, [],
+            status == "timeout" ? $"scenario exceeded {scenario.TimeoutMs} ms and was killed (exit {process.ExitCode})" : $"scenario process exited with {process.ExitCode} without Checks-Result",
             null, sw.ElapsedMilliseconds, lines.ToArray());
     }
 
-    static string Summary(List<ScenarioResult> results, string session, string binary, string version, string? game, string gameMode)
+    static string Summary(List<ScenarioResult> results, string session, string binary, string version, string? game)
     {
         var text = new StringBuilder();
-        text.AppendLine("# E2E summary");
+        text.AppendLine("# Checks summary");
         text.AppendLine($"- session: {session}");
         text.AppendLine($"- rwh: {binary} ({version})");
-        text.AppendLine($"- game path for group C: {game ?? "(none)"}; game mode: {gameMode}");
+        text.AppendLine($"- game path: {game ?? "(none)"}");
         text.AppendLine($"- OS: {Environment.OSVersion}, {RuntimeInformation.FrameworkDescription}");
         text.AppendLine();
-        text.AppendLine("| scenario | group | status | checks | ms | note |");
+        text.AppendLine("| scenario | requires | status | checks | ms | note |");
         text.AppendLine("|---|---|---|---|---|---|");
         foreach (var r in results)
-            text.AppendLine($"| {r.Name} | {r.Group} | {r.Status} | {r.Checks} | {r.DurationMs} | {(r.Error ?? r.Blocked ?? "").Replace("|", "\\|")} |");
+            text.AppendLine($"| {r.Name} | {r.Requires} | {r.Status} | {r.Checks} | {r.DurationMs} | {(r.Error ?? r.Blocked ?? "").Replace("|", "\\|")} |");
         text.AppendLine();
-        foreach (var g in "ABC") text.AppendLine($"- {g}: {results.Count(r => r.Group == g && r.Status == "passed")} passed, {results.Count(r => r.Group == g && r.Status == "failed")} failed, {results.Count(r => r.Group == g && r.Status == "timeout")} timeout, {results.Count(r => r.Group == g && r.Status == "blocked")} blocked, {results.Count(r => r.Group == g && r.Status == "skipped")} skipped, {results.Count(r => r.Group == g && r.Status == "not-implemented")} not implemented");
+        foreach (string requirement in Inventory.Requirements)
+        {
+            var group = results.Where(r => r.Requires.Contains(requirement)).ToArray();
+            if (group.Length == 0) continue;
+            text.AppendLine($"- {requirement}: {group.Count(r => r.Status == "passed")} passed, {group.Count(r => r.Status == "failed")} failed, {group.Count(r => r.Status == "timeout")} timeout, {group.Count(r => r.Status == "blocked")} blocked, {group.Count(r => r.Status == "skipped")} skipped, {group.Count(r => r.Status == "not-implemented")} not implemented");
+        }
         var evidence = results.Where(r => r.Status != "passed").ToList();
         if (evidence.Count > 0)
         {
@@ -313,24 +366,25 @@ public static class Program
         public override void WriteLine() => inner.WriteLine();
     }
 
-    static async Task<int> Child(string binary, string fixture, string name, string dir, string? game)
+    static async Task<int> Child(string binary, string standIn, string name, string dir, string? game)
     {
-        string root = Environment.GetEnvironmentVariable("E2E_ROOT") ?? Directory.GetCurrentDirectory();
-        var scenario = Scenarios.All.FirstOrDefault(s => s.Name == name) ?? throw new ArgumentException($"Unknown scenario {name}");
+        string root = Environment.GetEnvironmentVariable("CHECKS_ROOT") ?? Directory.GetCurrentDirectory();
+        var scenario = Inventory.Load(Sources()).FirstOrDefault(s => s.Name == name) ?? throw new ArgumentException($"Unknown scenario {name}");
         string project = Path.Combine(dir, "project"), install = Path.Combine(dir, "install");
         Cli.Configure(root, binary, project, install, dir);
         Cli.GamePath = game;
         Directory.SetCurrentDirectory(project);
         Console.SetOut(new Tee(Console.Out));
-        Console.WriteLine($"scenario {name}: {scenario.Verifies}");
+        Console.WriteLine($"scenario {name} [{scenario.Stand}]: {scenario.Summary}");
         var sw = Stopwatch.StartNew();
         string status; string? error = null;
         Cli.Reset();
         try
         {
-            if (name.StartsWith("game/") && game == null) throw new NotSupportedException("game/* scenarios need a real RimWorld installation (--game-path DIR)");
-            if (scenario.Group != 'C' || name is "github" or "workshop" or "steam") Install.Build(fixture, install);
-            await scenario.Run();
+            // Every stand except the game is built from the stand-in process; the game
+            // stand is initialized by the scenario itself from --game-path.
+            if (!scenario.Requires.Contains("game")) Install.Build(standIn, install);
+            await (Task)scenario.Method.Invoke(null, null)!;
             status = Cli.Failures.Count > 0 ? "failed" : Cli.Skipped ? "skipped" : "passed";
             if (status == "passed" && Cli.Checks == 0) { status = "failed"; error = "scenario recorded no checks"; }
         }
@@ -351,19 +405,8 @@ public static class Program
             ["durationMs"] = sw.ElapsedMilliseconds
         };
         Console.Out.Flush();
-        await Console.Out.WriteLineAsync("E2E-RESULT " + result.ToJsonString());
+        await Console.Out.WriteLineAsync("Checks-Result " + result.ToJsonString());
         await Console.Out.FlushAsync();
         return 0;
     }
-}
-
-public sealed record ScenarioResult(string Name, char Group, string Status, int Checks, string[] Failures, string? Error, string? Blocked, long DurationMs, string[] Output)
-{
-    public JsonObject ToJson(string[]? statements = null) => new()
-    {
-        ["name"] = Name, ["group"] = Group.ToString(), ["status"] = Status, ["checks"] = Checks,
-        ["failures"] = new JsonArray(Failures.Select(f => (JsonNode)f).ToArray()), ["error"] = Error, ["blocked"] = Blocked,
-        ["durationMs"] = DurationMs,
-        ["statements"] = statements == null ? null : new JsonArray(statements.Select(s => (JsonNode)s).ToArray())
-    };
 }

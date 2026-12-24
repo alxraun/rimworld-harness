@@ -1,0 +1,26 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<m-checks>
+  <purpose>Verify the Frostline statements through the public CLI and files on disk.</purpose>
+  <statements>
+    <oracle>Each scenario cites the statements it verifies by FQID in the comment header above its method. The header is the inventory and the runner refuses to start when a cited statement is not in the graph. No scenario registry.</oracle>
+    <scenario>One scenario is one hypothesis: a named set of checks on one stand, independently runnable in any order with its own setup and cleanup. A failed check stops the scenario; a block of independent checks records all of them before stopping.</scenario>
+    <verdict>One suite, one verdict. passed requires at least one executed check. failed, timeout, skipped and blocked inside the selection are failures and their statements are unverified. Exit 0 all passed, 1 any failure or skip, 3 only blocked, 2 usage or inventory error.</verdict>
+    <requires>Each scenario declares what the machine must provide: cli (the rwh binary), sandbox (the product sandbox and the stand-in process), game (a licensed RimWorld through --game-path) and network (GitHub Releases and SteamCMD with authorization). A requirement selects every scenario whose most demanding requirement it is; the default selection is cli sandbox. An unmet requirement is blocked, never skipped silently.</requires>
+    <stands>A stand is the scenario's own directory: a fresh project initialized by the public init from a plain copy of the stand-in installation or the real game, deleted after the scenario.</stands>
+    <testing>Use portable public checks and exploratory checks only. No unit, integration layer, agent evals, coverage or count threshold, and no test switches in the product. Automate specific observations including known log markers, never general log analysis.</testing>
+    <fixtures>Use a separate installation with a minimal stand-in process controlling timing, exit, arguments, IPC and permissions, without game logic or script execution. Require actual RimWorld 1.7, started -Headless, for game and Runtime checks. Rendering, input and screenshots are verified manually outside tests.</fixtures>
+    <host>Tests know nothing about the host: no VM, SSH, display server or session setup. They run natively on the OS where they are built.</host>
+    <isolation-tests>We verify the agreed boundaries with safe control files. A minimal process checks permitted and forbidden operations. Through exec we repeat key checks in the real game. Network checks are performed separately. When the sandbox is unavailable, the launch must fail without starting an unprotected game.</isolation-tests>
+    <regressions>Below is the list of checks for selection by the nature of the change. In the permanent set we keep the main user scenarios, critical data-preservation guarantees and reproducible regressions. Rare failure combinations, visual comparisons, physical input and OS-specific diagnostics may be investigated ad hoc.</regressions>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Checks.Program.Parent` -> `Checks.Inventory.Load` -> `Checks.Program.RunChild` -> `Checks.Program.Child` -> `Scenarios.<Scenario>`
+* `Checks.Inventory.Load` -> `Checks.Inventory.Statements` => `.frostline/graph/*.xml`
+* `Checks.Program.Matches` -> `Scenario.Requires` == `cli` | `sandbox` | `game` | `network`
+* `Checks.Program.Child` -> `Checks.Cli.Raw` -> `rwh` | `Checks.Game.Mount` -> `rwh init --game-path`
+* `Checks.Install.Build` -> `tests/StandIn` -> `RimWorld`
+* `Checks.Cli.Check` => `passed` | `CheckException` => `failed` | `BlockedException` => `blocked`
+* `Checks.Program.Retain` -> `.work/checks/<session>/` -> `results.json` + `summary.md`]]>
+  </codemap>
+</m-checks>

@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace E2E;
+namespace Checks;
 
 // Group A: offline scenarios that need no sandbox. Every expectation comes from the
 // Frostline statements cited in Scenarios.cs (m-commands, m-output, m-configuration,
@@ -30,6 +30,10 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- help
+    // scenario: help/root
+// summary: self-contained --help for every command, JSON/plain, offline usage
+// requires: cli sandbox
+// verifies: m-help.topics, m-help.parity, m-commands.options
     public static async Task Help()
     {
         string[] expected = ["init", "run", "stop", "status", "exec", "update-mods", "reset", "clean"];
@@ -125,6 +129,10 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- exit codes
+    // scenario: cli/exit-codes
+// summary: 0/1/2/130 exit codes, INVALID_ARGUMENT syntax errors, PROJECT_NOT_FOUND, Ctrl+C INTERRUPTED
+// requires: cli sandbox
+// verifies: m-output.exit, m-output.exit-check, m-output.project-errors
     public static async Task ExitCodes()
     {
         // 2 INVALID_ARGUMENT: syntax, unknown commands and options, incompatible inputs (07.28).
@@ -163,13 +171,17 @@ public static partial class Scenarios
         Cli.Check(plain2.Code == 2 && plain2.Stdout.Length == 0 && plain2.Stderr.Contains("INVALID_ARGUMENT", StringComparison.Ordinal), "plain INVALID_ARGUMENT exits 2", "exit 2", plain2);
 
         // 130 INTERRUPTED needs a live stand (exec checks for a live game before reading stdin), so
-        // Ctrl+C is verified with the fixture in run/interrupt (group B).
-        await Cli.InitFixture();
+        // Ctrl+C is verified with the stand-in in run/interrupt (group B).
+        await Cli.InitStand();
         await Cli.Fail("RUNTIME_UNAVAILABLE", "exec", "#load \"missing.csx\"");
         Cli.Note("130 INTERRUPTED (Ctrl+C) is verified in run/interrupt; exec without redirected stdin is verified in exec/arguments when the runner has terminal stdin");
     }
 
     // -------------------------------------------------------------------------------- plain output
+    // scenario: cli/plain-output
+// summary: plain command summaries, stderr diagnostics and --verbose progress
+// requires: cli sandbox
+// verifies: s-cli.feedback, m-output.exit-check
     public static async Task PlainOutput()
     {
         var verboseInit = await Cli.Plain("-v", "init", "--game-path", Cli.Install);
@@ -199,10 +211,14 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- init: new project and repeat init
+    // scenario: init/new-project
+// summary: init on a clean project, repeat init keeps user data, root mod registration
+// requires: cli sandbox
+// verifies: p-rwh.new-project, m-project.creation, m-project.repeat, m-skill.files, m-game-installation.copy
     public static async Task InitNewProject()
     {
         string otherSkill = Stand.Write(".agents/skills/other/SKILL.md", "other skill\n");
-        var initial = await Cli.InitFixture();
+        var initial = await Cli.InitStand();
         Cli.Equal("local", (string?)initial["source"], "init reports the local source");
         Cli.Equal(Install.Version, (string?)initial["version"], "init reports the actual version");
         Cli.Equal(".rwh/game/RimWorld/", (string?)initial["game"], "init reports the game directory");
@@ -232,7 +248,7 @@ public static partial class Scenarios
         Stand.Manifest(custom);
         Stand.Write(".rwh/game/AppData/Config/user.xml", "<x/>");
         Stand.Write("notes.txt", "keep");
-        var again = await Cli.InitFixture();
+        var again = await Cli.InitStand();
         Cli.Check(again["changed"] is JsonArray { Count: 0 }, "repeat init reports no changes", "changed: []", again);
         Cli.Equal(custom, Stand.Text("rwh.yaml"), "repeat init never rewrites the manifest");
         Cli.Check(Stand.Text(".gitignore").Split('\n', StringSplitOptions.RemoveEmptyEntries).Count(l => l.Trim() == ".rwh/") == 1, "repeat init does not duplicate the .gitignore entry");
@@ -259,14 +275,14 @@ public static partial class Scenarios
         Stand.Write(skill + "references/scripting.md", Legacy.Files["scripting"]);
         Stand.Write(skill + "references/computer-use.md", Legacy.Files["computer-use"].Replace("1.0.0", "9.9.9"));
         Stand.Write(skill + "references/profiling.md", Legacy.Files["profiling"] + "\nedited by the user\n");
-        await Cli.InitFixture();
+        await Cli.InitStand();
         foreach (string old in new[] { "scripting", "computer-use" })
             Cli.Check(!Stand.Exists(skill + $"references/{old}.md"), $"init retires the unchanged legacy {old}.md (any installed version)");
         Cli.Check(Stand.Exists(skill + "references/profiling.md") && Stand.Text(skill + "references/profiling.md").EndsWith("edited by the user\n"),
             "an edited legacy reference is kept untouched");
         foreach (string old in new[] { "scripting", "computer-use" })
             Cli.Check(!Stand.Exists(skill + $"references/{old}.md"), $"no obsolete {old} reference");
-        await Cli.InitFixture();
+        await Cli.InitStand();
         foreach (string old in new[] { "scripting", "computer-use" })
             Cli.Check(!Stand.Exists(skill + $"references/{old}.md"), $"repeat init stays clean (no duplicates, no resurrected legacy files)");
         Cli.Check(Stand.Text(skill + "references/profiling.md").EndsWith("edited by the user\n"), "repeat init still keeps the edited legacy reference");
@@ -291,6 +307,10 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- init: game source, version and saved choice
+    // scenario: init/source
+// summary: version validation, saved source vs ENV vs explicit --game-path, no implicit switch
+// requires: cli sandbox
+// verifies: m-game-installation.choice, m-game-installation.priority, m-game-installation.validate
     public static async Task InitSource()
     {
         string exe = Path.Combine(Cli.Install, Install.Executable);
@@ -318,8 +338,8 @@ public static partial class Scenarios
 
         // Optional exact prefix: "1.7" accepts 1.7.5041, "1.7.5042" does not.
         Stand.Manifest("game:\n  version: \"1.7\"\nprofiles:\n  default: []\n");
-        var ok = await Cli.InitFixture();
-        Cli.Check((string?)ok["version"] == Install.Version, "game.version prefix 1.7 accepts the fixture", Install.Version, ok);
+        var ok = await Cli.InitStand();
+        Cli.Check((string?)ok["version"] == Install.Version, "game.version prefix 1.7 accepts the stand-in", Install.Version, ok);
         Stand.Manifest("game:\n  version: \"1.7.5042\"\nprofiles:\n  default: []\n");
         await Cli.Fail("GAME_VERSION_MISMATCH", "init", "--game-path", Cli.Install);
         Stand.Manifest("profiles:\n  default: []\n");
@@ -361,9 +381,13 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- manifest validation
+    // scenario: manifest/invalid
+// summary: aggregated YAML diagnostics, ranges, --config replacement, status/stop with broken YAML
+// requires: cli sandbox
+// verifies: m-configuration.validation, m-configuration.schema, m-configuration.limits, m-configuration.replacement, m-commands.control
     public static async Task ManifestInvalid()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Manifest("""
             unknownRoot: 1
             game:
@@ -456,9 +480,13 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- selection and reserved arguments before a Run exists
+    // scenario: manifest/selection
+// summary: profile/mod/argument conflicts refused before any Run exists
+// requires: cli sandbox
+// verifies: m-mod-resolution.verify-resolution, m-mod-resolution.overrides, m-configuration.overrides
     public static async Task ManifestSelection()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.LocalMod("author.local", "mods/local");
         Stand.Manifest(Stand.Yaml(mods: "  author.local:\n    path: mods/local\n", profiles: "  default: [author.local]\n  testing: []\n"));
         await Cli.Fail("PROFILE_NOT_FOUND", "run", "--profile", "nope");
@@ -490,9 +518,13 @@ public static partial class Scenarios
         ["selection"] = new JsonObject { ["profile"] = "default", ["with"] = new JsonArray(), ["without"] = new JsonArray() }
     };
 
+    // scenario: maintenance/confirm
+// summary: reset/clean confirmation, targets, busy stand STAND_BUSY, what is kept or removed
+// requires: cli sandbox
+// verifies: m-commands.noninteractive, s-workspace.maintenance, s-workspace.preservation
     public static async Task MaintenanceConfirm()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string manifest = Stand.Text("rwh.yaml");
         Stand.Write(".rwh/game/AppData/Temp/keep.txt", "temp");
         Stand.Write(".rwh/game/AppData/Config/user.xml", "<x/>");
@@ -538,7 +570,7 @@ public static partial class Scenarios
         Cli.Check((string?)idle["state"] == "idle" && idle["run"] == null, "status after clean is idle", "idle", idle);
 
         // Busy stand: checked before confirmation; --yes does not bypass it.
-        await Cli.InitFixture();
+        await Cli.InitStand();
         Stand.Write(".rwh/state/run.json", BusySnapshot(7).ToJsonString());
         using (var held = new FileStream(Stand.At(".rwh/state/run.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
@@ -580,9 +612,13 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- run.json snapshot integrity
+    // scenario: state/corrupt-snapshot
+// summary: corrupt run.json is IO_ERROR, never idle; interrupted writes
+// requires: cli sandbox
+// verifies: m-run-state.snapshot, m-run-state.atomic
     public static async Task StateSnapshot()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         var idle = await Cli.Raw(true, "", null, "status");
         Cli.Check(idle.Code == 0, "status before any Run succeeds", idle);
 
@@ -624,9 +660,13 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- status / stop / exec without any Run
+    // scenario: status/idle
+// summary: status/stop/exec/update-mods without any Run
+// requires: cli sandbox
+// verifies: m-output.status, m-output.stop, m-output.maintenance, m-commands.control
     public static async Task StatusIdle()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         var status = await Cli.Call("status");
         foreach (var (field, expected) in new[] { ("run", "null"), ("state", "\"idle\""), ("busy", "false"), ("ready", "false"), ("startedAt", "null"), ("exitCode", "null"), ("log", "null"), ("responsive", "null"), ("execState", "null") })
             Cli.Equal(expected, status[field]?.ToJsonString() ?? "null", $"idle status {field}");
@@ -651,9 +691,13 @@ public static partial class Scenarios
     }
 
     // -------------------------------------------------------------------------------- exec argument validation
+    // scenario: exec/arguments
+    // summary: exec source and --timeout validation
+    // requires: cli sandbox
+    // verifies: m-commands.exec, m-configuration.limits, m-script-sources.paths
     public static async Task ExecArguments()
     {
-        await Cli.InitFixture();
+        await Cli.InitStand();
         await Cli.Fail("INVALID_ARGUMENT", "exec", "Console.WriteLine(1);", "Console.WriteLine(2);");
         await Cli.Fail("INVALID_ARGUMENT", "exec", "--file", "a.csx", "Console.WriteLine(1);");
         await Cli.Fail("INVALID_ARGUMENT", "exec", "--timeout");

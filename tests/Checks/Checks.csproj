@@ -6,4 +6,8 @@
     <RollForward>Major</RollForward>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
+  <!-- The sources are embedded so the runner can read scenario headers from wherever it runs. -->
+  <ItemGroup>
+    <EmbeddedResource Include="*.cs" LogicalName="Source/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

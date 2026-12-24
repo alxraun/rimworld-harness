@@ -6,9 +6,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-namespace E2E;
+namespace Checks;
 
-// Permanent network E2E against real GitHub Releases, Steam Workshop and SteamCMD.
+// Network checks against real GitHub Releases, Steam Workshop and SteamCMD.
 // No mocks: every check talks to the public service and inspects the stand on disk.
 // See tests/README.md for the environment that selects the sources.
 public static class External
@@ -35,7 +35,7 @@ public static class External
     }
     static void Skip(string reason)
     {
-        Cli.Require(File.Exists(Path.Combine(Cli.Root, "tests", "README.md")), "tests/README.md documents external runs");
+        Cli.Check(File.Exists(Path.Combine(Cli.Root, "tests", "README.md")), "tests/README.md documents external runs");
         Console.WriteLine($"SKIP {reason} (tests/README.md)");
     }
     static string Manifest(string mods) => "profiles:\n  default: []\nmods:\n" + mods;
@@ -50,7 +50,7 @@ public static class External
     static string PackageId(string id) => About(id).Element("packageId")!.Value.Trim();
     static JsonObject Entry(string id) => JsonNode.Parse(Text(".rwh/state/mods.json"))!.AsObject()["packages"]![id]!.AsObject();
     static bool Stored(string id) => Directory.Exists(At($".rwh/mods/{id}"));
-    static void NoLeftovers() => Cli.Require(!Directory.Exists(At(".rwh/state/mod-stage")) &&
+    static void NoLeftovers() => Cli.Check(!Directory.Exists(At(".rwh/state/mod-stage")) &&
         !Directory.Exists(At(".rwh/state/mod-backup")) && !File.Exists(At(".rwh/state/mod-publish.json")) &&
         !Directory.Exists(At(".rwh/game/Incoming")) && !Directory.Exists(At(".rwh/game/Previous")),
         "temporary stage, backup and journal directories are removed");
@@ -67,18 +67,18 @@ public static class External
             files++;
             string text = Encoding.Latin1.GetString(File.ReadAllBytes(path));
             foreach (string needle in needles)
-                Cli.Require(!text.Contains(needle, StringComparison.Ordinal), $"secret leaked into {path}");
+                Cli.Check(!text.Contains(needle, StringComparison.Ordinal), $"secret leaked into {path}");
         }
         foreach (string response in Seen)
             foreach (string needle in needles)
-                Cli.Require(!response.Contains(needle, StringComparison.Ordinal), $"secret leaked into CLI output: {response}");
-        Cli.Require(files > 0, "stand files exist to scan for secrets");
+                Cli.Check(!response.Contains(needle, StringComparison.Ordinal), $"secret leaked into CLI output: {response}");
+        Cli.Check(files > 0, "stand files exist to scan for secrets");
     }
 
     static string? SteamCmd()
     {
         string name = OperatingSystem.IsWindows() ? "steamcmd.exe" : "steamcmd";
-        string?[] candidates = [Opt("RWH_E2E_STEAMCMD"), Opt("RWH_STEAMCMD_PATH"),
+        string?[] candidates = [Opt("RWH_CHECKS_STEAMCMD"), Opt("RWH_STEAMCMD_PATH"),
             ..(Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Select(d => Path.Combine(d, name))];
         return candidates.Where(p => p != null && File.Exists(p)).Select(p => Path.GetFullPath(p!)).FirstOrDefault();
     }
@@ -95,15 +95,15 @@ public static class External
     // false packageId, missing and ambiguous assets, offline reuse, update-mods.
     static async Task Github()
     {
-        string repo = Env("RWH_E2E_GITHUB_REPO", "edbmods/EdBPrepareCarefully");
-        string tag = Env("RWH_E2E_GITHUB_TAG", "v1.6.2");
-        string id = Env("RWH_E2E_GITHUB_ID", "EdB.PrepareCarefully");
-        string oldTag = Env("RWH_E2E_GITHUB_OLD_TAG", "v1.6.1");
-        string? asset = Opt("RWH_E2E_GITHUB_ASSET");
-        string? sha = Opt("RWH_E2E_GITHUB_SHA256");
-        var ambiguous = Env("RWH_E2E_GITHUB_AMBIGUOUS", "pardeike/Harmony@v2.4.3").Split('@', 2);
+        string repo = Env("RWH_CHECKS_GITHUB_REPO", "edbmods/EdBPrepareCarefully");
+        string tag = Env("RWH_CHECKS_GITHUB_TAG", "v1.6.2");
+        string id = Env("RWH_CHECKS_GITHUB_ID", "EdB.PrepareCarefully");
+        string oldTag = Env("RWH_CHECKS_GITHUB_OLD_TAG", "v1.6.1");
+        string? asset = Opt("RWH_CHECKS_GITHUB_ASSET");
+        string? sha = Opt("RWH_CHECKS_GITHUB_SHA256");
+        var ambiguous = Env("RWH_CHECKS_GITHUB_AMBIGUOUS", "pardeike/Harmony@v2.4.3").Split('@', 2);
         string fake = id + ".fake";
-        await Cli.InitFixture();
+        await Cli.InitStand();
 
         string Source(string version, string? name = null, string? sum = null) =>
             $"    github: {repo}\n    version: {Q(version)}\n" + (name == null ? "" : $"    asset: {name}\n") +
@@ -112,34 +112,34 @@ public static class External
         // 1. Pinned tag, single supported archive selected automatically.
         string main = Write("external-main.yaml", Manifest($"  {id}:\n" + Source(tag, asset, sha)));
         JsonObject init = Call("--config", main, "init");
-        Cli.Require((string?)init["dependencies"] == ".rwh/mods/" && (string?)init["game"] == ".rwh/game/RimWorld/",
+        Cli.Check((string?)init["dependencies"] == ".rwh/mods/" && (string?)init["game"] == ".rwh/game/RimWorld/",
             $"init reports stand paths: {init}");
-        Cli.Require(Stored(id) && string.Equals(PackageId(id), id, StringComparison.OrdinalIgnoreCase),
+        Cli.Check(Stored(id) && string.Equals(PackageId(id), id, StringComparison.OrdinalIgnoreCase),
             $"{id} is stored with matching About/About.xml");
         var entry = Entry(id);
         string storedAsset = (string)entry["asset"]!;
         string storedSha = (string)entry["sha256"]!;
-        Cli.Require(string.Equals((string?)entry["github"], repo, StringComparison.OrdinalIgnoreCase) &&
+        Cli.Check(string.Equals((string?)entry["github"], repo, StringComparison.OrdinalIgnoreCase) &&
             (string?)entry["version"] == tag && Regex.IsMatch(storedSha, "^[0-9a-f]{64}$") &&
             (asset == null || asset == storedAsset) && entry["files"]!["About/About.xml"] != null,
             $"index records source, tag, asset and digest: {entry}");
         if (repo == "edbmods/EdBPrepareCarefully")
-            Cli.Require(File.Exists(At($".rwh/mods/{id}/1.6/Assemblies/EdBPrepareCarefully.dll")), "archive content is extracted at the mod root");
+            Cli.Check(File.Exists(At($".rwh/mods/{id}/1.6/Assemblies/EdBPrepareCarefully.dll")), "archive content is extracted at the mod root");
         string config = At(".rwh/game/AppData/Config/ModsConfig.xml");
-        Cli.Require(!Directory.Exists(At($".rwh/game/RimWorld/Mods/{id}")) &&
+        Cli.Check(!Directory.Exists(At($".rwh/game/RimWorld/Mods/{id}")) &&
             (!File.Exists(config) || !File.ReadAllText(config).Contains(id, StringComparison.OrdinalIgnoreCase)),
             "prepared dependency is neither synced nor activated by init");
         NoLeftovers();
         // Independent integrity check against the real asset.
-        using var http = new HttpClient { DefaultRequestHeaders = { { "User-Agent", "RimWorldHarness-E2E" } } };
+        using var http = new HttpClient { DefaultRequestHeaders = { { "User-Agent", "RimWorldHarness-Checks" } } };
         using var release = JsonDocument.Parse(await http.GetStringAsync($"https://api.github.com/repos/{repo}/releases/tags/{Uri.EscapeDataString(tag)}"));
         var assets = release.RootElement.GetProperty("assets").EnumerateArray()
             .Where(a => Regex.IsMatch(a.GetProperty("name").GetString()!, @"\.(zip|tar\.gz|tgz)$", RegexOptions.IgnoreCase)).ToArray();
         var chosen = assets.Single(a => a.GetProperty("name").GetString() == storedAsset);
         byte[] bytes = await http.GetByteArrayAsync(chosen.GetProperty("browser_download_url").GetString());
         string actual = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        Cli.Require(actual == storedSha, $"stored digest equals the downloaded archive digest {actual}");
-        if (chosen.TryGetProperty("digest", out var digest)) Cli.Require(digest.GetString() == "sha256:" + actual, "GitHub digest agrees");
+        Cli.Check(actual == storedSha, $"stored digest equals the downloaded archive digest {actual}");
+        if (chosen.TryGetProperty("digest", out var digest)) Cli.Check(digest.GetString() == "sha256:" + actual, "GitHub digest agrees");
 
         // 2. Repeat init reuses the copy without a single request. A dead proxy proves it:
         //    the same command fails for anything that would need the network.
@@ -150,40 +150,40 @@ public static class External
         try
         {
             JsonObject again = Call("--config", main, "init");
-            Cli.Require(again["changed"] is JsonArray { Count: 0 } && Text(".rwh/state/mods.json") == before &&
+            Cli.Check(again["changed"] is JsonArray { Count: 0 } && Text(".rwh/state/mods.json") == before &&
                 File.GetLastWriteTimeUtc(At(".rwh/state/mods.json")) == written, $"unchanged stand: {again}");
             Fail("SOURCE_UNAVAILABLE", "--config", Write("external-fake.yaml", Manifest($"  {fake}:\n" + Source(tag))), "init");
-            Cli.Require(!Stored(fake) && Stored(id), "failed download publishes nothing and keeps the existing copy");
+            Cli.Check(!Stored(fake) && Stored(id), "failed download publishes nothing and keeps the existing copy");
         }
         finally { Restore(saved); }
 
         // 3. Explicit asset and digest match the saved choice; a wrong expected digest fails and keeps the copy.
         Call("--config", Write("external-pinned.yaml", Manifest($"  {id}:\n" + Source(tag, storedAsset, storedSha))), "init");
-        Cli.Require(Text(".rwh/state/mods.json") == before, "explicit matching asset and digest reuse the copy");
+        Cli.Check(Text(".rwh/state/mods.json") == before, "explicit matching asset and digest reuse the copy");
         string wrong = (storedSha[0] == '0' ? "1" : "0") + storedSha[1..];
         Fail("CHECKSUM_MISMATCH", "--config", Write("external-wrong.yaml", Manifest($"  {id}:\n" + Source(tag, storedAsset, wrong))), "init");
-        Cli.Require(Stored(id) && Text(".rwh/state/mods.json") == before, "checksum mismatch keeps the previous copy and index");
+        Cli.Check(Stored(id) && Text(".rwh/state/mods.json") == before, "checksum mismatch keeps the previous copy and index");
         NoLeftovers();
 
         // 4. False packageId: the archive is fetched but has no such About/About.xml.
         JsonObject mismatch = Fail("PACKAGE_ID_MISMATCH", "--config", Write("external-fake.yaml", Manifest($"  {fake}:\n" + Source(tag))), "init");
-        Cli.Require(((string?)mismatch["message"])!.Contains(fake) && !Stored(fake) && Stored(id) && Text(".rwh/state/mods.json") == before,
+        Cli.Check(((string?)mismatch["message"])!.Contains(fake) && !Stored(fake) && Stored(id) && Text(".rwh/state/mods.json") == before,
             "false packageId is rejected without pruning or publishing: {mismatch}");
         NoLeftovers();
 
         // 5. Missing asset lists the real archives; several archives require an explicit choice before any download.
         JsonObject missing = Fail("ASSET_NOT_FOUND", "--config", Write("external-missing.yaml", Manifest($"  {id}:\n" + Source(tag, "Missing.zip"))), "init");
         string list = (string)missing["message"]!;
-        Cli.Require(list.Contains(repo) && list.Contains(tag) && assets.All(a => list.Contains(a.GetProperty("name").GetString()!)),
+        Cli.Check(list.Contains(repo) && list.Contains(tag) && assets.All(a => list.Contains(a.GetProperty("name").GetString()!)),
             $"ASSET_NOT_FOUND names repository, tag and archives: {list}");
         var many = JsonDocument.Parse(await http.GetStringAsync(
             $"https://api.github.com/repos/{ambiguous[0]}/releases/tags/{Uri.EscapeDataString(ambiguous[1])}")).RootElement.GetProperty("assets")
             .EnumerateArray().Where(a => Regex.IsMatch(a.GetProperty("name").GetString()!, @"\.(zip|tar\.gz|tgz)$", RegexOptions.IgnoreCase)).ToArray();
-        Cli.Require(many.Length >= 2, $"{ambiguous[0]}@{ambiguous[1]} still publishes several archives");
+        Cli.Check(many.Length >= 2, $"{ambiguous[0]}@{ambiguous[1]} still publishes several archives");
         JsonObject ambiguousResponse = Fail("ASSET_AMBIGUOUS", "--config", Write("external-ambiguous.yaml",
             Manifest($"  brrainz.harmony:\n    github: {ambiguous[0]}\n    version: {Q(ambiguous[1])}\n")), "init");
         list = (string)ambiguousResponse["message"]!;
-        Cli.Require(many.All(a => list.Contains(a.GetProperty("name").GetString()!)) && !Stored("brrainz.harmony"),
+        Cli.Check(many.All(a => list.Contains(a.GetProperty("name").GetString()!)) && !Stored("brrainz.harmony"),
             $"ASSET_AMBIGUOUS lists every archive without downloading: {list}");
         NoLeftovers();
 
@@ -191,22 +191,22 @@ public static class External
         if (oldTag != tag)
         {
             Call("--config", Write("external-old.yaml", Manifest($"  {id}:\n" + Source(oldTag, asset))), "init");
-            Cli.Require((string?)Entry(id)["version"] == oldTag && Stored(id), "tag change replaces the copy with one current tree");
+            Cli.Check((string?)Entry(id)["version"] == oldTag && Stored(id), "tag change replaces the copy with one current tree");
             NoLeftovers();
             JsonObject update = Call("--config", "external-old.yaml", "update-mods", id);
             var result = update["results"]![0]!;
             string status = (string)result["status"]!;
-            Cli.Require(status is "current" or "available" && (string?)result["current"] == oldTag &&
+            Cli.Check(status is "current" or "available" && (string?)result["current"] == oldTag &&
                 (string?)result["latest"] is { Length: > 0 } latest && (status == "current" || latest != oldTag) &&
                 (string?)Entry(id)["version"] == oldTag, $"update-mods reports GitHub without changing the tag: {update}");
-            Cli.Require((string?)Call("--config", "external-old.yaml", "update-mods", "--check", id)["results"]![0]!["status"] == status, "--check reports the same status");
+            Cli.Check((string?)Call("--config", "external-old.yaml", "update-mods", "--check", id)["results"]![0]!["status"] == status, "--check reports the same status");
             JsonObject partial = Fail("UPDATE_FAILED", "--config", "external-old.yaml", "update-mods", id, "nobody.unknown");
             var results = partial["results"]!.AsArray();
-            Cli.Require(results.Count == 2 && (string?)results[0]!["packageId"] == id && (string?)results[0]!["status"] == status &&
+            Cli.Check(results.Count == 2 && (string?)results[0]!["packageId"] == id && (string?)results[0]!["status"] == status &&
                 (string?)results[1]!["error"] == "MOD_NOT_FOUND" && (string?)results[1]!["status"] == "failed",
                 $"partial failure keeps the result of the other source: {partial}");
             Call("--config", main, "init");
-            Cli.Require((string?)Entry(id)["version"] == tag, "return to the pinned tag");
+            Cli.Check((string?)Entry(id)["version"] == tag, "return to the pinned tag");
         }
         Console.WriteLine($"PASS github {repo}@{tag} ({storedAsset})");
     }
@@ -220,57 +220,57 @@ public static class External
         }
     }
 
-    // Real Steam Workshop item through the host SteamCMD. Requires RWH_E2E_WORKSHOP and RWH_E2E_WORKSHOP_ID.
+    // Real Steam Workshop item through the host SteamCMD. Requires RWH_CHECKS_WORKSHOP and RWH_CHECKS_WORKSHOP_ID.
     static async Task Workshop()
     {
-        string? item = Opt("RWH_E2E_WORKSHOP"), id = Opt("RWH_E2E_WORKSHOP_ID");
+        string? item = Opt("RWH_CHECKS_WORKSHOP"), id = Opt("RWH_CHECKS_WORKSHOP_ID");
         string? steamcmd = SteamCmd();
-        if (item == null || id == null) { Skip("set RWH_E2E_WORKSHOP=<publishedfileid> and RWH_E2E_WORKSHOP_ID=<packageId>"); return; }
-        if (!long.TryParse(item, out long published) || published <= 0) throw new ArgumentException("RWH_E2E_WORKSHOP must be a positive integer");
-        if (steamcmd == null) { Skip("SteamCMD not found: set RWH_E2E_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
-        await Cli.InitFixture();
+        if (item == null || id == null) { Skip("set RWH_CHECKS_WORKSHOP=<publishedfileid> and RWH_CHECKS_WORKSHOP_ID=<packageId>"); return; }
+        if (!long.TryParse(item, out long published) || published <= 0) throw new ArgumentException("RWH_CHECKS_WORKSHOP must be a positive integer");
+        if (steamcmd == null) { Skip("SteamCMD not found: set RWH_CHECKS_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
+        await Cli.InitStand();
         string main = Write("external-workshop.yaml", Manifest($"  {id}:\n    workshop: {item}\n"));
 
         Call("--config", main, "init");
-        Cli.Require(Stored(id) && string.Equals(PackageId(id), id, StringComparison.OrdinalIgnoreCase),
+        Cli.Check(Stored(id) && string.Equals(PackageId(id), id, StringComparison.OrdinalIgnoreCase),
             $"Workshop item {item} provides About/About.xml for {id}");
         var entry = Entry(id);
         string content = (string)entry["contentId"]!;
         string about = Text($".rwh/mods/{id}/About/About.xml");
         DateTimeOffset stamp = File.GetLastWriteTimeUtc(At($".rwh/mods/{id}/About/About.xml"));
-        Cli.Require(entry["workshop"]!.GetValue<long>() == published && content.Length > 0 && (string?)entry["github"] == null,
+        Cli.Check(entry["workshop"]!.GetValue<long>() == published && content.Length > 0 && (string?)entry["github"] == null,
             $"index records the Workshop source and a content id: {entry}");
         NoLeftovers();
 
         Call("--config", main, "init");
-        Cli.Require((string?)Entry(id)["contentId"] == content && File.GetLastWriteTimeUtc(At($".rwh/mods/{id}/About/About.xml")) == stamp,
+        Cli.Check((string?)Entry(id)["contentId"] == content && File.GetLastWriteTimeUtc(At($".rwh/mods/{id}/About/About.xml")) == stamp,
             "init does not touch a healthy prepared Workshop entry");
 
         JsonObject update = Call("update-mods", id);
         string updated = Entry(id)["contentId"]!.GetValue<string>() ?? "";
-        Cli.Require((string?)update["results"]![0]!["status"] == "updated" && updated != content &&
+        Cli.Check((string?)update["results"]![0]!["status"] == "updated" && updated != content &&
             Text($".rwh/mods/{id}/About/About.xml") == about,
             $"update-mods reloads the item with a new content id while the About version is unchanged: {update}");
         content = updated;
         var check = Call("update-mods", "--check", id)["results"]![0]!;
-        Cli.Require((string?)check["status"] is "current" or "available" && (string?)check["current"] == (string?)Entry(id)["version"] &&
+        Cli.Check((string?)check["status"] is "current" or "available" && (string?)check["current"] == (string?)Entry(id)["version"] &&
             check["latest"] is JsonValue && Regex.IsMatch(check["latest"]!.GetValue<string>(), @"^\d+$") &&
             (string?)Entry(id)["contentId"] == content, $"--check reads Workshop metadata without installing: {check}");
 
         string fake = id + ".fake";
         Fail("PACKAGE_ID_MISMATCH", "--config", Write("external-workshop-fake.yaml", Manifest($"  {fake}:\n    workshop: {item}\n")), "init");
-        Cli.Require(!Stored(fake) && Stored(id) && (string?)Entry(id)["contentId"] == content,
+        Cli.Check(!Stored(fake) && Stored(id) && (string?)Entry(id)["contentId"] == content,
             "false packageId for the same item is rejected and keeps the real entry");
         NoLeftovers();
         NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"));
         Console.WriteLine($"PASS workshop {item} as {id}");
     }
 
-    // Real SteamCMD. Tool selection and auth refusal run without a license; the game download needs RWH_E2E_STEAM=1.
+    // Real SteamCMD. Tool selection and auth refusal run without a license; the game download needs RWH_CHECKS_STEAM=1.
     static async Task Steam()
     {
         string? steamcmd = SteamCmd();
-        await Cli.InitFixture();
+        await Cli.InitStand();
         string version = GameVersion();
         string missing = At("no-such-steamcmd");
         // Explicit wrong tool is never replaced by ENV or PATH, in either priority position.
@@ -283,8 +283,8 @@ public static class External
             if (steamcmd != null) Fail("DEPENDENCY_MISSING", "init", "--source", "steamcmd", "--steamcmd-path", missing);
         }
         finally { Environment.SetEnvironmentVariable("RWH_STEAMCMD_PATH", savedPath); }
-        Cli.Require(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "failed tool lookup leaves the stand intact");
-        if (steamcmd == null) { Skip("SteamCMD not found: set RWH_E2E_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
+        Cli.Check(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "failed tool lookup leaves the stand intact");
+        if (steamcmd == null) { Skip("SteamCMD not found: set RWH_CHECKS_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
 
         // Isolated HOME: no native session and no imported config means no download attempt at all.
         string? savedHome = Opt("HOME"), savedSecret = Opt("RWH_STEAM_CONFIG_BASE64"), savedFile = Opt("RWH_STEAM_CONFIG_FILE");
@@ -297,7 +297,7 @@ public static class External
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
             Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
-            Cli.Require(GameVersion() == version, "refused authorization keeps the working installation");
+            Cli.Check(GameVersion() == version, "refused authorization keeps the working installation");
 
             // Import settings: Windows refuses BASE64; both sources and an unreadable file are INVALID_CONFIG everywhere.
             string missingFile = At("no-such-config.vdf");
@@ -307,7 +307,7 @@ public static class External
             Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
             Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
-            Cli.Require(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "refused import settings attempt no download");
+            Cli.Check(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "refused import settings attempt no download");
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
 
             // Imported test config with a marker account: SteamCMD rejects it, RWH never persists or prints it.
@@ -325,9 +325,9 @@ public static class External
                 else Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", encoded);
                 Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
                 NoSecret(encoded, config, account, markerFile);
-                Cli.Require(!Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*").Except(temps).Any(),
+                Cli.Check(!Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*").Except(temps).Any(),
                     "temporary SteamCMD home is removed");
-                Cli.Require(GameVersion() == version && JsonNode.Parse(Text(".rwh/state/source.json"))?["kind"]?.GetValue<string>() != "steamcmd",
+                Cli.Check(GameVersion() == version && JsonNode.Parse(Text(".rwh/state/source.json"))?["kind"]?.GetValue<string>() != "steamcmd",
                     "refused authorization keeps the previous source and installation");
                 Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
                 Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
@@ -340,19 +340,19 @@ public static class External
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile);
         }
 
-        if (Opt("RWH_E2E_STEAM") != "1")
+        if (Opt("RWH_CHECKS_STEAM") != "1")
         {
-            Skip("set RWH_E2E_STEAM=1 with an authorized SteamCMD session or RWH_STEAM_CONFIG_FILE (Unix: or RWH_STEAM_CONFIG_BASE64) to download RimWorld");
+            Skip("set RWH_CHECKS_STEAM=1 with an authorized SteamCMD session or RWH_STEAM_CONFIG_FILE (Unix: or RWH_STEAM_CONFIG_BASE64) to download RimWorld");
             return;
         }
         // Authorized download of the full game into the stand.
         JsonObject init = Call("init", "--source", "steamcmd");
         string downloaded = GameVersion();
-        Cli.Require((string?)init["source"] == "steamcmd" && Version.TryParse(downloaded, out var v) && v >= new Version(1, 7) &&
+        Cli.Check((string?)init["source"] == "steamcmd" && Version.TryParse(downloaded, out var v) && v >= new Version(1, 7) &&
             (string?)JsonNode.Parse(Text(".rwh/state/source.json"))!["kind"] == "steamcmd" && !Directory.Exists(At(".rwh/game/Incoming")),
             $"SteamCMD installation {downloaded}: {init}");
         JsonObject again = Call("init");
-        Cli.Require((string?)again["source"] == "steamcmd" && again["changed"] is JsonArray { Count: 0 } && GameVersion() == downloaded,
+        Cli.Check((string?)again["source"] == "steamcmd" && again["changed"] is JsonArray { Count: 0 } && GameVersion() == downloaded,
             $"saved SteamCMD source is reused without --source: {again}");
         NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"), Opt("RWH_STEAM_CONFIG_FILE"));
         Console.WriteLine($"PASS steam {downloaded}");

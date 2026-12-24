@@ -5,9 +5,9 @@ using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using RWH.Protocol;
 
-// Minimal stand-in for the game process. It speaks RWH.Protocol v1 on the game
-// channel, records what it was given and obeys explicit arguments. There is no
-// game logic: timing, exit, argument capture, IPC and access checks only.
+// Stand-in for the game process: it speaks RWH.Protocol v1 on the game channel, records
+// what it was given and obeys explicit arguments. No game logic and no script execution:
+// timing, exit, argument capture, IPC and access checks only. Starts -Headless.
 //
 // Arguments (after -savedatafolder=../AppData, from rwh.yaml or `rwh run -- ...`):
 //   delay=MS        readiness after MS milliseconds (default 0)
@@ -27,7 +27,7 @@ int Value(string name)=>int.TryParse(Option(name),out var n)?n:0;
 string root=Get("DIRECTORY");
 string log=Path.Combine(root,"logs","Player.log");
 Directory.CreateDirectory(Path.GetDirectoryName(log)!);
-File.WriteAllText(log,"Fixture started\n");
+File.WriteAllText(log,"Stand-in started\n");
 File.WriteAllText(Path.Combine(root,"args.json"),JsonSerializer.Serialize(new {args,pid=Environment.ProcessId,
     cwd=Environment.CurrentDirectory,temp=Path.GetTempPath(),env=Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
         .Select(e=>(string)e.Key).OrderBy(k=>k,StringComparer.Ordinal).ToArray()}));
@@ -52,9 +52,9 @@ void Probe()
         secret=Environment.GetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64"),
         marker=Environment.GetEnvironmentVariable("RWH_TEST_MARKER"),
         home,homeIsolated=!File.Exists(Path.Combine(home,"..",".rwh","state","run.json")),
-        tempWrite=Attempt(()=>File.WriteAllText(Path.Combine(Path.GetTempPath(),"fixture"),"ok")),
-        gameWrite=Attempt(()=>File.WriteAllText("fixture.txt","ok")),
-        modsWrite=Attempt(()=>File.WriteAllText("Mods/fixture.txt","ok")),
+        tempWrite=Attempt(()=>File.WriteAllText(Path.Combine(Path.GetTempPath(),"stand-in"),"ok")),
+        gameWrite=Attempt(()=>File.WriteAllText("stand-in.txt","ok")),
+        modsWrite=Attempt(()=>File.WriteAllText("Mods/stand-in.txt","ok")),
         artifactsWrite=Attempt(()=>File.WriteAllText("artifact.txt","ok")),
         childWrite=Attempt(()=>{
             var start=new ProcessStartInfo(OperatingSystem.IsWindows()?"cmd.exe":"/bin/sh"){UseShellExecute=false};
@@ -82,24 +82,26 @@ var serve=Wire.Serve(Get("PIPE"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,
     switch((string?)message["type"])
     {
         case "readiness":
-            await Loops.Dispatch(()=>wire.Send("done",new {initialized=true,adapted=true,
-                orderedMods=ready.Task.IsCompleted?mods:null,capabilities=new{rendering=!args.Contains("headless")}}));
+            await wire.Send("done",new {initialized=true,adapted=true,
+                orderedMods=ready.Task.IsCompleted?mods:null,capabilities=new{rendering=!args.Contains("headless")}});
             break;
         case "probe":
-            if(args.Contains("unresponsive"))await Task.Delay(1500);
-            var ping=Loops.Dispatch(()=>Task.CompletedTask);
+            // A "game thread" that answers within the client's probe deadline; `unresponsive` delays past it.
+            var ping=Task.Run(async()=>{if(args.Contains("unresponsive"))await Task.Delay(1500);});
             await Task.WhenAny(ping,Task.Delay(500));
-            await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=Loops.State});
+            await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=ping.IsCompletedSuccessfully?"idle":null});
             break;
         case "shutdown":
             if(!args.Contains("ignore")){await wire.Send("done");exit.TrySetResult();}
             break;
         default:
-            await Loops.Script(wire,message);
+            // The stand-in has no RWH Runtime: it cannot run scripts. Script execution is
+            // verified on the real game (exec/*, game/runtime).
+            await wire.Send("error",new {code="RUNTIME_UNAVAILABLE",message="The stand-in process has no RWH Runtime."});
             break;
     }
 },s=>File.AppendAllText(log,s+"\n"),default);
 if(Value("selfexit") is {} ms&&ms>0)_=Task.Run(async()=>{await ready.Task;await Task.Delay(ms);exit.TrySetResult();});
-while(!exit.Task.IsCompleted)Loops.Pump();
-File.AppendAllText(log,"Fixture stopped\n");
+exit.Task.Wait();
+File.AppendAllText(log,"Stand-in stopped\n");
 return Value("exit");

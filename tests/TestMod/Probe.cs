@@ -32,7 +32,7 @@ public static class Probe
 
     private static int Secret() => 7;
 
-    // Detached-task gate and the thread the window is drawn on (E2E runtime checks).
+    // Detached-task gate and the thread the window is drawn on (checks runtime checks).
     public static TaskCompletionSource<bool>? Gate;
     public static volatile bool SignalSeen;
     public static volatile int MainThreadId;
