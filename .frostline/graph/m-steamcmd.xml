@@ -4,7 +4,7 @@
   <statements>
     <executable>Find SteamCMD independently of the game source selection via --steamcmd-path, then RWH_STEAMCMD_PATH, then steamcmd in PATH. Do not replace an explicit invalid setting with a fallback. Require the tool only when needed.</executable>
     <session>Locally and in CI, use an existing session or import config.vdf from the file named by RWH_STEAM_CONFIG_FILE on any OS, or from RWH_STEAM_CONFIG_BASE64 on Unix only: a Windows environment value cannot carry a real config.vdf, so refuse it with INVALID_CONFIG there and when both are set. Do not accept a Steam password. The user performs authorization and its refresh; return STEAM_AUTH_REQUIRED when needed.</session>
-    <secrecy>Do not store the secret value, its path or decoded content in RWH metadata, logs or responses. Do not pass them to the game, hooks or the SteamCMD child.</secrecy>
+    <secrecy>Do not store the secret value, its path or decoded content in RWH metadata, logs or responses. Do not pass them to the game, hooks or the SteamCMD child. The imported config lives only in a private temporary session directory, removed when the download ends; a directory left by an interrupted run is removed on the next import, while directories of live runs stay.</secrecy>
     <verify-secret>Verify tool selection priorities independently of the game. With a test marker, verify that there is no leakage into files, processes or output streams.</verify-secret>
   </statements>
   <codemap>

@@ -267,6 +267,7 @@ public static class External
     }
 
     // Real SteamCMD. Tool selection and auth refusal run without a license; the game download needs RWH_CHECKS_STEAM=1.
+    // Verifies: m-steamcmd.executable, m-steamcmd.session, m-steamcmd.secrecy, m-steamcmd.verify-secret
     static async Task Steam()
     {
         string? steamcmd = SteamCmd();
@@ -321,10 +322,21 @@ public static class External
             // FILE on every OS, then BASE64 where a Windows environment value could not carry it.
             foreach (bool fromFile in OperatingSystem.IsWindows() ? new[] { true } : new[] { true, false })
             {
+                // A session directory left by a killed Run is removed on the next import; one of a live Run stays.
+                string orphan = Path.Combine(Path.GetTempPath(), "rwh-steam-" + Guid.NewGuid().ToString("N"));
+                string live = Path.Combine(Path.GetTempPath(), "rwh-steam-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(orphan); Directory.CreateDirectory(live);
+                File.WriteAllBytes(Path.Combine(orphan, "lock"), []);
+                using var liveLock = new FileStream(Path.Combine(live, "lock"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
                 if (fromFile) Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", markerFile);
                 else Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", encoded);
                 Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
                 NoSecret(encoded, config, account, markerFile);
+                Cli.Check(!Directory.Exists(orphan) && Directory.Exists(live),
+                    "orphaned session directory is removed, a locked one is kept");
+                liveLock.Dispose();
+                File.Delete(Path.Combine(live, "lock"));
+                Directory.Delete(live);
                 Cli.Check(!Directory.GetDirectories(Path.GetTempPath(), "rwh-steam-*").Except(temps).Any(),
                     "temporary SteamCMD home is removed");
                 Cli.Check(GameVersion() == version && JsonNode.Parse(Text(".rwh/state/source.json"))?["kind"]?.GetValue<string>() != "steamcmd",

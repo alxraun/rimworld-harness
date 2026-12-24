@@ -17,6 +17,7 @@ internal static class SteamCmd
 {
     const string Secret = "RWH_STEAM_CONFIG_BASE64", SecretFile = "RWH_STEAM_CONFIG_FILE";
     const string App = "294100";
+    const string Session = "rwh-steam-", Lock = "lock";
 
     // Variables that carry the imported session; never passed to SteamCMD, hooks or the game.
     internal static readonly string[] Secrets = [Secret, SecretFile];
@@ -61,6 +62,22 @@ internal static class SteamCmd
     static Failure Auth() => new("STEAM_AUTH_REQUIRED",
         "Sign in to SteamCMD separately with a licensed account and refresh its saved session.");
 
+    // The session directory carries the imported config.vdf and is removed when Run ends. A process
+    // killed meanwhile leaves it behind: its lock file is held open with FileShare.None for the whole
+    // Run, so a lock that can be opened belongs to nobody. Directories of live Runs stay untouched.
+    static void RemoveOrphanSessions()
+    {
+        foreach (string dir in Directory.EnumerateDirectories(Path.GetTempPath(), Session + "*"))
+        {
+            try
+            {
+                using var probe = new FileStream(Path.Combine(dir, Lock), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            try { Remove(dir); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     // SteamCMD requires the account name even with a saved session.
     // Never echo config values, arguments or raw login diagnostics.
     static string? Account(string vdf)
@@ -94,13 +111,16 @@ internal static class SteamCmd
         string executable = Executable(steamcmd);
         byte[]? config = Import();
         DirectoryInfo? home = null;
+        FileStream? session = null;
         try
         {
             string? account;
             if (config != null)
             {
                 account = Account(Encoding.UTF8.GetString(config)) ?? throw Auth();
-                home = Directory.CreateTempSubdirectory("rwh-steam-");
+                RemoveOrphanSessions();
+                home = Directory.CreateTempSubdirectory(Session);
+                session = new FileStream(Path.Combine(home.FullName, Lock), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
                 if (OperatingSystem.IsWindows())
                 {
                     // SteamCMD on Windows uses a config relative to the executable.
@@ -139,7 +159,7 @@ internal static class SteamCmd
             if (code != 0)
                 throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {code}). Check the SteamCMD session and network.");
         }
-        finally { if (home != null) Remove(home.FullName); }
+        finally { session?.Dispose(); if (home != null) Remove(home.FullName); }
     }
 
     // Exit code 0 means the command succeeded; never echoes raw SteamCMD diagnostics.

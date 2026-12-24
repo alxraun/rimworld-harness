@@ -24,6 +24,9 @@ section of the released version as the GitHub release notes.
 
 ### Fixed
 
+- A temporary SteamCMD session directory (holding the imported `config.vdf`) left
+  behind by an interrupted run is removed on the next import; directories of
+  running imports are kept.
 - SteamCMD import on Windows: a fresh copy updates itself and exits 7 on its first
   run; RWH now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`.
 
