@@ -262,13 +262,24 @@ public static partial class Scenarios
             ["cli"] = [.. Commands.Select(c => "rwh " + c), ".rwh/runs/", "EXEC_BUSY", "--json"],
             ["configuration"] = ["profiles:", "hooks:", "timeouts:", "RWH_GAME_PATH"],
             ["cs-scripting"] = ["using RWHRuntime", "#load", "WaitFrames", "WaitTicks", "CancellationToken",
-                "Rwh.Screen", "Rwh.Mouse", "Rwh.Keyboard", "Rwh.DPA", "DpaSnapshot"]
+                "Rwh.Screen", "Rwh.Mouse", "Rwh.Keyboard", "Rwh.DPA", "DpaSnapshot",
+                "#load \".agents/skills/rwh/lib/", "RwhTime.Step", "RwhGame.Start", "RwhPawns.NextJob",
+                "RwhThings.Spawn", "RwhSnapshot.Diff", "RwhInput.Click", "RwhScreen.Shot", "ChangeKind"]
         })
         {
             string path = $"references/{topic}.md";
             string body = Stand.Text(skill + path);
             Cli.Check(nav.Contains(path) && !body.Contains("parents:") && !body.Contains("{version}"), $"Skill links rendered {path}");
             foreach (string token in tokens) Cli.Check(body.Contains(token), $"{path} covers {token}");
+        }
+        // The helper library ships as csx modules next to the references; one file per static class.
+        foreach (string module in new[] { "RwhTime", "RwhGame", "RwhPawns", "RwhThings", "RwhSnapshot", "RwhInput", "RwhScreen" })
+        {
+            string path = skill + "lib/" + module + ".csx";
+            string body = Stand.Text(path);
+            var classes = System.Text.RegularExpressions.Regex.Matches(body, @"static class (\w+)").Select(m => m.Groups[1].Value).ToList();
+            Cli.Check(classes.Count == 1 && classes[0] == module, $"Skill lib/{module}.csx declares exactly one static class", string.Join(",", classes));
+            Cli.Check(!System.Text.RegularExpressions.Regex.IsMatch(body, @"(?m)^\s*#load\b"), $"Skill lib/{module}.csx loads nothing on its own");
         }
         // Legacy migration: unchanged copies of references the old releases bundled
         // are retired on init; edited ones are kept untouched.

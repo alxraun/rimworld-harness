@@ -2,11 +2,12 @@
 <m-skill>
   <purpose>Install project-local guidance for agents under m-help.shared.</purpose>
   <statements>
-    <files>Idempotently refresh only owned files under .agents/skills/rwh/ on init. Compact SKILL.md maps purpose, entry points, logs and references/cli.md, configuration.md, and cs-scripting.md. Consolidate all C# examples, input, screenshots and DPA there. Retire unchanged legacy references only. Allow version control.</files>
+    <files>Idempotently refresh only owned files under .agents/skills/rwh/ on init. Compact SKILL.md maps purpose, entry points, logs and references/cli.md, configuration.md, and cs-scripting.md; lib/*.csx is the helper library of m-rwh-lib. Consolidate all C# examples, input, screenshots and DPA there. Retire unchanged legacy references only. Allow version control.</files>
   </statements>
   <codemap>
   <![CDATA[
 * `RWH.Workspace.Init` -> `RWH.Help.Install` -> `.agents/skills/rwh/SKILL.md` + `references/*.md`
-* `RWH.Help.Install` -> `Help.Install` -> `File.WriteAllText | File.Delete` -> `changed`]]>
+* `RWH.Help.Install` -> `Help.Install` -> `File.WriteAllText | File.Delete` -> `changed`
+* `RWH.Help.Install` -> `Help.Lib` -> `Skill.lib/<Module>.csx` -> `.agents/skills/rwh/lib/<Module>.csx`]]>
   </codemap>
 </m-skill>

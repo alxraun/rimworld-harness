@@ -12,10 +12,18 @@ static class Help
 {
     public static readonly string[] Commands = ["init", "run", "stop", "status", "exec", "update-mods", "reset", "clean"];
     public static readonly string[] Topics = ["cli", "configuration", "cs-scripting"];
+    // Helper library of m-rwh-lib: one self-contained csx module per static class, installed under lib/.
+    public static readonly string[] Lib = ["RwhTime", "RwhGame", "RwhPawns", "RwhThings", "RwhSnapshot", "RwhInput", "RwhScreen"];
 
     static string Reference(string topic)
     {
         using var reader = new StreamReader(typeof(Help).Assembly.GetManifestResourceStream("Skill." + topic + ".md")!);
+        return reader.ReadToEnd();
+    }
+
+    static string Module(string name)
+    {
+        using var reader = new StreamReader(typeof(Help).Assembly.GetManifestResourceStream("Skill.lib/" + name + ".csx")!);
         return reader.ReadToEnd();
     }
 
@@ -301,14 +309,18 @@ static class Help
     {
         const string dir = ".agents/skills/rwh/";
         Directory.CreateDirectory(dir + "references");
+        Directory.CreateDirectory(dir + "lib");
         bool changed = false;
-        foreach (string topic in new List<string>(Topics) { "SKILL" })
+        var files = new List<(string Path, string Body)>();
+        foreach (string topic in Topics) files.Add((dir + "references/" + topic + ".md", Reference(topic)));
+        files.Add((dir + "SKILL.md", Reference("SKILL")));
+        foreach (string name in Lib) files.Add((dir + "lib/" + name + ".csx", Module(name)));
+        foreach (var (path, body) in files)
         {
-            string path = dir + (topic == "SKILL" ? "" : "references/") + topic + ".md";
             LocalSource.CheckPath(path);
-            string body = Render(Reference(topic));
-            if (File.Exists(path) && File.ReadAllText(path) == body) continue;
-            File.WriteAllText(path, body); log(path); changed = true;
+            string text = Render(body);
+            if (File.Exists(path) && File.ReadAllText(path) == text) continue;
+            File.WriteAllText(path, text); log(path); changed = true;
         }
         // Retire only unchanged copies of the previous bundled references.
         foreach (string topic in Legacy.Keys)

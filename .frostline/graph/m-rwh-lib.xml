@@ -1,0 +1,42 @@
+<!-- parents: @.frostline/graph/s-scripting.xml -->
+<m-rwh-lib>
+  <purpose>Ship a helper library of static csx modules that turns repeated raw-API setups into a few verified calls.</purpose>
+  <statements>
+    <modules>Ship RwhTime, RwhGame, RwhPawns, RwhThings, RwhSnapshot, RwhInput and RwhScreen as static csx modules under .agents/skills/rwh/lib/. Each references only Verse, RimWorld and UnityEngine; mod-specific access stays outside the lib via reflection.</modules>
+    <loading>A script loads every module it uses with an explicit #load relative to the script: invocation directory for argument and stdin, containing directory for --file. No preload, configuration, flag or aggregate file.</loading>
+    <independence>Modules never #load each other; a shared helper is duplicated rather than referenced across files.</independence>
+    <naming>Only Rwh* static classes enter the global namespace; auxiliary records, enums and opaque types nest inside their class. Kernel members keep Rwh.* names and are never duplicated: RwhInput is map space in cells, Rwh.Mouse screen space in pixels.</naming>
+    <state>No state between exec calls: static fields live for one call. The only process-global side effects are the idempotent registrations of the RwhFlat MapGeneratorDef and the RwhBarren BiomeDef.</state>
+    <pause>After every mutating member the game is paused. Time moves only through Step, Play and Run, which re-pause on completion, failure or disposal.</pause>
+    <step-play>Step is exact at one tick per frame. Play is fast and approximate at a given speed until a predicate or tick budget; a forced pause such as a dialog, letter or long event ends it with the cause named in StalledBy instead of running to the exec timeout.</step-play>
+    <queries>List, Get, Diff and NextJob return typed values; Info members return grep-stable text. NextJob queries without starting a job. Spawn over a stack limit throws instead of clamping. Get re-identifies a thing by id across exec, including when held in an inventory.</queries>
+    <snapshot>Take records spawned and held things and pawns once per call; Diff compares start against end and returns only changed entries with a kind. A thing hauled into an inventory is a Holder change, not Removed.</snapshot>
+    <start>Start creates a new game with a small world and one Flat or Natural map without colonists, paused on return and deterministic under a seed. Load registers the RwhFlat def so such saves load without a prior Start.</start>
+    <errors>Lib members propagate kernel error codes unchanged, including CAPABILITY_UNAVAILABLE under -Headless. Their own argument failures are ordinary .NET exceptions surfaced as SCRIPT_ERROR.</errors>
+    <reference>The reference listing the #load rule, every module and every member is part of cs-scripting.md, served by rwh --help cs-scripting and refreshed by init together with the Skill.</reference>
+    <verification>Under -Headless through the public CLI verify loading of each module from the project root and from a --file in a subdirectory, comparing expected state with vanilla state read through raw API rather than with state reported by the lib. Input, screenshots and camera are verified manually.</verification>
+  </statements>
+  <codemap>
+<![CDATA[
+* `#load ".agents/skills/rwh/lib/<Module>.csx"` -> `RwhTime` | `RwhGame` | `RwhPawns` | `RwhThings` | `RwhSnapshot` | `RwhInput` | `RwhScreen`
+* `RwhTime.Pause` -> `TickManager.curTimeSpeed == Paused`
+* `RwhTime.Step(ticks)` -> `TickManager.DoSingleTick` + `Rwh.WaitFrames(1)` => `TicksGame += ticks`
+* `RwhTime.Play(maxTicks, until, speed)` -> `TickManager.curTimeSpeed == speed` -> `until() == true` => `Result.Reached == true` | `TickManager.ForcePaused` => `Result.StalledBy` -> `RwhTime.Pause`
+* `RwhTime.Run(speed)` -> `RunScope.Dispose` -> `RwhTime.Pause`
+* `RwhGame.Start(kind, seed, size, incidents)` -> `DefDatabase<MapGeneratorDef>.RwhFlat` + `DefDatabase<BiomeDef>.RwhBarren` -> `WorldGenerator.GenerateWorld` -> `PageUtility.InitGameStart` -> `UntilMapIsReady` -> `RwhGame.Pause`
+* `RwhGame.Load(save)` -> `GameDataSaveLoader.LoadGame` -> `UntilMapIsReady` -> `RwhGame.Pause`
+* `RwhGame.Save(name)` -> `GameDataSaveLoader.SaveGame` -> `GenFilePaths.FilePathForSavedGame`
+* `RwhGame.Saves` -> `GenFilePaths.SavedGamesFolderPath` -> `LastWriteTimeUtc` descending
+* `RwhPawns.Spawn(kind, cell, faction)` -> `PawnGenerator.GeneratePawn` -> `GenSpawn.Spawn`
+* `RwhPawns.NextJob<TJobGiver>(pawn)` -> `ThinkNode_JobGiver.TryGiveJob` => `Job` | `null`
+* `RwhPawns.SetJob(pawn, job)` -> `JobQueue.Clear` -> `Pawn_JobTracker.StartJob`
+* `RwhThings.Spawn(def, cell, count)` -> `count <= def.stackLimit` => `ThingMaker.MakeThing` -> `GenSpawn.Spawn` | `ArgumentException`
+* `RwhThings.Get(thingId)` -> `ListerThings.AllThings` | `RwhThings.Held` => `Thing`
+* `RwhSnapshot.Take` -> `ListerThings.AllThings` + `Pawn_InventoryTracker.innerContainer` + `Pawn_CarryTracker.innerContainer` + `IThingHolder.GetDirectlyHeldThings` => `Token.Entries`
+* `RwhSnapshot.Diff(before)` -> `Entry.Holder != ` | `Entry.Count != ` | `Entry.Forbidden != ` | `Entry.Downed != ` | `Entry.Job != ` | `Entry.Pos != ` => `Change.Kind == Holder | Count | Forbidden | Downed | Job | Moved`
+* `RwhInput.Click(cell)` -> `IntVec3.ToVector3Shifted` -> `UI.MapToUIPosition` -> `Prefs.UIScale` -> `Rwh.Mouse.Click`
+* `RwhScreen.Jump(cell)` -> `CameraDriver.JumpToCurrentMapLoc`
+* `RwhScreen.Shot(cell)` -> `Rwh.Screen.Screenshot(x, y, w, h)`
+]]>
+  </codemap>
+</m-rwh-lib>

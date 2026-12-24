@@ -16,4 +16,5 @@ rwh status --json  # active or last Run, shared across profiles, agents and huma
 | Read Run state, logs and errors | [Status](references/cli.md#status) · [Errors](references/cli.md#errors) |
 | Execute C#, wait for frames or ticks, cancel | [C#](references/cs-scripting.md) |
 | Capture PNGs, click, drag, type | [Screen](references/cs-scripting.md#screen) · [Input](references/cs-scripting.md#input) |
+| Start a game, step time, spawn, diff the map | [Lib](references/cs-scripting.md#lib) |
 | Measure methods or types | [DPA](references/cs-scripting.md#dpa) |

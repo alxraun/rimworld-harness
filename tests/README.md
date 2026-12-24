@@ -69,6 +69,13 @@ game/isolation      sandbox denials through exec
 game/portability    shared manifest and hooks; the Windows half is manual (MANUAL-WINDOWS.md)
 game/recovery       supervisor SIGKILL with a live game
 exec/*               script streams, errors, timeout, #load, Ctrl+C
+lib/time             Step exact, Play until/maxTicks/forced pause, Run pauses on dispose
+lib/game             Start Flat/Natural, determinism, Save/Load/Saves/ExitToMenu, Flat save reload
+lib/pawns            Spawn/Get/Info/Heal/SetWork, NextJob query, SetJob/ClearJob against vanilla job
+lib/things           Spawn overloads and rejections, Find/Get across exec and through a carry slot
+lib/snapshot         every ChangeKind against vanilla state, IsPawn, empty Diff
+lib/load             #load from project root, --file in a subdirectory, duplicate load, diagnostic lines
+lib/input            Click/Drag/Hover/Shot propagate CAPABILITY_UNAVAILABLE headless; Jump
 ```
 
 ## External services
