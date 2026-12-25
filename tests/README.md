@@ -112,11 +112,19 @@ RWH_CHECKS_GITHUB_AMBIGUOUS=pardeike/Harmony@v2.4.3
 ```text
 github      single archive, digest, offline reuse, update report preserving tag,
             PACKAGE_ID_MISMATCH, CHECKSUM_MISMATCH, archive lists on ASSET_NOT_FOUND and ASSET_AMBIGUOUS
-SteamCMD    RWH_CHECKS_STEAMCMD > RWH_STEAMCMD_PATH > PATH
+SteamCMD    RWH_CHECKS_STEAMCMD > RWH_STEAMCMD_PATH > PATH; the game download also needs
+            RWH_CHECKS_STEAM=1 and RWH_CHECKS_STEAM_USERNAME=<account name> (a saved SteamCMD
+            session) or an imported config.vdf
 workshop    require RWH_CHECKS_WORKSHOP (positive item ID) + RWH_CHECKS_WORKSHOP_ID (packageId)
-steam       invalid tool: DEPENDENCY_MISSING; isolated HOME: STEAM_AUTH_REQUIRED; imported config;
-            download only with RWH_CHECKS_STEAM=1 plus an authorized session or a Steam secret
+steam       isolated HOME: STEAM_AUTH_REQUIRED without a name and for a name without a session;
+             imported config; download only with RWH_CHECKS_STEAM=1 plus a name or a secret
 ```
+
+SteamCMD without the network runs in the default selection as `steamcmd/*`: a POSIX stand-in
+records every call (account names masked to their length) and answers per scenario — anonymous
+Workshop download and reuse, `--steam-username` over `RWH_STEAM_USERNAME`, refusal reasons,
+exit 7 after a success line, tool lookup priority, and that a Steam configuration in the home
+directory is never read.
 
 ## Results
 
