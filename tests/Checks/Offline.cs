@@ -379,12 +379,12 @@ public static partial class Scenarios
         var plain = await Cli.Plain("init");
         Cli.Check((plain.Stdout + plain.Stderr).Contains("git rm -r --cached .rwh", StringComparison.Ordinal), "the tracked .rwh warning reaches human output", "! line with git rm -r --cached", plain.Stdout + plain.Stderr);
 
-        // Without git in PATH the append still happens, without warnings or errors.
+        // Without git in PATH the consent cannot be checked and .gitignore is left alone.
         Reset();
         GitOut(Cli.Project, "git", "init", "-q");
         var stripped = await InitWithoutGit();
-        Cli.Check(stripped["error"] == null && Changed(stripped).Contains(".gitignore") && stripped["warnings"] == null,
-            "init without git in PATH appends .rwh/ with no warnings", "changed: [.gitignore], no warnings", stripped);
+        Cli.Check(stripped["error"] == null && !Changed(stripped).Contains(".gitignore") && !File.Exists(Stand.At(".gitignore")) && stripped["warnings"] == null,
+            "init without git in PATH leaves .gitignore untouched with no warnings", "no .gitignore, no warnings", stripped);
 
         // A parent .gitignore that already ignores .rwh/ is enough.
         Reset();

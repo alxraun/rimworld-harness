@@ -277,7 +277,7 @@ static class Workspace
             ignored=Git("check-ignore","-q","--",".rwh").Code==0;
             tracked=Git("ls-files","--",".rwh").Stdout.Trim().Length>0;
         }
-        catch { /* no git in PATH: append without the checks */ }
+        catch { return; /* no git in PATH: consent cannot be checked, leave .gitignore alone */ }
         if(!ignored&&(!File.Exists(".gitignore")||!File.ReadLines(".gitignore").Any(l=>l.Trim() is ".rwh/" or "/.rwh/" or ".rwh" or "/.rwh")))
         {
             CheckPath(".gitignore");
