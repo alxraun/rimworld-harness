@@ -47,11 +47,11 @@ public static partial class Scenarios
             """;
 
         // The stand of one scenario: a fresh project whose rwh init copies the real installation.
-        public static void Mount(string? manifest = null)
+        public static async Task Mount(string? manifest = null)
         {
             Directory.CreateDirectory(Cli.Project);
             File.WriteAllText(Path.Combine(Cli.Project, "rwh.yaml"), manifest ?? Manifest());
-            var init = Cli.Call("init", "--game-path", Cli.GamePath!).GetAwaiter().GetResult();
+            var init = await Cli.Call("init", "--game-path", Cli.GamePath!);
             Cli.Check(init["error"] == null, "stand: rwh init --game-path copies the real installation", "no error", init);
             Cli.Note($"stand {Cli.Project}: source={init["source"]} version={init["version"]}");
         }
@@ -160,11 +160,11 @@ public static partial class Scenarios
     // scenario: game/automation
 // summary: run, exec, status, stop without prompts on the real game
 // requires: cli sandbox game
-// timeout: 900_000
+// timeout: 900
 // verifies: p-rwh.automation, m-readiness.confirmation
     public static async Task GameAutomation()
     {
-        Game.Mount();
+        await Game.Mount();
         var run = await Game.Run("default", "-quicktest");
         long n = Game.Number(run);
         Cli.Check(n > 0, "run returns a positive run number", "> 0", run);
@@ -222,11 +222,12 @@ public static partial class Scenarios
     // scenario: game/runtime
 // summary: thread identity, imports, Roslyn in the real game
 // requires: cli sandbox game
-// timeout: 900_000
+// serial: real game timing windows
+// timeout: 900
 // verifies: s-runtime.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope
     public static async Task GameRuntime()
     {
-        Game.Mount();
+        await Game.Mount();
         // The default imports are documented once, in the cs-scripting reference (m-compilation.imports).
         var help = await Cli.Plain("--help", "cs-scripting");
         foreach (string ns in new[] { "System", "System.Collections.Generic", "System.Linq", "System.Threading", "System.Threading.Tasks", "Verse", "RimWorld", "UnityEngine", "RwhRuntime" })
@@ -354,11 +355,12 @@ public static partial class Scenarios
     // scenario: game/dpa
 // summary: DPA profiling scenarios on the real game
 // requires: cli sandbox game
-// timeout: 900_000
+// serial: real game timing windows
+// timeout: 900
 // verifies: p-rwh.optimization, m-dpa.measurement-check, m-dpa.target-check, m-dpa.lifecycle-check
     public static async Task GameDpa()
     {
-        Game.Mount();
+        await Game.Mount();
         if (!Game.DpaAvailable) { Cli.Skip("DPA test mod copy (.work/runtime/DPA) or Harmony (RWH_CHECKS_HARMONY) not found"); return; }
         // 1. Without the mod: DPA_UNAVAILABLE on first use, everything else keeps working.
         // No -quicktest here: the DPA_UNAVAILABLE checks need no ticks and must not depend on world generation.
@@ -481,11 +483,11 @@ public static partial class Scenarios
     // scenario: game/diagnosis
 // summary: control exception in Player.log of the same Run
 // requires: cli sandbox game
-// timeout: 900_000
+// timeout: 900
 // verifies: p-rwh.control-exception, p-rwh.evidence
     public static async Task GameDiagnosis()
     {
-        Game.Mount();
+        await Game.Mount();
         var run = await Game.Run("default");
         long n = Game.Number(run);
         string log = (string?)run["log"] ?? "";
@@ -514,7 +516,7 @@ public static partial class Scenarios
     // scenario: game/development
 // summary: test mod rebuild visible only after the next run
 // requires: cli sandbox game
-// timeout: 900_000
+// timeout: 900
 // verifies: p-rwh.development, s-mod-manager.stages, m-game-installation.assemblies
     public static async Task GameDevelopment()
     {
@@ -562,7 +564,7 @@ public static partial class Scenarios
               stop: 15
 
             """;
-        Game.Mount(yaml);
+        await Game.Mount(yaml);
         var run = await Game.Run("default");
         long n = Game.Number(run);
         string rwhLog = $".rwh/runs/{n:D4}/logs/rwh.log";
@@ -590,11 +592,12 @@ public static partial class Scenarios
     // scenario: game/collaboration
 // summary: human at the window, agent on the live log and status
 // requires: cli sandbox game
-// timeout: 900_000
+// serial: real game timing windows
+// timeout: 900
 // verifies: p-rwh.collaboration, s-runtime.session, m-game-process.live-log
     public static async Task GameCollaboration()
     {
-        Game.Mount();
+        await Game.Mount();
         var run = await Game.Run("default");
         long n = Game.Number(run);
         string log = Game.RunLog(n);
@@ -640,7 +643,7 @@ public static partial class Scenarios
     // scenario: game/portability
 // summary: one portable project on Linux and Windows
 // requires: cli sandbox game
-// timeout: 900_000
+// timeout: 900
 // verifies: p-rwh.portability, m-hooks.shell
     public static async Task GamePortability()
     {
@@ -663,7 +666,7 @@ public static partial class Scenarios
               stop: 15
 
             """;
-        Game.Mount(yaml);
+        await Game.Mount(yaml);
         Directory.CreateDirectory(Stand.At("scripts"));
         File.WriteAllText(Stand.At("scripts/hook.py"), """
             import os, platform, sys

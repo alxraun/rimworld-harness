@@ -257,8 +257,9 @@ public static class Cli
             if (Busy(Snapshot()))
             {
                 Line("  cleanup: stand busy, requesting stop");
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
-                await Raw(true, "", null, "stop");
+                // The stop limit is the product's own; this bound only keeps a wedged CLI from hanging the suite.
+                var stop = Raw(true, "", null, "stop");
+                if (await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(90))) != stop) Line("  cleanup: stop did not answer within 90 s");
             }
         }
         catch (Exception e) { Line($"  cleanup: {e.GetType().Name}: {e.Message}"); }

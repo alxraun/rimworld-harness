@@ -23,7 +23,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.step-play, m-rwh-lib.pause, m-rwh-lib.loading
     public static async Task LibTime()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         var run = await Game.Run();
         long n = Game.Number(run);
         var step = await Game.Exec(Load("RwhTime", "RwhGame") + """
@@ -72,7 +72,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.start, m-rwh-lib.state, m-rwh-lib.pause, m-rwh-lib.errors
     public static async Task LibGame()
     {
-        Game.Mount(Manifest(900));
+        await Game.Mount(Manifest(900));
         var run = await Game.Run();
         long n = Game.Number(run);
         var first = await Game.Exec(Load("RwhTime", "RwhGame") + """
@@ -126,7 +126,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.queries, m-rwh-lib.naming
     public static async Task LibPawns()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         var run = await Game.Run();
         long n = Game.Number(run);
         var r = await Game.Exec(Load("RwhTime", "RwhGame", "RwhPawns", "RwhThings") + """
@@ -180,7 +180,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.queries, m-rwh-lib.errors, m-rwh-lib.snapshot
     public static async Task LibThings()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         var run = await Game.Run();
         long n = Game.Number(run);
         var r = await Game.Exec(Load("RwhTime", "RwhGame", "RwhPawns", "RwhThings") + """
@@ -244,7 +244,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.snapshot, m-rwh-lib.queries
     public static async Task LibSnapshot()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         var run = await Game.Run();
         long n = Game.Number(run);
         var r = await Game.Exec(Load("RwhTime", "RwhGame", "RwhPawns", "RwhThings", "RwhSnapshot") + "using Verse.AI;\n" + """
@@ -254,7 +254,7 @@ public static partial class Scenarios
             var flagged = RwhThings.Spawn(ThingDefOf.Steel, pawn.Position + new IntVec3(4, 0, 0), 10);
             var relocated = RwhThings.Spawn(ThingDefOf.ComponentIndustrial, pawn.Position + new IntVec3(5, 0, 0), 5);
             var before = RwhSnapshot.Take();
-            RwhThings.Spawn(ThingDefOf.Silver, pawn.Position + new IntVec3(-2, 0, 0), 25);
+            var added = RwhThings.Spawn(ThingDefOf.Silver, pawn.Position + new IntVec3(-2, 0, 0), 25);
             RwhThings.Remove(gone);
             kept.stackCount = 20;
             ForbidUtility.SetForbidden(flagged, true);
@@ -265,7 +265,9 @@ public static partial class Scenarios
             var before2 = RwhSnapshot.Take();
             HealthUtility.DamageUntilDowned(pawn);
             foreach (var c in RwhSnapshot.Diff(before2).OrderBy(c => c.Id)) Console.WriteLine($"2|{c.Def}|{c.Id}|{c.Kind}|{c.From}|{c.To}|{c.IsPawn}|False");
-            Console.WriteLine($"empty={RwhSnapshot.Diff(RwhSnapshot.Take()).Count == 0}|nonpawn={RwhSnapshot.Diff(before).Count(c => !c.IsPawn)}|pawn={RwhSnapshot.Diff(before).Count(c => c.IsPawn)}|{pawn.Downed}|{flagged.IsForbidden(Faction.OfPlayer)}|{gone.Destroyed}");
+            // Downing may leave blood on the ground: count the five things this script placed, not everything that exists afterwards.
+            int[] things = [added.thingIDNumber, gone.thingIDNumber, kept.thingIDNumber, flagged.thingIDNumber, relocated.thingIDNumber];
+            Console.WriteLine($"empty={RwhSnapshot.Diff(RwhSnapshot.Take()).Count == 0}|nonpawn={RwhSnapshot.Diff(before).Count(c => things.Contains(c.Id))}|pawn={RwhSnapshot.Diff(before).Count(c => c.IsPawn)}|{pawn.Downed}|{flagged.IsForbidden(Faction.OfPlayer)}|{gone.Destroyed}");
             """, 300);
         var l = Game.Out2(r).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         var rows = l.Take(l.Length - 1).Select(x => x.Split('|')).ToList();
@@ -283,7 +285,7 @@ public static partial class Scenarios
         Cli.Check(job.Length == 8 && job[4] == "-" && job[5] == "Goto", "job switch is a Job change", All());
         var down = Row("2", "Downed", "Human");
         Cli.Check(down.Length == 8 && down[4] == "False" && down[5] == "True", "downing is a Downed change", All());
-        Cli.Equal("empty=True|nonpawn=5|pawn=1|True|True|True", l[^1], "Diff is empty without changes, counts five thing and one pawn change, and vanilla agrees");
+        Cli.Equal("empty=True|nonpawn=5|pawn=1|True|True|True", l[^1], "Diff is empty without changes, counts five changes of the placed things and one pawn change, and vanilla agrees");
         var stop = await Cli.Call("stop");
         Cli.Check((string?)stop["state"] == "finished", "stop finishes the Run", stop);
         Game.Audit(n);
@@ -297,7 +299,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.loading, m-rwh-lib.independence, m-rwh-lib.reference
     public static async Task LibLoad()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         foreach (string m in new[] { "RwhTime", "RwhGame", "RwhPawns", "RwhThings", "RwhSnapshot", "RwhInput", "RwhScreen" }) Cli.Check(Stand.Exists(Lib + m + ".csx"), $"init installed lib/{m}.csx");
         var run = await Game.Run();
         long n = Game.Number(run);
@@ -327,7 +329,7 @@ public static partial class Scenarios
     // verifies: m-rwh-lib.errors, m-rwh-lib.verification
     public static async Task LibInput()
     {
-        Game.Mount(Manifest(600));
+        await Game.Mount(Manifest(600));
         var run = await Game.Run();
         long n = Game.Number(run);
         await Game.Exec(Load("RwhGame") + "await RwhGame.Start();", 300);

@@ -13,11 +13,12 @@ public static partial class Scenarios
     // scenario: exec/basic
     // summary: stdout/stderr, plain streaming, stdin/--file, imports, EXEC_BUSY, --timeout 0
     // requires: cli sandbox game
+    // serial: real game timing windows
     // timeout: 300
     // verifies: m-runtime-server.slot, m-script-output.delivery, m-compilation.imports, m-compilation.import-check, m-script-sources.paths
     public static async Task GameExecBasic()
     {
-        Game.Mount();
+        await Game.Mount();
         await Game.Run();
         var hello = await Cli.Call("exec", "Console.WriteLine(\"42\");");
         Cli.Equal("42" + Stand.Nl, (string?)hello["stdout"], "explicit stdout");
@@ -69,7 +70,7 @@ public static partial class Scenarios
     // verifies: m-compilation.diagnostics, s-runtime.errors, m-runtime-client.partial-output, m-script-sources.closed-set
     public static async Task GameExecErrors()
     {
-        Game.Mount();
+        await Game.Mount();
         await Game.Run();
         var compile = await Cli.Fail("COMPILE_ERROR", "exec", "Console.WriteLine(1+);");
         Cli.Check(((string?)compile["message"])!.Contains("error CS", StringComparison.Ordinal) && ((string?)compile["message"])!.Contains(".csx(", StringComparison.Ordinal) && Regex.IsMatch((string)compile["message"]!, @"\(\d+,\d+\)"),
@@ -91,11 +92,12 @@ public static partial class Scenarios
     // scenario: exec/timeout
     // summary: EXEC_TIMEOUT returns collected output, cancelling state, EXEC_BUSY until finished
     // requires: cli sandbox game
+    // serial: real game timing windows
     // timeout: 300
     // verifies: m-script-execution.clock, m-runtime-server.transitions, m-runtime-client.deadline
     public static async Task GameExecTimeout()
     {
-        Game.Mount();
+        await Game.Mount();
         await Game.Run();
         // The script ignores the token on purpose: it keeps running after cancellation so the
         // cancelling state and EXEC_BUSY can be observed, then really finishes.
@@ -146,7 +148,7 @@ public static partial class Scenarios
     // verifies: m-script-sources.paths, m-script-sources.collection, m-script-sources.external
     public static async Task GameExecSources()
     {
-        Game.Mount();
+        await Game.Mount();
         await Game.Run();
         Stand.Write("lib/helpers.csx", "int Helper() { return 7; }\n");
         Stand.Write("lib/inner.csx", "#load \"../lib2/more.csx\"\nint Inner() { return More() + 1; }\n");
@@ -189,12 +191,13 @@ public static partial class Scenarios
     // scenario: exec/interrupt
     // summary: Ctrl+C during exec: exit 130 INTERRUPTED with the output so far, cancellation reaches the script, the game stays running
     // requires: cli sandbox game
+    // serial: real game timing windows
     // timeout: 300
     // verifies: m-output.exit, m-script-execution.token-scope, m-runtime-client.deadline
     public static async Task ExecInterrupt()
     {
         if (OperatingSystem.IsWindows()) { Cli.Skip("Ctrl+C checks need a POSIX signal and run on Linux only"); return; }
-        Game.Mount();
+        await Game.Mount();
         await Game.Run();
         using var exec = Cli.Interruptible(Stand.Project, "--json", "exec", "Console.Write(\"s\"); await Task.Delay(8000); Console.Write(\"e\");");
         var stdout = exec.StandardOutput.ReadToEndAsync(); var stderr = exec.StandardError.ReadToEndAsync();
@@ -217,11 +220,12 @@ public static partial class Scenarios
     // scenario: game/recovery
     // summary: SIGKILL to the supervisor with a live game: the next status recovers the same Run, exec and stop work
     // requires: cli sandbox game
+    // serial: real game timing windows
     // timeout: 300
     // verifies: m-recovery.claim, m-recovery.resume, m-recovery.fault-injection
     public static async Task GameRecovery()
     {
-        Game.Mount();
+        await Game.Mount();
         var run = await Game.Run();
         long n = Game.Number(run);
         var identity = Stand.Run()!;
@@ -250,7 +254,7 @@ public static partial class Scenarios
     // verifies: m-checks.isolation-tests, s-sandbox.denials
     public static async Task GameIsolation()
     {
-        Game.Mount();
+        await Game.Mount();
         Stand.WriteScenario("control.txt", "control-content");
         string control = Stand.ScenarioAt("control.txt");
         string outside = Stand.ScenarioAt("outside");

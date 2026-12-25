@@ -11,15 +11,16 @@ namespace Checks;
 //   // scenario: run/lifecycle
 //   // summary: run → status → stop on a ready Run
 //   // requires: sandbox
-//   // timeout: 300            (optional, seconds; default 180)
-//   // verifies: m-run-lifecycle.admission, m-run-lifecycle.prepare
+    //   // timeout: 300            (optional, seconds; default 180)
+    //   // serial: timing windows  (optional; the scenario runs alone when --jobs > 1)
+    //   // verifies: m-run-lifecycle.admission, m-run-lifecycle.prepare
 //   public static async Task RunLifecycle() { ... }
 //
 // `requires` names what the machine must provide: cli (the rwh binary only), sandbox (the
 // product sandbox and the stand-in process), game (a licensed RimWorld via --game-path),
 // network (GitHub and SteamCMD). `verifies` cites Frostline statements by FQID; the runner
 // refuses to start when an FQID is not in .frostline/graph.
-public sealed record Scenario(string Name, string Summary, string[] Requires, string[] Verifies, MethodInfo Method, int TimeoutMs)
+public sealed record Scenario(string Name, string Summary, string[] Requires, string[] Verifies, MethodInfo Method, int TimeoutMs, bool Serial = false)
 {
     public string Stand => string.Join("+", Requires);
 }
@@ -28,6 +29,7 @@ public static class Inventory
 {
     public static readonly string[] Requirements = ["cli", "sandbox", "game", "network"];
     public const int DefaultTimeoutMs = 180_000;
+    public const int MaxTimeoutSeconds = 3600;
 
     static readonly Regex Header = new(@"^[ \t]*// scenario: (?<name>[\w./-]+)\r?\n(?<rest>(?:[ \t]*// [a-z]+:[^\r\n]*\r?\n)+)", RegexOptions.Multiline);
     static readonly Regex Field = new(@"^[ \t]*// (?<key>[a-z]+): ?(?<value>[^\r\n]*)", RegexOptions.Multiline);
@@ -60,8 +62,11 @@ public static class Inventory
                 if (requires.Contains("game") && !requires.Contains("sandbox")) throw new InvalidDataException($"{file}: scenario {name}: the game runs inside the sandbox; add `sandbox` to requires");
                 var verifies = Split(fields, "verifies", file, name, []);
                 if (verifies.Length == 0) throw new InvalidDataException($"{file}: scenario {name}: `verifies:` must cite at least one statement");
-                int timeout = fields.TryGetValue("timeout", out var t) && int.TryParse(t, out var seconds) && seconds > 0 ? seconds * 1000 : DefaultTimeoutMs;
-                all.Add(new Scenario(name, summary, requires.Order().ToArray(), verifies, info, timeout));
+                int timeout;
+                if (!fields.TryGetValue("timeout", out var t)) timeout = DefaultTimeoutMs;
+                else if (int.TryParse(t, out var seconds) && seconds > 0 && seconds <= MaxTimeoutSeconds) timeout = seconds * 1000;
+                else throw new InvalidDataException($"{file}: scenario {name}: `timeout:` is in seconds, 1 to {MaxTimeoutSeconds} (got `{t}`)");
+                all.Add(new Scenario(name, summary, requires.Order().ToArray(), verifies, info, timeout, fields.ContainsKey("serial")));
             }
         }
         var duplicates = all.GroupBy(s => s.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();

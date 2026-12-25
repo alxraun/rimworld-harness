@@ -29,16 +29,19 @@ public static partial class Scenarios
     // Waits until the Run is no longer busy (game exited by itself).
     static async Task<JsonObject> WaitFinished(int timeoutMs = 20000)
     {
-        JsonObject last = new();
         var sw = Stopwatch.StartNew();
+        // The snapshot on disk is polled; one status call then gives the authoritative answer.
+        bool finished = false;
         while (sw.ElapsedMilliseconds < timeoutMs)
         {
-            last = await Cli.Call("status");
-            if (last["busy"]?.GetValue<bool>() != true) return last;
-            await Task.Delay(150);
+            try { finished = !Stand.Busy(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (finished) break;
+            await Task.Delay(50);
         }
+        var last = await Cli.Raw(true, "", null, "status");
+        if (finished) return last.Json!;
         Cli.Check(false, "Run finishes by itself", "busy false", last);
-        return last;
+        return last.Json!;
     }
 
     // ------------------------------------------------------------------ lifecycle
@@ -107,15 +110,16 @@ public static partial class Scenarios
     // scenario: run/ready-timeout
 // summary: RUN_TIMEOUT ends the client wait only; later status confirms readiness
 // requires: cli sandbox
+// serial: asserts a wall-clock window
 // verifies: m-run-lifecycle.watch, m-readiness.probe, m-output.run
     public static async Task RunReadyTimeout()
     {
         await Cli.InitStand();
-        Stand.Manifest(Stand.Yaml(timeouts: "  run: 2\n"));
+        Stand.Manifest(Stand.Yaml(timeouts: "  run: 1\n"));
         var sw = Stopwatch.StartNew();
-        var run = await Cli.Fail("RUN_TIMEOUT", "run", "--", "delay=4000");
+        var run = await Cli.Fail("RUN_TIMEOUT", "run", "--", "delay=2000");
         sw.Stop();
-        Cli.Check(sw.ElapsedMilliseconds is >= 1900 and <= 6000, "RUN_TIMEOUT is reported at timeouts.run after the process started", "2–6 s", $"{sw.ElapsedMilliseconds} ms");
+        Cli.Check(sw.ElapsedMilliseconds is >= 900 and <= 6000, "RUN_TIMEOUT is reported at timeouts.run after the process started", "1–6 s", $"{sw.ElapsedMilliseconds} ms");
         Cli.Equal("1", run["run"]?.ToString(), "the timed-out Run keeps its number");
         Cli.Equal("starting", (string?)run["state"], "Run is still starting when the client gives up");
         Cli.Equal("false", run["ready"]?.ToJsonString(), "Run is not ready at timeout");
@@ -318,7 +322,6 @@ public static partial class Scenarios
         int game = identity?["game"]?["pid"]?.GetValue<int>() ?? -1;
         Cli.Check(owner > 0 && game > 0, "run records owner and game identity", "owner>0 and game.pid>0", identity);
         Cli.KillProcessOnly(owner);
-        await Task.Delay(300);
         Cli.Note(OperatingSystem.IsWindows()
             ? $"Process.Kill sent to supervisor pid {owner}; recorded game identity pid {game} (AppContainer/Job Object)"
             : $"SIGKILL sent to supervisor pid {owner}; recorded game identity pid {game} (bwrap wrapper), stand-in runs in a PID namespace so liveness is proven by the next status probe");
@@ -348,18 +351,19 @@ public static partial class Scenarios
     // scenario: run/ignore-shutdown
 // summary: ignored shutdown forces termination at timeouts.stop with forced true
 // requires: cli sandbox
+// serial: asserts a wall-clock window
 // verifies: m-run-lifecycle.stop, m-game-process.session
     public static async Task RunIgnoreShutdown()
     {
         await Cli.InitStand();
-        Stand.Manifest(Stand.Yaml(timeouts: "  stop: 2\n"));
+        Stand.Manifest(Stand.Yaml(timeouts: "  stop: 1\n"));
         var run = await Cli.Call("run", "--", "ignore", "selfexit=60000");
         Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
         var sw = Stopwatch.StartNew();
         var stop = await Cli.Call("stop");
         sw.Stop();
         Cli.Equal("true", stop["forced"]?.ToJsonString(), "stop forces termination at timeouts.stop");
-        Cli.Check(sw.ElapsedMilliseconds is >= 1500 and <= 12000, "forced stop happens after the 2 s graceful limit", "1.5–12 s", $"{sw.ElapsedMilliseconds} ms");
+        Cli.Check(sw.ElapsedMilliseconds is >= 900 and <= 12000, "forced stop happens after the 1 s graceful limit", "0.9–12 s", $"{sw.ElapsedMilliseconds} ms");
         var exit = stop["exitCode"]?.ToString();
         Cli.Check(stop["exitCode"] != null && stop["exitCode"]!.GetValue<int>() != 0, "a forced kill is not reported as exit 0", "nonzero exitCode", exit);
         Cli.Equal("\"stopped\"", stop["reason"]?.ToJsonString(), "reason stays stopped");
@@ -392,6 +396,7 @@ public static partial class Scenarios
     // scenario: run/hooks
 // summary: hooks in project root on the host, env without Steam secret, output in rwh.log, hook timeout
 // requires: cli sandbox
+// serial: asserts the hook limit against wall-clock time
 // verifies: m-hooks.shell, m-hooks.progress, m-hooks.timeout, m-steamcmd.secrecy
     public static async Task RunHooks()
     {
@@ -772,6 +777,7 @@ public static partial class Scenarios
     // scenario: run/interrupt
 // summary: Ctrl+C: run exits 130 with INTERRUPTED and the accepted Run continues
 // requires: cli sandbox
+// serial: signals a process by pid
 // verifies: m-output.exit, m-messages.cancel
     public static async Task RunInterrupt()
     {
@@ -780,7 +786,8 @@ public static partial class Scenarios
         if (OperatingSystem.IsWindows()) { Cli.Skip("Ctrl+C checks need a console control event and run on Linux only"); return; }
         using var process = Cli.Interruptible(Stand.Project, "--json", "run", "--", "delay=3000");
         var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-        await Task.Delay(800);
+        // Interrupt only an accepted Run: run.json exists from admission on.
+        await Stand.WaitUntil("run.json exists (Run accepted)", () => Stand.Run() != null, 15000, 20);
         bool exited = false;
         // A heavily loaded host may delay the CLI's signal handler; repeat the signal while it waits.
         for (int attempt = 0; attempt < 20 && !exited; attempt++) { Cli.Signal(process.Id, "INT"); exited = process.WaitForExit(500); }
@@ -852,6 +859,7 @@ public static partial class Scenarios
     // scenario: run/stop-recovery
 // summary: stop saved during beforeRun survives an owner crash; recovery records HOOK_OUTCOME_UNKNOWN and finalizes failed
 // requires: cli sandbox
+// serial: kills the owner inside a narrow window after stopAt
 // verifies: m-recovery.claim, m-recovery.interrupted, m-recovery.hooks
     public static async Task RunStopRecovery()
     {
@@ -892,6 +900,7 @@ public static partial class Scenarios
     // scenario: run/stop-recovery-live
 // summary: stop saved during a live Run survives an owner crash and recovery finishes stopped
 // requires: cli sandbox
+// serial: kills the owner inside a narrow window after stopAt
 // verifies: m-recovery.claim, m-recovery.resume
     public static async Task RunStopRecoveryLive()
     {
@@ -956,6 +965,7 @@ public static partial class Scenarios
     // scenario: run/hook-identity
 // summary: recovery confirms an interrupted hook whose shell exec'd its command instead of staying busy
 // requires: cli sandbox
+// serial: kills the owner after a timed hook
 // verifies: m-recovery.hooks, m-recovery.fault-injection
     public static async Task RunStopRecoveryHookIdentity()
     {

@@ -196,17 +196,28 @@ public static class Stand
 
     public static async Task<JsonObject> WaitReady(int timeoutMs = 30000)
     {
-        JsonObject last = new();
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        while (sw.ElapsedMilliseconds < timeoutMs)
+        // The snapshot on disk is polled; one status call then gives the authoritative answer.
+        while (sw.ElapsedMilliseconds < timeoutMs && Ready() is null)
         {
-            last = await Status();
-            // Not yet accepted (run null) is neither ready nor finished: keep polling.
-            if (last["ready"]?.GetValue<bool>() == true || last["run"] != null && last["busy"]?.GetValue<bool>() != true) break;
-            await Task.Delay(150);
+            await Task.Delay(50);
         }
+        var last = await Status();
         Cli.Check(last["ready"]?.GetValue<bool>() == true, "status confirms readiness", "ready true", last);
         return last;
+    }
+
+    // null while the Run is not ready yet (or not accepted); false once it ended without readiness.
+    static bool? Ready()
+    {
+        try
+        {
+            var run = Run();
+            if (run == null) return null;
+            if (run["ready"]?.GetValue<bool>() == true) return true;
+            return Busy() ? null : false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
     }
 
     // Status polled until execState returns to idle after a cancelled script actually finished.

@@ -29,6 +29,7 @@ public static class Program
     // KeepSessions created by the runner are kept.
     const int DefaultKeepSessions = 5;
     static readonly TimeSpan RotationGrace = TimeSpan.FromMinutes(15);
+    static readonly object ConsoleGate = new();
     static string Root = "";
 
     public static async Task<int> Main(string[] args)
@@ -42,7 +43,7 @@ public static class Program
     static void Usage()
     {
         Console.WriteLine("""
-            Checks <rwh-binary> <stand-in-binary> [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--list]
+            Checks <rwh-binary> <stand-in-binary> [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
 
             selection: scenario name, name prefix (run/), a requirement (cli, sandbox, game, network) or all.
                        A requirement selects every scenario whose most demanding requirement it is.
@@ -55,6 +56,8 @@ public static class Program
             --session DIR          reuse DIR; default .work/checks/<timestamp>/
             --keep                 retain everything, including passing scenarios and copied installs
             --keep-sessions N      keep the N newest sessions in .work/checks (default 5, 0 keeps all)
+            --jobs N               run up to N scenarios at once (default: processor count / 4, at most 4; 1 is one after another).
+                                   A scenario with a `serial:` header always runs alone, after the others.
             --list                 inventory with requirements and verified statements
             Exit codes: 0 all selected scenarios passed, 1 any failure or skip, 3 only blocked scenarios remain, 2 usage or inventory error.
             """);
@@ -70,6 +73,7 @@ public static class Program
         string? sessionParent = null, sessionPrefix = null;
         bool keep = false, list = false;
         int keepSessions = DefaultKeepSessions;
+        int jobs = -1;
         var selection = new List<string>();
         for (int i = 2; i < args.Length; i++)
         {
@@ -79,6 +83,10 @@ public static class Program
                 case "--session": session = Path.GetFullPath(args[++i]); break;
                 case "--keep": keep = true; break;
                 case "--list": list = true; break;
+                case "--jobs":
+                    if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out jobs) || jobs < 1 || jobs > 64) { Console.WriteLine("--jobs needs a number from 1 to 64"); return 2; }
+                    i++;
+                    break;
                 case "--keep-sessions":
                     if (i + 1 >= args.Length || !int.TryParse(args[i + 1], out keepSessions) || keepSessions < 0) { Console.WriteLine("--keep-sessions needs a non-negative number"); return 2; }
                     i++;
@@ -113,6 +121,7 @@ public static class Program
             sel.Equals("all", StringComparison.OrdinalIgnoreCase) ||
             sel.Equals(s.Name, StringComparison.OrdinalIgnoreCase) ||
             s.Name.StartsWith(sel.EndsWith('/') ? sel : sel + "/", StringComparison.OrdinalIgnoreCase) ||
+            (sel.Equals("serial", StringComparison.OrdinalIgnoreCase) && s.Serial) ||
             s.Requires.Contains(sel, StringComparer.OrdinalIgnoreCase) && s.Requires.All(r => Rank(r) <= Rank(sel));
 
         if (list)
@@ -120,7 +129,7 @@ public static class Program
             var shown = selection.Count == 0 ? all : all.Where(s => selection.Any(sel => Matches(s, sel))).ToList();
             foreach (var s in shown)
             {
-                Console.WriteLine($"{s.Stand,-16} {s.Name,-28} {(Available(s) ? "" : "(unavailable: --game-path) ")}{s.Summary}");
+                Console.WriteLine($"{s.Stand,-16} {s.Name,-28} {(Available(s) ? "" : "(unavailable: --game-path) ")}{(s.Serial ? "(serial) " : "")}{s.Summary}");
                 Console.WriteLine($"{"",47}verifies: {string.Join(", ", s.Verifies)}");
             }
             Console.WriteLine($"{shown.Count} scenarios ({all.Count} total); {known.Count} statements in the graph; {all.SelectMany(s => s.Verifies).Distinct().Count(id => known.Contains(id))} cited by at least one scenario");
@@ -141,51 +150,91 @@ public static class Program
         Console.WriteLine($"game {game ?? "(none)"} (-Headless)");
         Console.WriteLine($"OS {Environment.OSVersion} {RuntimeInformation.OSArchitecture}, {RuntimeInformation.FrameworkDescription}");
         Console.WriteLine($"scenarios: {chosen.Length} ({string.Join(", ", chosen.Select(s => s.Name))})");
+        if (jobs < 0) jobs = DefaultJobs;
+        if (jobs > chosen.Length) jobs = chosen.Length;
+        Console.WriteLine($"jobs: {jobs}{(jobs > 1 && chosen.Any(s => s.Serial) ? $" ({chosen.Count(s => s.Serial)} serial scenarios run alone afterwards)" : "")}");
         Console.WriteLine($"evidence: {(keep ? "everything retained (--keep)" : $"kept for non-passing scenarios; newest {keepSessions} sessions")}");
 
-        var results = new List<ScenarioResult>();
-        foreach (var scenario in chosen)
+        // Every scenario is a child process in its own directory with its own environment, so
+        // scenarios without timing windows share the machine; serial ones run alone afterwards.
+        var results = new ScenarioResult[chosen.Length];
+        async Task Execute(int i)
         {
+            var scenario = chosen[i];
             string dir = Path.Combine(session, scenario.Name.Replace('/', '_'));
             Directory.CreateDirectory(dir);
-            Console.WriteLine();
-            Console.WriteLine($"==== {scenario.Name} [{scenario.Stand}] — {scenario.Summary}");
-            // A requirement the machine cannot meet is blocked, never passed or skipped silently.
-            ScenarioResult result = Available(scenario) ? await RunChild(binary, standIn, scenario, dir, game)
-                : new ScenarioResult(scenario.Name, scenario.Stand, "blocked", 0, [],
-                    "requires game: pass --game-path DIR with a licensed RimWorld installation", "no game installation on this host (--game-path DIR)", 0, []);
-            results.Add(result);
+            ScenarioResult result;
+            try
+            {
+                // A requirement the machine cannot meet is blocked, never passed or skipped silently.
+                result = !Available(scenario)
+                    ? new ScenarioResult(scenario.Name, scenario.Stand, "blocked", 0, [],
+                        "requires game: pass --game-path DIR with a licensed RimWorld installation", "no game installation on this host (--game-path DIR)", 0, [])
+                    : await RunChild(binary, standIn, scenario, dir, game);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { result = new ScenarioResult(scenario.Name, scenario.Stand, "failed", 0, [], e.ToString(), null, 0, []); }
+            results[i] = result;
             File.WriteAllText(Path.Combine(dir, "output.log"), string.Join('\n', result.Output));
             File.WriteAllText(Path.Combine(dir, "scenario.json"), result.ToJson().ToJsonString());
-            Console.WriteLine(string.Join('\n', result.Output));
-            Console.WriteLine($"==== {scenario.Name}: {result.Status.ToUpperInvariant()} checks={result.Checks} in {result.DurationMs} ms" +
-                (result.Error == null ? "" : $"\n     {result.Error}"));
+            lock (ConsoleGate)
+            {
+                Console.WriteLine();
+                Console.WriteLine($"==== {scenario.Name} [{scenario.Stand}] — {scenario.Summary}");
+                Console.WriteLine(string.Join('\n', result.Output));
+                Console.WriteLine($"==== {scenario.Name}: {result.Status.ToUpperInvariant()} checks={result.Checks} in {result.DurationMs} ms" +
+                    (result.Error == null ? "" : $"\n     {result.Error}"));
+            }
             // Stands are disposable: keep the logs, screenshots and reports, drop the
             // copied game/stand-in installs so a session does not grow to gigabytes.
             if (!keep) Retain(dir, result.Status);
         }
+        async Task Lanes(IEnumerable<int> order)
+        {
+            // A real game takes a core and about 2 GB: it holds two lanes.
+            int Weight(Scenario s) => s.Requires.Contains("game") ? 2 : 1;
+            using var free = new SemaphoreSlim(jobs * 2);
+            var running = new List<Task>();
+            foreach (int i in order)
+            {
+                int weight = Weight(chosen[i]);
+                await free.WaitAsync(weight);
+                running.Add(Task.Run(async () => { try { await Execute(i); } finally { free.Release(weight); } }));
+            }
+            await Task.WhenAll(running);
+        }
+        var indexes = Enumerable.Range(0, chosen.Length).ToArray();
+        if (jobs == 1) foreach (int i in indexes) await Execute(i);
+        else
+        {
+            await Lanes(indexes.Where(i => !chosen[i].Serial));
+            foreach (int i in indexes.Where(i => chosen[i].Serial)) await Execute(i);
+        }
+        var ordered = results.ToList();
 
         var summary = new JsonObject
         {
             ["session"] = session, ["rwh"] = binary, ["rwhVersion"] = version, ["standIn"] = standIn, ["game"] = game,
             ["os"] = Environment.OSVersion.ToString(), ["runtime"] = RuntimeInformation.FrameworkDescription,
             ["startedAt"] = DateTimeOffset.UtcNow.ToString("O"),
-            ["results"] = new JsonArray(results.Select((r, i) => r.ToJson(chosen[i].Verifies)).ToArray())
+            ["results"] = new JsonArray(ordered.Select((r, i) => r.ToJson(chosen[i].Verifies)).ToArray())
         };
         File.WriteAllText(Path.Combine(session, "results.json"), summary.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-        File.WriteAllText(Path.Combine(session, "summary.md"), Summary(results, session, binary, version, game));
+        File.WriteAllText(Path.Combine(session, "summary.md"), Summary(ordered, session, binary, version, game));
         // Only sessions the runner created by timestamp are rotated, never a --session
         // directory; a session still being written (another run in parallel) is spared.
         if (!keep && keepSessions > 0 && sessionParent != null) Rotate(sessionParent, sessionPrefix!, session, keepSessions);
 
         Console.WriteLine();
-        Console.WriteLine(Summary(results, session, binary, version, game));
-        bool anyFailure = results.Any(r => r.Status is "failed" or "timeout" or "skipped" or "not-implemented");
-        bool anyBlocked = results.Any(r => r.Status == "blocked");
+        Console.WriteLine(Summary(ordered, session, binary, version, game));
+        bool anyFailure = ordered.Any(r => r.Status is "failed" or "timeout" or "skipped" or "not-implemented");
+        bool anyBlocked = ordered.Any(r => r.Status == "blocked");
         int code = anyFailure ? 1 : anyBlocked ? 3 : 0;
         Console.WriteLine($"Checks exit {code}" + (anyBlocked && code == 3 ? " (scenarios blocked on this host: see blocked)" : ""));
         return code;
     }
+
+    // Scenarios wait on processes far more than they compute, so a few lanes fit on one core.
+    static int DefaultJobs => Math.Clamp(Environment.ProcessorCount / 4, 1, 4);
 
     static IEnumerable<(string File, string Text)> Sources()
     {

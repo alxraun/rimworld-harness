@@ -17,21 +17,36 @@ standin="$PWD/.work/standin/RimWorld"
 "${checks[@]}"                    # cli sandbox: every scenario without the game
 "${checks[@]}" run/ isolation/    # by prefix
 "${checks[@]}" game --game-path /path/to/RimWorld
+"${checks[@]}" --jobs 1          # one scenario at a time
 ```
 
 ```text
-Checks RWH STAND-IN [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--list]
+Checks RWH STAND-IN [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
 
 selection   scenario name, name prefix (run/), a requirement or all
             cli      the rwh binary only
             sandbox  the product sandbox and the stand-in process (includes cli); default: cli sandbox
             game     a licensed RimWorld 1.7 through --game-path, always -Headless (includes sandbox)
-            network  GitHub Releases and SteamCMD with their authorization
-            A requirement selects every scenario whose most demanding requirement it is.
-            A scenario whose requirement the machine cannot meet is blocked, never skipped.
+             network  GitHub Releases and SteamCMD with their authorization
+             serial   every scenario with a `serial:` header
+             A requirement selects every scenario whose most demanding requirement it is.
+             A scenario whose requirement the machine cannot meet is blocked, never skipped.
+--jobs N     up to N scenarios at once (default: processor count / 4, at most 4)
+             a real-game scenario holds two of them (two instances at the default on a 16-core host)
 ```
 
 A scenario is one hypothesis: one stand, a set of checks, the statements it verifies. A failed check stops the scenario; `Cli.Multiple` records a block of independent checks before stopping. One suite, one verdict: `passed` needs at least one executed check; `failed`, `timeout`, `skipped` and `blocked` inside the selection are failures. Exit 0 all passed, 1 any failure or skip, 3 only blocked, 2 usage or inventory error.
+
+## Concurrency
+
+Every scenario is a child process with its own directory, project and environment, so with `--jobs` above 1 they share the machine; a scenario's output is printed when it ends and `results.json` keeps the inventory order. The header decides how a scenario may run:
+
+```text
+// timeout: 300            seconds, 1 to 3600 (default 180)
+// serial: <reason>        optional; the scenario runs alone after the others
+```
+
+Mark a scenario `serial` when it asserts a wall-clock window, signals a process by pid or kills a process. Poll state on disk (`run.json`) and take one `status` call for the authoritative answer; do not sleep for a fixed time when a condition can be awaited.
 
 ## Stands
 

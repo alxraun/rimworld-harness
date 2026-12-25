@@ -16,6 +16,8 @@
   <codemap>
   <![CDATA[
 * `Checks.Program.Parent` -> `Checks.Inventory.Load` -> `Checks.Program.RunChild` -> `Checks.Program.Child` -> `Scenarios.<Scenario>`
+* `Checks.Program.Parent` -> `Checks.Program.Lanes` -> `SemaphoreSlim` == `--jobs` | `Scenario.Serial` => `Checks.Program.Execute` -> `Checks.Program.RunChild`
+* `Checks.Program.Matches` -> `serial` => `Scenario.Serial` == `true`
 * `Checks.Inventory.Load` -> `Checks.Inventory.Statements` => `.frostline/graph/*.xml`
 * `Checks.Program.Matches` -> `Scenario.Requires` == `cli` | `sandbox` | `game` | `network`
 * `Checks.Program.Child` -> `Checks.Cli.Raw` -> `rwh` | `Checks.Game.Mount` -> `rwh init --game-path`
