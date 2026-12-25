@@ -8,9 +8,9 @@ namespace Rwh.Mods;
 
 public static partial class ModManager
 {
-    public static Task InstallGame(string destination, string branch, string? steamcmd, Action<string> log,
+    public static Task InstallGame(string destination, string branch, string? steamcmd, string? username, Action<string> log,
         CancellationToken ct) =>
-        SteamCmd.Run(destination, branch, null, steamcmd, log, ct);
+        SteamCmd.Run(destination, branch, null, steamcmd, username, log, ct);
 }
 
 internal static class SteamCmd
@@ -41,7 +41,7 @@ internal static class SteamCmd
         }
         if (encoded == null) return null;
         try { return Convert.FromBase64String(encoded); }
-        catch (FormatException) { throw Auth(); }
+        catch (FormatException) { throw Auth("RWH_STEAM_CONFIG_BASE64 is not valid Base64"); }
     }
 
     public static string Executable(string? argument)
@@ -59,8 +59,19 @@ internal static class SteamCmd
         throw new Failure("DEPENDENCY_MISSING", $"SteamCMD executable not found: {explicitPath ?? name}.");
     }
 
-    static Failure Auth() => new("STEAM_AUTH_REQUIRED",
-        "Sign in to SteamCMD separately with a licensed account and refresh its saved session.");
+    // The account name is not a secret; it is all SteamCMD needs to reuse its own saved session.
+    // It comes only from the user: never from a Steam or SteamCMD configuration file.
+    internal static string? Account(string? argument)
+    {
+        string? name = argument ?? Environment.GetEnvironmentVariable("RWH_STEAM_USERNAME");
+        if (name != null && !Regex.IsMatch(name, @"\A[A-Za-z0-9_.-]+\z"))
+            throw Invalid("Expected a Steam account name (letters, digits, '_', '.', '-').");
+        return name;
+    }
+
+    static Failure Auth(string reason) => new("STEAM_AUTH_REQUIRED",
+        $"SteamCMD did not accept the login: {reason}. Run `steamcmd +login <account name>` once on this machine and pass " +
+        "the name with --steam-username or RWH_STEAM_USERNAME, or point RWH_STEAM_CONFIG_FILE at a config.vdf.");
 
     // The session directory carries the imported config.vdf and is removed when Run ends. A process
     // killed meanwhile leaves it behind: its lock file is held open with FileShare.None for the whole
@@ -78,9 +89,8 @@ internal static class SteamCmd
         }
     }
 
-    // SteamCMD requires the account name even with a saved session.
     // Never echo config values, arguments or raw login diagnostics.
-    static string? Account(string vdf)
+    static string? ImportedAccount(string vdf)
     {
         var match = Regex.Match(vdf, """
             "Accounts"\s*\{\s*"([a-zA-Z0-9_.-]+)"\s*\{
@@ -88,36 +98,20 @@ internal static class SteamCmd
         return match.Success ? match.Groups[1].Value : null;
     }
 
-    static string? NativeAccount(string executable)
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string[] dirs = OperatingSystem.IsWindows() ? [Path.GetDirectoryName(executable)!] :
-            [Path.Combine(home, "Steam"), Path.Combine(home, ".steam", "steam"), Path.Combine(home, ".steam"),
-             Path.Combine(home, "Library", "Application Support", "Steam"), Path.GetDirectoryName(executable)!];
-        foreach (string dir in dirs)
-        {
-            var path = Path.Combine(dir, "config", "config.vdf");
-            if (!File.Exists(path)) continue;
-            string vdf = File.ReadAllText(path);
-            if (vdf.Contains("\"ConnectCache\"", StringComparison.OrdinalIgnoreCase) && Account(vdf) is string account)
-                return account;
-        }
-        return null;
-    }
-
-    public static async Task Run(string destination, string? branch, long? workshop, string? steamcmd,
+    public static async Task Run(string destination, string? branch, long? workshop, string? steamcmd, string? username,
         Action<string> log, CancellationToken ct)
     {
         string executable = Executable(steamcmd);
         byte[]? config = Import();
+        string? account = Account(username);
         DirectoryInfo? home = null;
         FileStream? session = null;
         try
         {
-            string? account;
             if (config != null)
             {
-                account = Account(Encoding.UTF8.GetString(config)) ?? throw Auth();
+                if (account != null) throw Invalid("Set only one of a Steam account name and an imported config.vdf.");
+                account = ImportedAccount(Encoding.UTF8.GetString(config)) ?? throw Auth("the imported config.vdf names no account");
                 RemoveOrphanSessions();
                 home = Directory.CreateTempSubdirectory(Session);
                 session = new FileStream(Path.Combine(home.FullName, Lock), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
@@ -141,7 +135,11 @@ internal static class SteamCmd
                 Directory.CreateDirectory(dir);
                 await File.WriteAllBytesAsync(Path.Combine(dir, "config.vdf"), config, ct);
             }
-            else account = NativeAccount(executable) ?? (workshop != null ? "anonymous" : throw Auth());
+            else if (account == null)
+            {
+                if (workshop == null) throw Auth("no Steam account name was given for the game download");
+                account = "anonymous";
+            }
 
             log(workshop == null ? "Downloading RimWorld via SteamCMD" : $"Downloading Workshop item {workshop}");
             Directory.CreateDirectory(destination);
@@ -187,28 +185,33 @@ internal static class SteamCmd
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch (InvalidOperationException) { }
         });
-        bool auth = false, success = false;
+        bool auth = false, success = false, guard = false, subscription = false, credentials = false;
+        string reason = "refused";
         async Task Drain(StreamReader reader)
         {
             while (await reader.ReadLineAsync() is string line)
             {
                 if (line.Contains("Success!", StringComparison.OrdinalIgnoreCase) ||
                     line.Contains("Downloaded item", StringComparison.OrdinalIgnoreCase)) success = true;
+                if (line.Contains("Steam Guard", StringComparison.OrdinalIgnoreCase)) guard = true;
+                if (line.Contains("No subscription", StringComparison.OrdinalIgnoreCase) ||
+                    line.Contains("No license", StringComparison.OrdinalIgnoreCase)) subscription = true;
                 if (line.Contains("Password:", StringComparison.OrdinalIgnoreCase) ||
                     line.Contains("Invalid Password", StringComparison.OrdinalIgnoreCase) ||
-                    line.Contains("Steam Guard", StringComparison.OrdinalIgnoreCase) ||
                     line.Contains("Not logged on", StringComparison.OrdinalIgnoreCase) ||
-                    line.Contains("No subscription", StringComparison.OrdinalIgnoreCase) ||
-                    line.Contains("No license", StringComparison.OrdinalIgnoreCase) ||
                     // @NoPromptForPassword turns a login without a saved session into this failure (exit 5).
                     line.Contains("No cached credentials", StringComparison.OrdinalIgnoreCase) ||
-                    line.Contains("Cached credentials not found", StringComparison.OrdinalIgnoreCase)) auth = true;
+                    line.Contains("Cached credentials not found", StringComparison.OrdinalIgnoreCase)) credentials = true;
+                if (guard || subscription || credentials) auth = true;
             }
         }
         await Task.WhenAll(process.WaitForExitAsync(), Drain(process.StandardOutput), Drain(process.StandardError));
         ct.ThrowIfCancellationRequested();
         if (process.ExitCode == 0 && (args.Count == 1 || success)) return 0;
-        if (auth) throw Auth();
+        if (credentials) reason = "no saved session for this account";
+        else if (guard) reason = "Steam Guard";
+        else if (subscription) reason = "this account has no subscription for the item";
+        if (auth) throw Auth(reason);
         // Exit 7 after a success line: the bootstrapper restarted and the relaunched SteamCMD completed the command.
         return success && process.ExitCode == 7 ? 0 : process.ExitCode;
     }

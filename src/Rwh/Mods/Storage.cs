@@ -166,7 +166,7 @@ public static partial class ModManager
         finally { FinishPublication(); }
     }
 
-    public static async Task Prepare(Manifest m, string? steamcmd, Action<string> log, CancellationToken ct)
+    public static async Task Prepare(Manifest m, string? steamcmd, string? username, Action<string> log, CancellationToken ct)
     {
         var cache = ReadCache();
         var releases = new GithubReleases(Stage, log);
@@ -178,7 +178,7 @@ public static partial class ModManager
                 ct.ThrowIfCancellationRequested();
                 if (Usable(cache, id, spec)) continue;
                 log($"Preparing {id}");
-                if (spec.Workshop != null) await InstallWorkshop(cache, id, spec, steamcmd, log, ct);
+                if (spec.Workshop != null) await InstallWorkshop(cache, id, spec, steamcmd, username, log, ct);
                 else
                 {
                     var release = await releases.Fetch(spec, ct);
@@ -200,7 +200,7 @@ public static partial class ModManager
         finally { Remove(Stage); }
     }
 
-    public static async Task<object[]> Update(Manifest m, string[] ids, bool check, string? steamcmd,
+    public static async Task<object[]> Update(Manifest m, string[] ids, bool check, string? steamcmd, string? username,
         Action<string> log, CancellationToken ct)
     {
         var cache = ReadCache();
@@ -225,7 +225,7 @@ public static partial class ModManager
                 string current = record.Version;
                 if (spec.Workshop != null && !check)
                 {
-                    try { await InstallWorkshop(cache, packageId, spec, steamcmd, log, ct); }
+                    try { await InstallWorkshop(cache, packageId, spec, steamcmd, username, log, ct); }
                     finally { Remove(Stage); }
                     results.Add(new { packageId, status = "updated", current = cache.Packages[packageId].Version });
                 }

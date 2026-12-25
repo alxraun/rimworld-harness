@@ -80,7 +80,7 @@ sealed class Owner(RunState s,Keys keys)
             var server=Wire.Serve(state.HostPipe,state.Run,keys.Host,owner.Handle,state.Log,lifetime.Token);
             if(server.IsFaulted) await server;
             Announce(new {state.Run});
-            await owner.Run(process,resume,request.SteamPath);
+            await owner.Run(process,resume,request);
             owner.finished.TrySetResult();
             Task[] pending;
             lock(owner.clients) pending=owner.clients.Select(c=>c.Task).ToArray();
@@ -154,10 +154,10 @@ sealed class Owner(RunState s,Keys keys)
         return null;
     }
 
-    async Task Prepare(string? steamPath)
+    async Task Prepare(Options request)
     {
         var ct=stop.Token;
-        await ModManager.Prepare(s.Manifest,steamPath,s.Log,ct);
+        await ModManager.Prepare(s.Manifest,request.SteamPath,request.SteamUser,s.Log,ct);
         await Processes.Hooks(s,false,ct);
         if(s.Errors.Count!=0)return;
         ct.ThrowIfCancellationRequested();
@@ -170,13 +170,13 @@ sealed class Owner(RunState s,Keys keys)
         s.Intent=true;s.Save();
     }
 
-    async Task Run(Process? game,bool resume,string? steam)
+    async Task Run(Process? game,bool resume,Options request)
     {
         if(!resume)
         {
             try
             {
-                await Prepare(steam);
+                await Prepare(request);
                 if(s.Intent)
                 {
                     stop.Token.ThrowIfCancellationRequested();

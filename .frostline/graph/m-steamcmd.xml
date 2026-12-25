@@ -3,14 +3,18 @@
   <purpose>Use SteamCMD on the host for the game and Workshop.</purpose>
   <statements>
     <executable>Find SteamCMD independently of the game source selection via --steamcmd-path, then RWH_STEAMCMD_PATH, then steamcmd in PATH. Do not replace an explicit invalid setting with a fallback. Require the tool only when needed.</executable>
-    <session>Locally and in CI, use an existing session or import config.vdf from the file named by RWH_STEAM_CONFIG_FILE on any OS, or from RWH_STEAM_CONFIG_BASE64 on Unix only: a Windows environment value cannot carry a real config.vdf, so refuse it with INVALID_CONFIG there and when both are set. Do not accept a Steam password. The user performs authorization and its refresh; return STEAM_AUTH_REQUIRED when needed.</session>
+    <session>Locally, use the existing SteamCMD session of the Steam account name given by --steam-username or RWH_STEAM_USERNAME; the credentials stay with SteamCMD. In CI, import config.vdf from the file named by RWH_STEAM_CONFIG_FILE on any OS, or from RWH_STEAM_CONFIG_BASE64 on Unix only: a Windows environment value cannot carry a real config.vdf, so refuse it with INVALID_CONFIG there, when both are set and when an account name is also given. Do not accept a Steam password. RWH reads no Steam or SteamCMD configuration of its own accord. The user performs authorization and its refresh; return STEAM_AUTH_REQUIRED with the reason and the ways to sign in.</session>
+    <anonymous>Workshop items download anonymously unless an account name or an imported config is given. Downloading the game requires one of them. A refused login is reported, never replaced by another account.</anonymous>
     <secrecy>Do not store the secret value, its path or decoded content in RWH metadata, logs or responses. Do not pass them to the game, hooks or the SteamCMD child. The imported config lives only in a private temporary session directory, removed when the download ends; a directory left by an interrupted run is removed on the next import, while directories of live runs stay.</secrecy>
     <verify-secret>Verify tool selection priorities independently of the game. With a test marker, verify that there is no leakage into files, processes or output streams.</verify-secret>
   </statements>
   <codemap>
   <![CDATA[
 * `Rwh.Mods.SteamCmd.Executable` -> `--steamcmd-path` | `RWH_STEAMCMD_PATH` | `PATH` -> `steamcmd`
+* `Rwh.Mods.SteamCmd.Run` -> `Rwh.Mods.SteamCmd.Account` -> `--steam-username` | `RWH_STEAM_USERNAME` -> `+login <name>`
 * `Rwh.Mods.SteamCmd.Run` -> `Rwh.Mods.SteamCmd.Import` -> `RWH_STEAM_CONFIG_FILE` | `RWH_STEAM_CONFIG_BASE64` -> `config.vdf` -> `STEAM_AUTH_REQUIRED`
+* `Rwh.Mods.SteamCmd.Run` -> `workshop != null` + `Account == null` + `Import == null` => `+login anonymous`
+* `Rwh.Mods.SteamCmd.Run` -> `workshop == null` + `Account == null` + `Import == null` => `STEAM_AUTH_REQUIRED`
 * `Rwh.Mods.SteamCmd.Import` -> `IsWindows` + `RWH_STEAM_CONFIG_BASE64` | `RWH_STEAM_CONFIG_FILE` + `RWH_STEAM_CONFIG_BASE64` | unreadable => `INVALID_CONFIG`
 * `Rwh.Mods.SteamCmd.Invoke` | `Rwh.Supervisor.Processes.Hooks` | `Rwh.Sandbox.Windows.Hook` -> `Rwh.Mods.SteamCmd.Secrets` => removed from child environment
 * `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.Run` -> `+app_update 294100` -> `.rwh/game/Incoming`

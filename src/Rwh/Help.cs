@@ -75,16 +75,19 @@ static class Help
         ["init"] = """
         rwh init — prepare the stand
 
-        rwh init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE]
+        rwh init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE] [--steam-username NAME]
 
         Options
           --game-path DIR      copy a licensed native RimWorld installation from DIR
           --source steamcmd    download the game through SteamCMD instead
           --steamcmd-path FILE locate SteamCMD (else RWH_STEAMCMD_PATH, then PATH)
+          --steam-username NAME Steam account name whose saved SteamCMD session to use
+                               (else RWH_STEAM_USERNAME); Workshop items need none
 
         Examples
           rwh init --game-path /games/RimWorld
           rwh init --source steamcmd
+          rwh init --source steamcmd --steam-username alice
           rwh init                          # reuse the saved source, refresh
 
         Constraints
@@ -97,8 +100,11 @@ static class Help
           First init creates rwh.yaml in cwd (registering ./About/About.xml once when
           present) and adds .rwh/ to .gitignore. Re-init never rewrites the manifest,
           preserves user data and changes nothing when everything is current.
-          SteamCMD reuses an existing session, RWH_STEAM_CONFIG_FILE or (Unix only)
-           RWH_STEAM_CONFIG_BASE64; no prompts.
+          SteamCMD reuses the saved session of --steam-username, or an imported
+           RWH_STEAM_CONFIG_FILE or (Unix only) RWH_STEAM_CONFIG_BASE64; no prompts,
+           never both. RWH reads no Steam or SteamCMD configuration by itself.
+           Workshop items download anonymously unless a name or config is given;
+           the game download needs one of them (STEAM_AUTH_REQUIRED).
           Installs .agents/skills/rwh/ idempotently and retires only unchanged
           legacy references it bundled itself.
 
@@ -108,13 +114,14 @@ static class Help
         ["run"] = """
         rwh run — launch the game and return at technical readiness
 
-        rwh run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [-- ARG...]
+        rwh run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [--steam-username NAME] [-- ARG...]
 
         Options
           --profile NAME       profile from the manifest (default: default)
           --with ID            add one mod or DLC packageId for this Run, repeatable
           --without ID         remove one from the selection, repeatable
           --steamcmd-path FILE locate SteamCMD for prepared remote mods
+          --steam-username NAME Steam account name for Workshop downloads in beforeRun
           -- ARG...            literal arguments appended to game.args, no expansion
 
         Examples
@@ -224,12 +231,13 @@ static class Help
         ["update-mods"] = """
         rwh update-mods — refresh remote mod dependencies
 
-        rwh update-mods [--check] [--steamcmd-path FILE] [ID...]
+        rwh update-mods [--check] [--steamcmd-path FILE] [--steam-username NAME] [ID...]
 
         Options
           --check              report newer versions without changing anything;
                                also allowed while a Run is active
           --steamcmd-path FILE locate SteamCMD
+          --steam-username NAME Steam account name for Workshop downloads
           ID...                restrict to these packageIds of the effective manifest
 
         Examples

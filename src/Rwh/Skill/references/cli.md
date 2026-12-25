@@ -4,12 +4,12 @@
 rwh --help
 rwh --version [--json]
 rwh <command> [--help] [--json] [-v | --verbose] [--config FILE] ...
-rwh init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE]
-rwh run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [-- ARG...]
+rwh init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE] [--steam-username NAME]
+rwh run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [--steam-username NAME] [-- ARG...]
 rwh stop
 rwh status
 rwh exec [--timeout SECONDS] [--file FILE | CODE]
-rwh update-mods [--check] [--steamcmd-path FILE] [ID...]
+rwh update-mods [--check] [--steamcmd-path FILE] [--steam-username NAME] [ID...]
 rwh reset [--yes]
 rwh clean [--yes]
 ```

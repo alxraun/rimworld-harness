@@ -232,12 +232,12 @@ static class Workspace
         try
         {
             if(src.Path!=null) Copy(src.Path,Stage,true,o.Progress,ct);
-            else await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.Progress,ct);
+            else await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
             var version=Verify(Stage,m.Game.Version);
             bool had=Directory.Exists(Install);
             if(!had||!File.Exists(Install+"/Version.txt")||File.ReadAllText(Install+"/Version.txt")!=File.ReadAllText(Stage+"/Version.txt")||Read<Source>(Choice)!=src)
                 changed.Add("game");
-            await ModManager.Prepare(m,o.SteamPath,o.Progress,ct);
+            await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
             Remove(Stage+"/Mods");
             Directory.CreateDirectory(Data+"/Temp");
             SeedPrefs();

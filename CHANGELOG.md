@@ -11,6 +11,9 @@ section of the released version as the GitHub release notes.
 
 - SteamCMD import from `RWH_STEAM_CONFIG_FILE` (path to `config.vdf`) on every platform.
 - `install.ps1 -NoPathUpdate`: install without changing the user PATH.
+- `--steam-username NAME` and `RWH_STEAM_USERNAME`: the Steam account name whose
+  saved SteamCMD session to use for the game download. Available on `init`, `run`
+  and `update-mods`.
 
 ### Changed
 
@@ -21,6 +24,11 @@ section of the released version as the GitHub release notes.
 - `RWH_STEAM_CONFIG_BASE64` is refused on Windows with `INVALID_CONFIG`: a Windows
   environment value cannot carry a real `config.vdf`. Setting both variables is
   `INVALID_CONFIG` everywhere.
+- Workshop items download anonymously unless `--steam-username` or an imported
+  `config.vdf` is given; the game download requires one of them. RWH no longer reads
+  Steam or SteamCMD configuration files on its own. `STEAM_AUTH_REQUIRED` names the
+  reason (no saved session, Steam Guard, no subscription) and the ways to sign in;
+  an account name together with an imported config is `INVALID_CONFIG`.
 
 ### Fixed
 
@@ -29,6 +37,9 @@ section of the released version as the GitHub release notes.
   running imports are kept.
 - SteamCMD import on Windows: a fresh copy updates itself and exits 7 on its first
   run; RWH now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`.
+- The supervisor and a `stop` request could write `run.json` at once and share one
+  temporary file; one writer failed and the supervisor exited. Each write now uses
+  its own temporary file before the atomic replace.
 
 ## [0.1.0] - 2026-12-22
 

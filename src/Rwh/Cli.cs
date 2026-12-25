@@ -15,6 +15,7 @@ sealed class Options
     public bool Json,Verbose,Help,Yes,Check,Steam,Version;
     public string? Config {get;set;}
     public string? SteamPath {get;set;}
+    public string? SteamUser {get;set;}
     public string? GamePath,File,Topic;
     public int? Timeout;
     public Selection Selection {get;set;}=new("default",[],[]);
@@ -49,6 +50,10 @@ sealed class Options
                 case "--game-path" when o.Command=="init":o.GamePath=Path.GetFullPath(Value());break;
                 case "--source" when o.Command=="init":if(Value()!="steamcmd")throw Bad("Expected steamcmd");o.Steam=true;break;
                 case "--steamcmd-path" when o.Command is "init" or "run" or "update-mods":o.SteamPath=Path.GetFullPath(Value());break;
+                case "--steam-username" when o.Command is "init" or "run" or "update-mods":
+                    o.SteamUser=Value();
+                    if(!System.Text.RegularExpressions.Regex.IsMatch(o.SteamUser,@"\A[A-Za-z0-9_.-]+\z"))throw Bad("Expected a Steam account name (letters, digits, '_', '.', '-')");
+                    break;
                 case "--profile" when o.Command=="run":profile=Value();break;
                 case "--with" when o.Command=="run":add.Add(Value());break;
                 case "--without" when o.Command=="run":remove.Add(Value());break;
@@ -148,7 +153,7 @@ static class Cli
                 using(var file=o.Check?null:Workspace.Acquire())
                 {
                     var m=Configuration.Parse(File.ReadAllText(o.Config??"rwh.yaml"));
-                    var results=await ModManager.Update(m,o.Operands.ToArray(),o.Check,o.SteamPath,o.Progress,ct);
+                    var results=await ModManager.Update(m,o.Operands.ToArray(),o.Check,o.SteamPath,o.SteamUser,o.Progress,ct);
                     var array=JsonSerializer.SerializeToNode(results,Wire.Json)!.AsArray();
                     if(array.Any(x=>(string?)x?["status"]=="failed"))
                         return new {results,error="UPDATE_FAILED",message="One or more updates failed."};

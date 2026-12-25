@@ -246,13 +246,14 @@ public static class External
         Cli.Check((string?)Entry(id)["contentId"] == content && File.GetLastWriteTimeUtc(At($".rwh/mods/{id}/About/About.xml")) == stamp,
             "init does not touch a healthy prepared Workshop entry");
 
-        JsonObject update = Call("update-mods", id);
+        JsonObject update = Call("--config", main, "update-mods", id);
         string updated = Entry(id)["contentId"]!.GetValue<string>() ?? "";
-        Cli.Check((string?)update["results"]![0]!["status"] == "updated" && updated != content &&
-            Text($".rwh/mods/{id}/About/About.xml") == about,
-            $"update-mods reloads the item with a new content id while the About version is unchanged: {update}");
+        // A Steam manifest from the ACF is a reliable revision and stays the same; without one each download gets a new id.
+        Cli.Check((string?)update["results"]![0]!["status"] == "updated" && (updated != content || Regex.IsMatch(updated, @"^\d+$")) &&
+            updated.Length > 0 && Text($".rwh/mods/{id}/About/About.xml") == about,
+            $"update-mods reloads the item with the manifest of the download, or a new content id, while the About version is unchanged: {update}");
         content = updated;
-        var check = Call("update-mods", "--check", id)["results"]![0]!;
+        var check = Call("--config", main, "update-mods", "--check", id)["results"]![0]!;
         Cli.Check((string?)check["status"] is "current" or "available" && (string?)check["current"] == (string?)Entry(id)["version"] &&
             check["latest"] is JsonValue && Regex.IsMatch(check["latest"]!.GetValue<string>(), @"^\d+$") &&
             (string?)Entry(id)["contentId"] == content, $"--check reads Workshop metadata without installing: {check}");
@@ -266,28 +267,17 @@ public static class External
         Console.WriteLine($"PASS workshop {item} as {id}");
     }
 
-    // Real SteamCMD. Tool selection and auth refusal run without a license; the game download needs RWH_CHECKS_STEAM=1.
+    // Real SteamCMD. Auth refusal runs without a license; the game download needs RWH_CHECKS_STEAM=1 and RWH_CHECKS_STEAM_USERNAME.
+    // Tool selection and the anonymous Workshop path are verified without the network by steamcmd/*.
     // Verifies: m-steamcmd.executable, m-steamcmd.session, m-steamcmd.secrecy, m-steamcmd.verify-secret
     static async Task Steam()
     {
         string? steamcmd = SteamCmd();
         await Cli.InitStand();
-        string version = GameVersion();
-        string missing = At("no-such-steamcmd");
-        // Explicit wrong tool is never replaced by ENV or PATH, in either priority position.
-        Fail("DEPENDENCY_MISSING", "init", "--source", "steamcmd", "--steamcmd-path", missing);
-        string? savedPath = Opt("RWH_STEAMCMD_PATH");
-        Environment.SetEnvironmentVariable("RWH_STEAMCMD_PATH", missing);
-        try
-        {
-            Fail("DEPENDENCY_MISSING", "init", "--source", "steamcmd");
-            if (steamcmd != null) Fail("DEPENDENCY_MISSING", "init", "--source", "steamcmd", "--steamcmd-path", missing);
-        }
-        finally { Environment.SetEnvironmentVariable("RWH_STEAMCMD_PATH", savedPath); }
-        Cli.Check(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "failed tool lookup leaves the stand intact");
         if (steamcmd == null) { Skip("SteamCMD not found: set RWH_CHECKS_STEAMCMD, RWH_STEAMCMD_PATH or PATH"); return; }
+        string version = GameVersion();
 
-        // Isolated HOME: no native session and no imported config means no download attempt at all.
+        // Isolated HOME: without a name and without an imported config there is no download attempt at all.
         string? savedHome = Opt("HOME"), savedSecret = Opt("RWH_STEAM_CONFIG_BASE64"), savedFile = Opt("RWH_STEAM_CONFIG_FILE");
         string home = At("external-home");
         Directory.CreateDirectory(home);
@@ -299,6 +289,12 @@ public static class External
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
             Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
             Cli.Check(GameVersion() == version, "refused authorization keeps the working installation");
+            // The real tool refuses a name that has no saved session; RWH reports the reason and the way in.
+            string marker = "rwhmarker" + Guid.NewGuid().ToString("N");
+            JsonObject stale = Fail("STEAM_AUTH_REQUIRED", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd, "--steam-username", marker);
+            Cli.Check(((string?)stale["message"])!.Contains("no saved session", StringComparison.Ordinal) && ((string?)stale["message"])!.Contains("steamcmd +login", StringComparison.Ordinal),
+                $"a real refusal names the reason and the sign-in command: {stale}");
+            NoSecret(marker);
 
             // Import settings: Windows refuses BASE64; both sources and an unreadable file are INVALID_CONFIG everywhere.
             string missingFile = At("no-such-config.vdf");
@@ -307,7 +303,7 @@ public static class External
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", missingFile);
             Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
-            Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd);
+            Fail("INVALID_CONFIG", "init", "--source", "steamcmd", "--steamcmd-path", steamcmd, "--steam-username", marker);
             Cli.Check(GameVersion() == version && !Directory.Exists(At(".rwh/game/Incoming")), "refused import settings attempt no download");
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
 
@@ -352,18 +348,19 @@ public static class External
             Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", savedFile);
         }
 
-        if (Opt("RWH_CHECKS_STEAM") != "1")
+        string? username = Opt("RWH_CHECKS_STEAM_USERNAME");
+        if (Opt("RWH_CHECKS_STEAM") != "1" || username == null)
         {
-            Skip("set RWH_CHECKS_STEAM=1 with an authorized SteamCMD session or RWH_STEAM_CONFIG_FILE (Unix: or RWH_STEAM_CONFIG_BASE64) to download RimWorld");
+            Skip("set RWH_CHECKS_STEAM=1 and RWH_CHECKS_STEAM_USERNAME=<account name> with an authorized SteamCMD session, or RWH_STEAM_CONFIG_FILE (Unix: or RWH_STEAM_CONFIG_BASE64), to download RimWorld");
             return;
         }
         // Authorized download of the full game into the stand.
-        JsonObject init = Call("init", "--source", "steamcmd");
+        JsonObject init = Call("init", "--source", "steamcmd", "--steam-username", username);
         string downloaded = GameVersion();
         Cli.Check((string?)init["source"] == "steamcmd" && Version.TryParse(downloaded, out var v) && v >= new Version(1, 7) &&
             (string?)JsonNode.Parse(Text(".rwh/state/source.json"))!["kind"] == "steamcmd" && !Directory.Exists(At(".rwh/game/Incoming")),
             $"SteamCMD installation {downloaded}: {init}");
-        JsonObject again = Call("init");
+        JsonObject again = Call("init", "--steam-username", username);
         Cli.Check((string?)again["source"] == "steamcmd" && again["changed"] is JsonArray { Count: 0 } && GameVersion() == downloaded,
             $"saved SteamCMD source is reused without --source: {again}");
         NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"), Opt("RWH_STEAM_CONFIG_FILE"));

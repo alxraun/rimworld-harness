@@ -25,11 +25,11 @@ public static partial class ModManager
     }
 
     static async Task InstallWorkshop(Cache cache, string id, ModSpec spec,
-        string? steamcmd, Action<string> log, CancellationToken ct)
+        string? steamcmd, string? username, Action<string> log, CancellationToken ct)
     {
         long item = spec.Workshop!.Value;
         string root = Path.Combine(Stage, Guid.NewGuid().ToString("N"));
-        await SteamCmd.Run(root, null, item, steamcmd, log, ct);
+        await SteamCmd.Run(root, null, item, steamcmd, username, log, ct);
         string workshop = Path.Combine(root, "steamapps", "workshop");
         string source = Path.Combine(workshop, "content", "294100", item.ToString());
         var acf = Path.Combine(workshop, "appworkshop_294100.acf");
