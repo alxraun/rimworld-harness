@@ -22,7 +22,8 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <EmbeddedResource Include="Skill/**/*.md" LogicalName="Skill.%(Filename).md"/>
-    <EmbeddedResource Include="Skill/**/*.csx" LogicalName="Skill.%(RecursiveDir)%(Filename)%(Extension)"/>
+    <!-- RecursiveDir carries OS-specific separators; all csx live directly under Skill/lib, so the name is flat and portable. -->
+    <EmbeddedResource Include="Skill/**/*.csx" LogicalName="Skill.lib/%(Filename)%(Extension)"/>
     <EmbeddedResource Include="$(IntermediateOutputPath)Runtime.zip" LogicalName="Runtime.zip"/>
   </ItemGroup>
   <Target Name="Bundle" BeforeTargets="PrepareResources" DependsOnTargets="ResolveProjectReferences">

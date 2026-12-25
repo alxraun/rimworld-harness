@@ -92,7 +92,9 @@ static class Cli
     internal static JsonObject Error(Exception e)
     {
         string code=e switch { Failure f=>f.Code, OperationCanceledException=>"INTERRUPTED",IOException or UnauthorizedAccessException=>"IO_ERROR",_=>"INTERNAL_ERROR"};
-        JsonObject obj=new(){["error"]=code,["message"]=e.Message};
+        // An unexpected fault is for diagnosing: the full trace names the failing component.
+        string message=e is Failure ? e.Message : e.ToString();
+        JsonObject obj=new(){["error"]=code,["message"]=message};
         if(e is Failure {Details:{} details})obj["details"]=JsonSerializer.SerializeToNode(details,Wire.Json);
         if(code=="STAND_BUSY")
         {
