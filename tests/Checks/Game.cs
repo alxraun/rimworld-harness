@@ -135,7 +135,8 @@ public static partial class Scenarios
         // Windows -Headless still loads content and audio, logging vanilla texture and
         // SubSound resolution noise that the Linux headless path never touches.
         static readonly string[] Benign = ["SteamAPI", "S_API", "steamclient", "Stub!", "dlopen", "with error", "Failed to load module", "Persistent allocation",
-            "has no resolvedGrains", "Could not load Texture2D", "Collection cannot init", "did not load any content"];
+            "has no resolvedGrains", "Could not load Texture2D", "Collection cannot init", "did not load any content",
+            "MatFrom with null sourceTex", "Could not execute post-long-event action", "Could not load AudioClip", "Grain couldn't resolve"];
 
         public static List<string> Audit(long run, params string[] expectedMarkers)
         {
