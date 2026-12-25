@@ -98,8 +98,10 @@ static class Help
           RimWorld 1.7+ required; GAME_VERSION_MISMATCH names found and required
           versions. An optional manifest game.version must match whole components.
           First init creates rwh.yaml in cwd (registering ./About/About.xml once when
-          present) and adds .rwh/ to .gitignore. Re-init never rewrites the manifest,
-          preserves user data and changes nothing when everything is current.
+          present) and appends .rwh/ to .gitignore, only inside a git repository and
+          only when .rwh/ is not ignored already; a tracked .rwh/ is reported as a
+          warning. Re-init never rewrites the manifest, preserves user data and
+          changes nothing when everything is current.
           SteamCMD reuses the saved session of --steam-username, or an imported
            RWH_STEAM_CONFIG_FILE or (Unix only) RWH_STEAM_CONFIG_BASE64; no prompts,
            never both. RWH reads no Steam or SteamCMD configuration by itself.

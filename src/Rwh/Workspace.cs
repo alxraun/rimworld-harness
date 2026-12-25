@@ -1,4 +1,5 @@
 // parents: @.frostline/graph/m-project.xml, @.frostline/graph/m-game-installation.xml, @.frostline/graph/m-run-state.xml
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -227,7 +228,7 @@ static class Workspace
                 throw new Failure("SOURCE_UNAVAILABLE","Game source overlaps the stand: "+src.Path);
         }
         ModManager.Validate(m,null,o.SteamPath);
-        CheckPath(Install+"/Mods");CheckPath(Data+"/Temp");CheckPath(".agents/skills/rwh/references");CheckPath(".gitignore");
+        CheckPath(Install+"/Mods");CheckPath(Data+"/Temp");CheckPath(".agents/skills/rwh/references");
         List<string> changed=[];
         try
         {
@@ -242,8 +243,8 @@ static class Workspace
             Directory.CreateDirectory(Data+"/Temp");
             SeedPrefs();
             if(create){ File.WriteAllText("rwh.yaml",yaml);changed.Add("rwh.yaml"); }
-            if(!File.Exists(".gitignore")||!File.ReadLines(".gitignore").Any(l=>l.Trim() is ".rwh/" or "/.rwh/" or ".rwh" or "/.rwh"))
-            { File.AppendAllText(".gitignore","\n.rwh/\n");changed.Add(".gitignore"); }
+            var warnings=new List<string>();
+            GitIgnore(changed,warnings);
             if(Help.Install(o.Progress)) changed.Add("skill");
             var swap=new Swap(had,src,false);
             Write(Journal,swap);
@@ -252,8 +253,47 @@ static class Workspace
             else Directory.CreateDirectory(Stage+"/Mods");
             Directory.Move(Stage,Install);
             Write(Journal,swap with {Committed=true});
-            return new {source=src.Kind,version,game=Install+"/",mods=Install+"/Mods/",dependencies=".rwh/mods/",skill=".agents/skills/rwh/SKILL.md",changed};
+            var result=new Dictionary<string,object>{{"source",src.Kind},{"version",version},{"game",Install+"/"},{"mods",Install+"/Mods/"},{"dependencies",".rwh/mods/"},{"skill",".agents/skills/rwh/SKILL.md"},{"changed",changed}};
+            if(warnings.Count>0) result["warnings"]=warnings;
+            return result;
         }
         finally { Recover(); }
+    }
+
+    // s-workspace.storage: .rwh/ holds the full game copy, saves, logs and Run tokens and must
+    // never reach Git history. Touch the user's .gitignore only inside a repository (a .git
+    // entry, file for worktrees and submodules included, found upwards) and only when .rwh is
+    // not ignored yet; warn when it is already tracked. RWH reads Git, never the index:
+    // removing tracked files stays with the user.
+    static void GitIgnore(List<string> changed,List<string> warnings)
+    {
+        bool repo=false;
+        for(var dir=Environment.CurrentDirectory;dir!=null;dir=Path.GetDirectoryName(dir))
+            if(Path.Exists(Path.Combine(dir,".git"))){repo=true;break;}
+        if(!repo) return;
+        bool ignored=false,tracked=false;
+        try
+        {
+            ignored=Git("check-ignore","-q","--",".rwh").Code==0;
+            tracked=Git("ls-files","--",".rwh").Stdout.Trim().Length>0;
+        }
+        catch { /* no git in PATH: append without the checks */ }
+        if(!ignored&&(!File.Exists(".gitignore")||!File.ReadLines(".gitignore").Any(l=>l.Trim() is ".rwh/" or "/.rwh/" or ".rwh" or "/.rwh")))
+        {
+            CheckPath(".gitignore");
+            File.AppendAllText(".gitignore","\n.rwh/\n");
+            changed.Add(".gitignore");
+        }
+        if(tracked) warnings.Add(".rwh/ is tracked by git. Remove it from the index: git rm -r --cached .rwh");
+    }
+
+    static (int Code,string Stdout) Git(params string[] args)
+    {
+        var start=new ProcessStartInfo("git"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
+        foreach(var a in args) start.ArgumentList.Add(a);
+        using var git=Process.Start(start)!;
+        string output=git.StandardOutput.ReadToEnd();
+        git.WaitForExit();
+        return (git.ExitCode,output);
     }
 }

@@ -3,7 +3,7 @@
   <purpose>Maintain one isolated local stand per initialized project.</purpose>
   <statements>
     <identity>Closest rwh.yaml upwards defines root. Profiles and --config share installation, AppData, working Mods and Run history. No per-profile state.</identity>
-    <storage>Exclude .rwh/ from Git. Keep host control and recovery data in state separately from mutable game/ and runs/ artifacts. Keep prepared remote roots under mods/.</storage>
+    <storage>Exclude .rwh/ from Git: append one line to the project .gitignore only inside a git repository and only when .rwh is not ignored yet; warn when .rwh is already tracked. Never change the index. Keep host control and recovery data in state separately from mutable game/ and runs/ artifacts. Keep prepared remote roots under mods/.</storage>
     <maintenance>Only on a free stand after m-commands.confirm. Reset recreates AppData and standard Mods and clears sync marks while retaining installation, source, cache, history and Skill. Clean removes .rwh/, RWH Skill and project sandbox resources. Keep sources, manifest, other Skills and system components. Never traverse outward links.</maintenance>
     <preservation>Compare project contents before and after init, reset and clean. Verify absence of secrets in the game, hooks and logs, refusal to clean a busy stand and preservation of unrelated resources.</preservation>
     <agent-prefs>When init or reset recreates the stand's AppData, seed Config/Prefs.xml with Dev Mode, running in background and windowed mode. Later launches keep the file untouched, so preference changes persist until the next reset.</agent-prefs>

@@ -226,9 +226,9 @@ public static partial class Scenarios
         Cli.Equal(".rwh/mods/", (string?)initial["dependencies"], "init reports the dependency directory");
         Cli.Equal(".agents/skills/rwh/SKILL.md", (string?)initial["skill"], "init reports the Skill path");
         var changed = initial["changed"]!.AsArray().Select(c => (string?)c).ToArray();
-        Cli.Check(new[] { "game", "rwh.yaml", ".gitignore", "skill" }.All(changed.Contains!), "first init reports every created resource", "game, rwh.yaml, .gitignore, skill", changed);
+        Cli.Check(new[] { "game", "rwh.yaml", "skill" }.All(changed.Contains!), "first init reports every created resource", "game, rwh.yaml, skill", changed);
         Cli.Equal("mods: {}\nprofiles:\n  default: []\n", Stand.Text("rwh.yaml"), "init without a root mod writes the empty manifest (07.03)");
-        Cli.Check(Stand.Text(".gitignore").Split('\n', StringSplitOptions.RemoveEmptyEntries).Count(l => l.Trim() == ".rwh/") == 1, ".gitignore excludes .rwh/ exactly once");
+        Cli.Check(!Stand.Exists(".gitignore"), "init without a git repository does not create .gitignore");
         foreach (string f in new[] { "SKILL.md", "references/cli.md", "references/configuration.md", "references/cs-scripting.md" })
             Cli.Check(Stand.Exists(".agents/skills/rwh/" + f), $"init installs .agents/skills/rwh/{f}");
         Cli.Equal("other skill\n", File.ReadAllText(Stand.At(otherSkill)), "init leaves other Skills alone");
@@ -251,7 +251,7 @@ public static partial class Scenarios
         var again = await Cli.InitStand();
         Cli.Check(again["changed"] is JsonArray { Count: 0 }, "repeat init reports no changes", "changed: []", again);
         Cli.Equal(custom, Stand.Text("rwh.yaml"), "repeat init never rewrites the manifest");
-        Cli.Check(Stand.Text(".gitignore").Split('\n', StringSplitOptions.RemoveEmptyEntries).Count(l => l.Trim() == ".rwh/") == 1, "repeat init does not duplicate the .gitignore entry");
+        Cli.Check(!Stand.Exists(".gitignore"), "repeat init still leaves .gitignore absent without git");
         Cli.Check(Stand.Exists(".rwh/game/AppData/Config/user.xml") && Stand.Exists("notes.txt"), "repeat init keeps user data");
         Cli.Equal("other skill\n", File.ReadAllText(Stand.At(otherSkill)), "repeat init leaves other Skills alone");
 
@@ -315,6 +315,110 @@ public static partial class Scenarios
         var created = await Cli.CallIn(modProject, "init", "--game-path", Cli.Install);
         Cli.Check(created["changed"]!.AsArray().Any(c => (string?)c == "rwh.yaml") && File.ReadAllText(Path.Combine(modProject, "rwh.yaml")) == "mods:\n  author.rootmod: {path: .}\nprofiles:\n  default: [author.rootmod]\n",
             "a root About/About.xml registers path . and its packageId in the created manifest", "mods: author.rootmod: {path: .}", File.ReadAllText(Path.Combine(modProject, "rwh.yaml")));
+    }
+
+    // -------------------------------------------------------------------------------- init: .gitignore consent
+    // scenario: init/gitignore
+// summary: .gitignore is appended only inside a git repository and only when .rwh is not ignored yet; a tracked .rwh warns
+// requires: cli
+// timeout: 300
+// verifies: s-workspace.storage, m-project.creation
+    public static async Task InitGitIgnore()
+    {
+        if (GitOut(Cli.Project, "git", "--version").Code != 0) { Cli.Skip("git is not available in PATH"); return; }
+
+        void Reset()
+        {
+            foreach (string p in new[] { "rwh.yaml", ".gitignore", ".git", ".rwh" })
+            {
+                string full = Stand.At(p);
+                if (Directory.Exists(full)) Directory.Delete(full, true);
+                else if (File.Exists(full)) File.Delete(full);
+            }
+        }
+        string[] Changed(JsonObject r) => r["changed"]!.AsArray().Select(c => (string?)c).ToArray();
+
+        // No repository: the file is never created.
+        Reset();
+        var noRepo = await Cli.InitStand();
+        Cli.Check(!Stand.Exists(".gitignore") && !Changed(noRepo).Contains(".gitignore"),
+            "init without a git repository does not touch .gitignore", "no .gitignore, changed without .gitignore", Changed(noRepo));
+
+        // Fresh repository: exactly one appended line, .rwh/ becomes ignored.
+        Reset();
+        GitOut(Cli.Project, "git", "init", "-q");
+        var fresh = await Cli.InitStand();
+        Cli.Check(Changed(fresh).Contains(".gitignore"), "init inside a repository reports .gitignore as changed", ".gitignore", Changed(fresh));
+        Cli.Equal("\n.rwh/\n", Stand.Text(".gitignore"), "a fresh .gitignore holds exactly one .rwh/ line");
+        Cli.Check(GitOut(Cli.Project, "git", "check-ignore", "-q", ".rwh").Code == 0, "git ignores .rwh/ after init", "check-ignore exit 0", Cli.Project);
+        Cli.Check(fresh["warnings"] == null, "a clean init emits no warnings", "no warnings", fresh.ToJsonString());
+
+        // Repeat init changes nothing.
+        string content = Stand.Text(".gitignore");
+        var again = await Cli.InitStand();
+        Cli.Check(again["changed"] is JsonArray { Count: 0 } && again["warnings"] == null, "repeat init changes nothing", "changed: [], no warnings", again);
+        Cli.Equal(content, Stand.Text(".gitignore"), "repeat init does not touch .gitignore");
+
+        // User lines are preserved verbatim; the entry is appended on a new line.
+        Reset();
+        GitOut(Cli.Project, "git", "init", "-q");
+        Stand.Write(".gitignore", "bin/\nobj/");
+        await Cli.InitStand();
+        Cli.Equal("bin/\nobj/\n.rwh/\n", Stand.Text(".gitignore"), "init appends on a new line keeping user lines verbatim");
+
+        // A tracked .rwh/ warns and the index stays untouched.
+        Reset();
+        GitOut(Cli.Project, "git", "init", "-q");
+        Directory.CreateDirectory(Stand.At(".rwh"));
+        Stand.Write(".rwh/token.txt", "x");
+        GitOut(Cli.Project, "git", "add", "-f", ".rwh");
+        var tracked = await Cli.InitStand();
+        Cli.Equal(".rwh/ is tracked by git. Remove it from the index: git rm -r --cached .rwh",
+            (string?)((tracked["warnings"] as JsonArray)?[0]), "init warns when .rwh is already tracked");
+        Cli.Check(GitOut(Cli.Project, "git", "ls-files", ".rwh").Stdout.Trim().Length > 0, "init never changes the index", ".rwh still listed by ls-files", Cli.Project);
+        var plain = await Cli.Plain("init");
+        Cli.Check((plain.Stdout + plain.Stderr).Contains("git rm -r --cached .rwh", StringComparison.Ordinal), "the tracked .rwh warning reaches human output", "! line with git rm -r --cached", plain.Stdout + plain.Stderr);
+
+        // Without git in PATH the append still happens, without warnings or errors.
+        Reset();
+        GitOut(Cli.Project, "git", "init", "-q");
+        var stripped = await InitWithoutGit();
+        Cli.Check(stripped["error"] == null && Changed(stripped).Contains(".gitignore") && stripped["warnings"] == null,
+            "init without git in PATH appends .rwh/ with no warnings", "changed: [.gitignore], no warnings", stripped);
+
+        // A parent .gitignore that already ignores .rwh/ is enough.
+        Reset();
+        string repo = Stand.At("repo"), sub = Stand.At("repo/sub");
+        Directory.CreateDirectory(sub);
+        GitOut(repo, "git", "init", "-q");
+        File.WriteAllText(Path.Combine(repo, ".gitignore"), ".rwh/\n");
+        var nested = await Cli.CallIn(sub, "init", "--game-path", Cli.Install);
+        Cli.Check(!File.Exists(Path.Combine(sub, ".gitignore")) && !Changed(nested).Contains(".gitignore"),
+            "a parent .gitignore that already ignores .rwh/ is left alone", "no project .gitignore", Changed(nested));
+        Directory.Delete(repo, true);
+    }
+
+    static (int Code, string Stdout) GitOut(string cwd, string file, params string[] args)
+    {
+        var start = new ProcessStartInfo(file) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = cwd };
+        foreach (string a in args) start.ArgumentList.Add(a);
+        using var p = Process.Start(start)!;
+        string output = p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        return (p.ExitCode, output);
+    }
+
+    // Runs rwh init with a PATH that cannot resolve git; the binary itself is invoked by absolute path.
+    static async Task<JsonObject> InitWithoutGit()
+    {
+        var start = new ProcessStartInfo(Cli.Binary) { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Cli.Project };
+        foreach (string a in new[] { "init", "--game-path", Cli.Install, "--json" }) start.ArgumentList.Add(a);
+        start.EnvironmentVariables["PATH"] = OperatingSystem.IsWindows() ? @"C:\Windows\System32" : "/nonexistent";
+        using var p = Process.Start(start)!;
+        p.StandardInput.Close();
+        string stdout = await p.StandardOutput.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        return JsonNode.Parse(stdout.Trim())!.AsObject();
     }
 
     // -------------------------------------------------------------------------------- init: game source, version and saved choice
