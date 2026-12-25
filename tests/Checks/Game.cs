@@ -132,7 +132,10 @@ public static partial class Scenarios
         }
 
         // Log-driven rule: read this Run's Player.log/rwh.log and list every error line.
-        static readonly string[] Benign = ["SteamAPI", "S_API", "steamclient", "Stub!", "dlopen", "with error", "Failed to load module", "Persistent allocation"];
+        // Windows -Headless still loads content and audio, logging vanilla texture and
+        // SubSound resolution noise that the Linux headless path never touches.
+        static readonly string[] Benign = ["SteamAPI", "S_API", "steamclient", "Stub!", "dlopen", "with error", "Failed to load module", "Persistent allocation",
+            "has no resolvedGrains", "Could not load Texture2D", "Collection cannot init", "did not load any content"];
 
         public static List<string> Audit(long run, params string[] expectedMarkers)
         {
@@ -213,7 +216,7 @@ public static partial class Scenarios
         Cli.Check(pid is { } p && !Cli.Alive(p), "no game process of the stand survives finalization", "pid gone", pid);
         Cli.Check(Stand.RunNumbers().SequenceEqual([n, n2]) && Stand.LatestTarget() == n2.ToString("D4"), "history holds both Runs and latest points to the newest", $"{n},{n2}", Stand.LatestTarget());
         string rwhLog = Stand.Text($".rwh/runs/{n:D4}/logs/rwh.log");
-        Cli.Check(rwhLog.Contains("Accepted") && rwhLog.Contains("Ready") && rwhLog.Contains("Finalized stopped exitCode=0"), "rwh.log records Accepted, Ready and Finalized stopped exitCode=0", rwhLog[^400..]);
+        Cli.Check(rwhLog.Contains("Accepted") && rwhLog.Contains("Ready") && rwhLog.Contains("Finalized stopped exitCode=0"), "rwh.log records Accepted, Ready and Finalized stopped exitCode=0", rwhLog.Length > 400 ? rwhLog[^400..] : rwhLog);
         Game.Audit(n); Game.Audit(n2);
     }
 
@@ -544,6 +547,12 @@ public static partial class Scenarios
         }
         int code = Build("v1", out string output);
         Cli.Check(code == 0 && File.Exists(dll), "the test mod is rebuilt with the build tools of the host", "dotnet build exit 0", output);
+        // The hook tests the dependency visibility before beforeRun and must be written in the
+        // shell of the host: m-hooks.shell prescribes /bin/sh on Unix and cmd.exe on Windows.
+        string dllPath = Stand.Q(Path.Combine(dev, "Assemblies", "Dev.dll"));
+        string hook = OperatingSystem.IsWindows()
+            ? $"if exist {dllPath} echo dep-ok"
+            : $"if [ -s {dllPath} ]; then echo dep-ok; else echo dep-missing; fi";
         string yaml = $$"""
             mods:
               rwh.test:
@@ -556,7 +565,7 @@ public static partial class Scenarios
               default: [rwh.test, rwh.dev]
             hooks:
               beforeRun:
-                - if [ -s {{Stand.Q(Path.Combine(dev, "Assemblies", "Dev.dll"))}} ]; then echo dep-ok; else echo dep-missing; fi
+                - {{hook}}
               afterStop:
                 - echo after-ok
             timeouts:
