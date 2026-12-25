@@ -46,7 +46,8 @@ static class Workspace
 
     public static void Write(string path,object value)
     {
-        string tmp=path+".new";
+        // A unique sibling per write: the owner loop and a request handler may save at once.
+        string tmp=path+"."+Guid.NewGuid().ToString("N")+".new";
         using(var fs=new FileStream(tmp,FileMode.Create,FileAccess.Write,FileShare.None))
         {
             JsonSerializer.Serialize(fs,value,Wire.Json);
