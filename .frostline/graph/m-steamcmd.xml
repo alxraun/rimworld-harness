@@ -16,7 +16,7 @@
 * `Rwh.Mods.SteamCmd.Run` -> `workshop != null` + `Account == null` + `Import == null` => `+login anonymous`
 * `Rwh.Mods.SteamCmd.Run` -> `workshop == null` + `Account == null` + `Import == null` => `STEAM_AUTH_REQUIRED`
 * `Rwh.Mods.SteamCmd.Import` -> `IsWindows` + `RWH_STEAM_CONFIG_BASE64` | `RWH_STEAM_CONFIG_FILE` + `RWH_STEAM_CONFIG_BASE64` | unreadable => `INVALID_CONFIG`
-* `Rwh.Mods.SteamCmd.Invoke` | `Rwh.Supervisor.Processes.Hooks` | `Rwh.Sandbox.Windows.Hook` -> `Rwh.Mods.SteamCmd.Secrets` => removed from child environment
+* `Rwh.Mods.SteamCmd.Invoke` | `Rwh.Supervisor.HookRunner.Run` | `Rwh.Sandbox.Windows.Hook` -> `Rwh.Mods.SteamCmd.Secrets` => removed from child environment
 * `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.Run` -> `+app_update 294100` -> `.rwh/game/Incoming`
 * `Rwh.Mods.Workshop.Fetch` -> `Rwh.Mods.SteamCmd.Run` -> `+workshop_download_item 294100`]]>
   </codemap>

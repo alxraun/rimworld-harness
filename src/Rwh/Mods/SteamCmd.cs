@@ -2,16 +2,9 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
-using static Rwh.Mods.LocalSource;
+using static Rwh.SafePath;
 
 namespace Rwh.Mods;
-
-public static partial class ModManager
-{
-    public static Task InstallGame(string destination, string branch, string? steamcmd, string? username, Action<string> log,
-        CancellationToken ct) =>
-        SteamCmd.Run(destination, branch, null, steamcmd, username, log, ct);
-}
 
 internal static class SteamCmd
 {

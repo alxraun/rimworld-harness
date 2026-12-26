@@ -19,6 +19,6 @@
 * `Rwh.Supervisor.Processes.Find` -> `Rwh.Sandbox.Linux.Find` | `Rwh.Sandbox.Mac.Find` | `Rwh.Sandbox.Windows.Find`
 * `Rwh.Supervisor.Processes.Kill` -> `Rwh.Sandbox.Linux.Kill` | `Rwh.Sandbox.Mac.Kill` | `Rwh.Sandbox.Windows.Kill`
 * `Rwh.Supervisor.Processes.Release` -> `Rwh.Sandbox.Windows.Release` | `Rwh.Sandbox.Mac.Release`
-* `Rwh.Sandbox.Linux.Check` -> `SANDBOX_UNAVAILABLE` => `Rwh.Supervisor.Owner.Prepare` -> `SANDBOX_UNAVAILABLE`]]>
+* `Rwh.Sandbox.Linux.Check` -> `SANDBOX_UNAVAILABLE` => `Rwh.Supervisor.RunCoordinator.Prepare` -> `SANDBOX_UNAVAILABLE`]]>
   </codemap>
 </s-sandbox>

@@ -10,7 +10,7 @@
   <![CDATA[
 * `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch` -> `Process`
 * `Rwh.Supervisor.Processes.Start` -> `RunState.GamePipe` + `RWH_TOKEN` + `RWH_GROUP` + `RWH_DIRECTORY` -> `start.Environment`
-* `Rwh.Supervisor.Owner.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
+* `Rwh.Supervisor.RunCoordinator.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
 * `Rwh.Supervisor.Processes.Kill` -> `Process.Id` => `RunState.Forced` == `true`]]>
   </codemap>
 </m-game-process>

@@ -9,8 +9,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.Client.Exec` -> `Rwh.Sources.Gather` -> `Rwh.Protocol.Wire.Connect(GamePipe)` -> `exec` -> `stdout` + `stderr` -> `EXEC_TIMEOUT` | `EXEC_BUSY`
-* `Rwh.Supervisor.Client.GameCall` -> `Rwh.Protocol.Wire.Connect` -> `readiness` | `probe` | `shutdown`
-* `Rwh.Supervisor.Client.Exec` -> `Timeouts.Exec` => `cancel` -> `EXEC_TIMEOUT` + `stdout` + `stderr`]]>
+* `Rwh.Supervisor.RuntimeClient.Exec` -> `Rwh.Sources.Gather` -> `Rwh.Protocol.Wire.Connect(GamePipe)` -> `exec` -> `stdout` + `stderr` -> `EXEC_TIMEOUT` | `EXEC_BUSY`
+* `Rwh.Supervisor.RuntimeClient.GameCall` -> `Rwh.Protocol.Wire.Connect` -> `readiness` | `probe` | `shutdown`
+* `Rwh.Supervisor.RuntimeClient.Exec` -> `Timeouts.Exec` => `cancel` -> `EXEC_TIMEOUT` + `stdout` + `stderr`]]>
   </codemap>
 </m-runtime-client>

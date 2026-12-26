@@ -9,12 +9,12 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.Owner.MainLoop` -> `Rwh.Supervisor.Owner.Admit` -> `Rwh.RunState.Save` + `Rwh.RunState.History`
-* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Owner.Prepare` -> `Rwh.Mods.ModManager.Prepare` + `Rwh.Supervisor.Processes.Hooks` + `Rwh.Mods.ModManager.Sync`
-* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.Owner.Observe` -> `Rwh.Supervisor.Client.GameCall`
-* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Owner.Finalize` -> `Rwh.Supervisor.Processes.Hooks` + `Rwh.Supervisor.Processes.Release`
-* `Rwh.Supervisor.Owner.Reconcile` -> `Rwh.Supervisor.Processes.Find` -> `Rwh.Identity.Capture`
-* `Rwh.Protocol.Wire.Serve` -> `Rwh.Supervisor.Owner.Handle` -> `Rwh.Supervisor.Owner.watch.Task` + `Rwh.Supervisor.Client.Describe` + `Rwh.Supervisor.Client.Status`
-* `Rwh.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
+* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `Rwh.Supervisor.RunAdmission.Admit` -> `Rwh.Supervisor.RunLifecycle.Save` + `Rwh.Supervisor.RunHistory.Publish`
+* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` + `Rwh.Supervisor.HookRunner.Run` + `Rwh.Mods.ModSync.Sync`
+* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.RunCoordinator.Observe` -> `Rwh.Supervisor.RuntimeClient.GameCall`
+* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunLifecycle.BeginFinalization` -> `Rwh.Supervisor.HookRunner.Run` + `Rwh.Supervisor.Processes.Release`
+* `Rwh.Supervisor.RunRecovery.Reconcile` -> `Rwh.Supervisor.Processes.Find` -> `Rwh.Supervisor.Identity.Capture`
+* `Rwh.Protocol.Wire.Serve` -> `Rwh.Supervisor.SupervisorServer.Handle` -> `Rwh.Supervisor.RunCoordinator.Watch` + `Rwh.Supervisor.RunResult.Describe` + `Rwh.Supervisor.RunResult.Status`
+* `Rwh.Supervisor.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
   </codemap>
 </s-supervisor>

@@ -6,7 +6,7 @@
     <scenario>One scenario is one hypothesis: a named set of checks on one stand, independently runnable in any order with its own setup and cleanup. A failed check stops the scenario; a block of independent checks records all of them before stopping.</scenario>
     <verdict>One suite, one verdict. passed requires at least one executed check. failed, timeout, skipped and blocked inside the selection are failures and their statements are unverified. Exit 0 all passed, 1 any failure or skip, 3 only blocked, 2 usage or inventory error.</verdict>
     <requires>Each scenario declares what the machine must provide: cli (the rwh binary), sandbox (the product sandbox and the stand-in process), game (a licensed RimWorld through --game-path) and network (GitHub Releases and SteamCMD with authorization). A requirement selects every scenario whose most demanding requirement it is; the default selection is cli sandbox. An unmet requirement is blocked, never skipped silently.</requires>
-    <stands>A stand is the scenario's own directory: a fresh project initialized by the public init from a plain copy of the stand-in installation or the real game, deleted after the scenario.</stands>
+    <stands>Initialize stands through the public CLI. Compatible scenarios may share a project and game after verified cleanup. Keep independent results and start a fresh stand after a failed scenario.</stands>
     <testing>Use portable public checks and exploratory checks only. No unit, integration layer, agent evals, coverage or count threshold, and no test switches in the product. Automate specific observations including known log markers, never general log analysis.</testing>
     <fixtures>Use a separate installation with a minimal stand-in process controlling timing, exit, arguments, IPC and permissions, without game logic or script execution. Require actual RimWorld 1.7, started -Headless, for game and Runtime checks. Rendering, input and screenshots are verified manually outside tests.</fixtures>
     <host>Tests know nothing about the host: no VM, SSH, display server or session setup. They run natively on the OS where they are built.</host>
@@ -15,14 +15,14 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Checks.Program.Parent` -> `Checks.Inventory.Load` -> `Checks.Program.RunChild` -> `Checks.Program.Child` -> `Scenarios.<Scenario>`
-* `Checks.Program.Parent` -> `Checks.Program.Lanes` -> `SemaphoreSlim` == `--jobs` | `Scenario.Serial` => `Checks.Program.Execute` -> `Checks.Program.RunChild`
-* `Checks.Program.Matches` -> `serial` => `Scenario.Serial` == `true`
-* `Checks.Inventory.Load` -> `Checks.Inventory.Statements` => `.frostline/graph/*.xml`
-* `Checks.Program.Matches` -> `Scenario.Requires` == `cli` | `sandbox` | `game` | `network`
-* `Checks.Program.Child` -> `Checks.Cli.Raw` -> `rwh` | `Checks.Game.Mount` -> `rwh init --game-path`
-* `Checks.Install.Build` -> `tests/StandIn` -> `RimWorld`
-* `Checks.Cli.Check` => `passed` | `CheckException` => `failed` | `BlockedException` => `blocked`
-* `Checks.Program.Retain` -> `.work/checks/<session>/` -> `results.json` + `summary.md`]]>
+* `Rwh.E2ETests.Program.Parent` -> `Rwh.E2ETests.TestDiscovery.Load` -> `Rwh.E2ETests.Program.RunChild` -> `Rwh.E2ETests.Program.Child` -> `<ClassName>Tests.<Scenario>`
+* `Rwh.E2ETests.Program.Parent` -> `Rwh.E2ETests.TestScheduler.Run` -> `SemaphoreSlim` == `--jobs` | `Scenario.Serial` => `Rwh.E2ETests.Program.Execute` -> `Rwh.E2ETests.Program.RunChild`
+* `Rwh.E2ETests.Program.Matches` -> `serial` => `Scenario.Serial` == `true`
+* `Rwh.E2ETests.TestDiscovery.Load` -> `Rwh.E2ETests.TestDiscovery.Statements` => `.frostline/graph/*.xml`
+* `Rwh.E2ETests.Program.Matches` -> `Scenario.Requires` == `cli` | `sandbox` | `game` | `network`
+* `Rwh.E2ETests.Program.Child` -> `Rwh.E2ETests.Cli.Raw` -> `rwh` | `Rwh.E2ETests.GameFixture.Mount` -> `rwh init --game-path`
+* `Rwh.E2ETests.Install.Build` -> `tests/Rwh.FakeGame` -> `RimWorld`
+* `Rwh.E2ETests.Cli.Check` => `passed` | `CheckException` => `failed` | `BlockedException` => `blocked`
+* `Rwh.E2ETests.Program.Retain` -> `.work/tests/<session>/` -> `results.json` + `summary.md`]]>
   </codemap>
 </m-checks>

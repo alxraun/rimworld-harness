@@ -10,9 +10,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Sync` -> `Rwh.Manifest` + `Rwh.Selection` + `Runtime` -> `.rwh/game/RimWorld/Mods/` -> `ExpectedMods`
-* `Rwh.Mods.ModManager.Sync` -> `.rwh/state/mods.json` => `Rwh.Mods.Cache.Matches`
-* `Rwh.Mods.ModManager.Sync` -> `Rwh.Mods.ModManager.WriteConfig` -> `.rwh/game/AppData/Config/`
-* `Rwh.Mods.ModManager.Reset` -> `Rwh.Mods.LocalSource.Remove` -> `.rwh/game/RimWorld/Mods/`]]>
+* `Rwh.Mods.ModSync.Sync` -> `Rwh.Manifest` + `Rwh.Selection` + `Runtime` -> `.rwh/game/RimWorld/Mods/` -> `ExpectedMods`
+* `Rwh.Mods.ModSync.Sync` -> `.rwh/state/mods.json` => `Rwh.Mods.Cache.Matches`
+* `Rwh.Mods.ModSync.Sync` -> `Rwh.Mods.ModManager.WriteConfig` -> `.rwh/game/AppData/Config/`
+* `Rwh.Mods.ModStorage.Reset` -> `Rwh.SafePath.Remove` -> `.rwh/game/RimWorld/Mods/`]]>
   </codemap>
 </m-mod-sync>

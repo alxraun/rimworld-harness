@@ -105,8 +105,8 @@ static class Cli
         if(code=="STAND_BUSY")
         {
             // The accepted owner publishes run.json moments after taking the lock.
-            RunState? active=RunState.Load();
-            for(int i=0;active?.Busy!=true && i<100;i++){Thread.Sleep(50);active=RunState.Load();}
+            RunState? active=RunStore.Load();
+            for(int i=0;active?.Busy!=true && i<100;i++){Thread.Sleep(50);active=RunStore.Load();}
             obj["activeRun"]=active?.Busy==true?active.Run:null;
         }
         return obj;
@@ -116,25 +116,25 @@ static class Cli
     {
         bool clean=o.Command=="clean";
         string[] targets=clean?[".rwh/",".agents/skills/rwh/"]:[Workspace.Data+"/",Workspace.Install+"/Mods/"];
-        return Workspace.Gate<object>(()=>{
-            using var file=Directory.Exists(Workspace.State)?Workspace.TryLock()??throw Workspace.Busy():null;
-            if(RunState.Load()?.Busy==true)throw Workspace.Busy();
+        return StandLock.Gate<object>(()=>{
+            using var file=Directory.Exists(Workspace.State)?StandLock.TryLock()??throw StandLock.Busy():null;
+            if(RunStore.Load()?.Busy==true)throw StandLock.Busy();
             string warning=o.Command+" deletes saved games.";
             if(!o.Yes)return new {error="CONFIRMATION_REQUIRED",message=warning+" Pass --yes to confirm.",targets};
-            LocalSource.CheckPath(".agents/skills");
+            SafePath.CheckPath(".agents/skills");
             if(clean)
             {
                 if(OperatingSystem.IsWindows())Windows.Clean();
-                string? lastGroup=RunState.Load()?.Group;
+                string? lastGroup=RunStore.Load()?.Group;
                 file?.Dispose();
-                if(!OperatingSystem.IsWindows()&&lastGroup!=null) LocalSource.Remove("/tmp/rwh-"+lastGroup);
-                LocalSource.Remove(".rwh");LocalSource.Remove(".agents/skills/rwh");
+                if(!OperatingSystem.IsWindows()&&lastGroup!=null) SafePath.Remove("/tmp/rwh-"+lastGroup);
+                SafePath.Remove(".rwh");SafePath.Remove(".agents/skills/rwh");
                 return new {removed=targets,warnings=new[]{warning}};
             }
             Workspace.Recover();
-            Workspace.Verify(Workspace.Install,null);
-            ModManager.Reset();
-            foreach(var target in targets){LocalSource.Remove(target.TrimEnd('/'));Directory.CreateDirectory(target);}
+            GameInstallation.Verify(Workspace.Install,null);
+            ModStorage.Reset();
+            foreach(var target in targets){SafePath.Remove(target.TrimEnd('/'));Directory.CreateDirectory(target);}
             Directory.CreateDirectory(Workspace.Data+"/Temp");
             Workspace.SeedPrefs();
             return new {reset=targets,warnings=new[]{warning}};
@@ -149,16 +149,16 @@ static class Cli
             throw new Failure("INVALID_ARGUMENT","Supply CODE, --file or redirected stdin.");
         Workspace.Locate(o.Command,o.Config);
         o.Progress(o.Command+" in "+Environment.CurrentDirectory);
-        var state=await Client.Current(o,ct);
+        var state=await SupervisorClient.Current(o,ct);
         switch(o.Command)
         {
-            case "run":case "stop":case "status":return await Client.Control(o,state,ct);
-            case "exec":return await Client.Exec(o,state,ct);
+            case "run":case "stop":case "status":return await SupervisorClient.Control(o,state,ct);
+            case "exec":return await RuntimeClient.Exec(o,state,ct);
             case "clean":case "reset":return Maintain(o);
             case "init":
-                using(var file=Workspace.Acquire())return await Workspace.Init(o,ct);
+                using(var file=StandLock.Acquire())return await Workspace.Init(o,ct);
             default:
-                using(var file=o.Check?null:Workspace.Acquire())
+                using(var file=o.Check?null:StandLock.Acquire())
                 {
                     var m=Configuration.Parse(File.ReadAllText(o.Config??"rwh.yaml"));
                     var results=await ModManager.Update(m,o.Operands.ToArray(),o.Check,o.SteamPath,o.SteamUser,o.Progress,o.Announce,ct);
@@ -172,7 +172,7 @@ static class Cli
 
     public static async Task<int> Main(string[] args)
     {
-        if(args is ["__rwh_owner"] or ["__rwh_resume"])return await Owner.MainLoop(args[0]=="__rwh_resume");
+        if(args is ["__rwh_owner"] or ["__rwh_resume"])return await SupervisorHost.MainLoop(args[0]=="__rwh_resume");
         if(OperatingSystem.IsMacOS()&&args.FirstOrDefault()=="__rwh_group")return Mac.Group(args);
         using var cancel=new CancellationTokenSource();
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;cancel.Cancel();};

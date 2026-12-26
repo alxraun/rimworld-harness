@@ -1,14 +1,16 @@
 // parents: @.frostline/graph/m-workshop-source.xml
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using static Rwh.Mods.ModStorage;
+using static Rwh.Mods.ModResolver;
 
 namespace Rwh.Mods;
 
-public static partial class ModManager
+internal static class Workshop
 {
     // Steam's public metadata has a content handle and update timestamp.
     // Prefer the installed revision when SteamCMD reports it in the ACF.
-    static async Task<string> WorkshopRevision(long id, CancellationToken ct)
+    internal static async Task<string> WorkshopRevision(long id, CancellationToken ct)
     {
         using var body = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -24,7 +26,7 @@ public static partial class ModManager
         return item.GetProperty("time_updated").ToString();
     }
 
-    static async Task InstallWorkshop(Cache cache, string id, ModSpec spec,
+    internal static async Task InstallWorkshop(Cache cache, string id, ModSpec spec,
         string? steamcmd, string? username, Action<string> log, CancellationToken ct)
     {
         long item = spec.Workshop!.Value;

@@ -10,7 +10,7 @@
   <![CDATA[
 * `Rwh.Protocol.Wire.Serve` -> `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.Wire.Send`
 * `Rwh.Protocol.Wire.Connect` -> `Rwh.Protocol.Wire.Send` -> `Rwh.Protocol.Wire.Read`
-* `Rwh.Supervisor.Client.Connect` -> `Rwh.Protocol.Wire.Connect` -> `HostPipe` | `GamePipe`
+* `Rwh.Supervisor.RunConnection.Connect` -> `Rwh.Protocol.Wire.Connect` -> `HostPipe` | `GamePipe`
 * `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.ProtocolError` => `VERSION_MISMATCH`
 * `Rwh.Protocol.Wire` : `IDisposable`]]>
   </codemap>

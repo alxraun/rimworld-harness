@@ -12,7 +12,7 @@
   <![CDATA[
 * `Rwh.Mods.LocalSource.About` -> `About/About.xml` -> `packageId`
 * `Rwh.Mods.LocalSource.CopyTo` -> `.rwh/mods/<packageId>/` -> `exclude`
-* `Rwh.Mods.LocalSource.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
-* `Rwh.Mods.LocalSource.Remove` -> `Rwh.Mods.LocalSource.CheckPath`]]>
+* `Rwh.SafePath.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
+* `Rwh.SafePath.Remove` -> `Rwh.SafePath.CheckPath`]]>
   </codemap>
 </m-local-source>

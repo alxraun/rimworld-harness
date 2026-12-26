@@ -10,8 +10,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.RunState.History` -> `.rwh/runs/<0000>/logs` + `screenshots` -> `.rwh/runs/latest` -> `Rwh.Sandbox.Windows.Junction`
-* `Rwh.RunState.Append` -> `.rwh/runs/<run>/logs/rwh.log`
-* `Rwh.RunState.History` -> `Manifest.Keep` => `rotation`]]>
+* `Rwh.Supervisor.RunHistory.Publish` -> `.rwh/runs/<0000>/logs` + `screenshots` -> `.rwh/runs/latest` -> `Rwh.Sandbox.Windows.Junction`
+* `Rwh.Supervisor.RunState.Append` -> `.rwh/runs/<run>/logs/rwh.log`
+* `Rwh.Supervisor.RunHistory.Publish` -> `Manifest.Keep` => `rotation`]]>
   </codemap>
 </m-run-history>

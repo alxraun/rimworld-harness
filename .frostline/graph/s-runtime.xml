@@ -10,10 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.RuntimeMod` -> `RwhRuntime.RuntimeTicks` -> `RwhRuntime.Game.OnBoot` -> `RwhRuntime.Engine.Start`
-* `RwhRuntime.Engine.Pump` -> `RwhRuntime.Engine.Frame` | `RwhRuntime.Engine.Tick` -> `RwhRuntime.Scripting.Compiler.Execute`
+* `RwhRuntime.RuntimeMod` -> `RwhRuntime.RuntimeTicks` -> `RwhRuntime.Game.OnBoot` -> `RwhRuntime.RuntimeServer.Start`
+* `RwhRuntime.GameSynchronizationContext.Pump` -> `RwhRuntime.GameScheduler.Frame` | `RwhRuntime.GameScheduler.Tick` -> `RwhRuntime.Scripting.Compiler.Execute`
 * `RwhRuntime.Router` -> `Console.Out` | `Console.Error` -> `Rwh.Protocol.Wire.Send`
-* `RwhRuntime.Rwh` -> `RwhRuntime.Screen.Screenshot` + `RwhRuntime.Mouse` + `RwhRuntime.Keyboard` + `RwhRuntime.DPA` + `RwhRuntime.Engine.WaitFrames` + `RwhRuntime.Engine.WaitTicks`
+* `RwhRuntime.Rwh` -> `RwhRuntime.Screen.Screenshot` + `RwhRuntime.Mouse` + `RwhRuntime.Keyboard` + `RwhRuntime.DPA` + `RwhRuntime.GameScheduler.Wait`
 * `RwhRuntime.VirtualInput` -> `UnityEngine.InputSystem` -> `RwhRuntime.Game.AfterUpdate`]]>
   </codemap>
 </s-runtime>

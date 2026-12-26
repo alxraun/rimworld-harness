@@ -9,8 +9,8 @@
   <codemap>
   <![CDATA[
 * `RwhRuntime.RuntimeMod` -> `Verse.Mod` -> `RuntimeTicks` -> `GameComponentUtility.GameComponentTick` -> `RwhRuntime.Game.OnBoot`
-* `RwhRuntime/About/About.xml` -> `packageId` == `rwh.runtime` + `loadAfter` -> `Rwh.Mods.Order`
-* `RwhRuntime/RwhRuntime.csproj` -> `RwhRuntime.dll` -> `Runtime.zip` -> `src/Rwh/Rwh.csproj`
-* `Rwh.Mods.ModManager.Sync` -> `Runtime` -> `.rwh/game/RimWorld/Mods/RwhRuntime/`]]>
+* `Rwh.Runtime/About/About.xml` -> `packageId` == `rwh.runtime` + `loadAfter` -> `Rwh.Mods.ModOrder.Resolve`
+* `Rwh.Runtime/Rwh.Runtime.csproj` -> `RwhRuntime.dll` -> `Runtime.zip` -> `src/Rwh/Rwh.csproj`
+* `Rwh.Mods.ModSync.Sync` -> `Runtime` -> `.rwh/game/RimWorld/Mods/RwhRuntime/`]]>
   </codemap>
 </m-runtime-bootstrap>

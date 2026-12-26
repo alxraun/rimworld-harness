@@ -8,9 +8,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Game.OnBoot` -> `RuntimeTicks.GameComponentTick` -> `Engine.Start`
+* `RwhRuntime.Game.OnBoot` -> `RuntimeTicks.GameComponentTick` -> `RuntimeServer.Start`
 * `RwhRuntime.Game.AfterUpdate` -> `Verse.WindowStack` -> `Steam API notice` => `Window.Close`
-* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Engine.Frame` -> `RunState.Ready`
+* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.GameScheduler.Frame` -> `RunState.Ready`
 * `RwhRuntime.Game.Shutdown` -> `Game.Shutdown` -> `Application.Quit` -> `Game.ReleaseInput`]]>
   </codemap>
 </m-adaptation>

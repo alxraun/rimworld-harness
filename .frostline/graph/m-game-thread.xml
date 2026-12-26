@@ -9,8 +9,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.RuntimeTicks.GameComponentTick` -> `Engine.Tick` -> `Engine.WaitTicks` => `Task`
-* `RwhRuntime.Game.AfterUpdate` -> `Engine.Frame` -> `Engine.WaitFrames` => `Task`
-* `RwhRuntime.Engine.Pump` -> `SynchronizationContext` == `main`]]>
+* `RwhRuntime.RuntimeTicks.GameComponentTick` -> `GameScheduler.Tick` -> `GameScheduler.Wait` => `Task`
+* `RwhRuntime.Game.AfterUpdate` -> `GameScheduler.Frame` -> `GameScheduler.Wait` => `Task`
+* `RwhRuntime.GameSynchronizationContext.Pump` -> `SynchronizationContext` == `main`]]>
   </codemap>
 </m-game-thread>

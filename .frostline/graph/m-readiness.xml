@@ -10,10 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Game.Rendering` + `LoadedModManager.RunningMods` -> `Engine.Get`
-* `Rwh.Supervisor.Owner.Observe` -> `Client.GameCall(readiness)` -> `initialized` + `adapted` + `orderedMods` + `capabilities` -> `Game.Rendering`
-* `Rwh.Supervisor.Owner.Observe` -> `orderedMods` == `RunState.ExpectedMods` && `File.Exists(Player.log)` => `RunState.Ready` == `true`
-* `Rwh.Supervisor.Owner.Observe` -> `orderedMods` != `RunState.ExpectedMods` => `MOD_LIST_MISMATCH`
-* `Engine.Get` -> `capabilities` -> `rendering` == `-Headless` ? `false` : `true`]]>
+* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Game.Rendering` + `LoadedModManager.RunningMods` -> `RuntimeServer.Handle`
+* `Rwh.Supervisor.RunCoordinator.Observe` -> `RuntimeClient.GameCall(readiness)` -> `initialized` + `adapted` + `orderedMods` + `capabilities` -> `Game.Rendering`
+* `Rwh.Supervisor.ReadinessPolicy.Evaluate` -> `orderedMods` == `RunState.ExpectedMods` && `File.Exists(Player.log)` => `RunState.Ready` == `true`
+* `Rwh.Supervisor.ReadinessPolicy.Evaluate` -> `orderedMods` != `RunState.ExpectedMods` => `MOD_LIST_MISMATCH`
+* `RuntimeServer.Handle` -> `capabilities` -> `rendering` == `-Headless` ? `false` : `true`]]>
   </codemap>
 </m-readiness>

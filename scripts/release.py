@@ -210,10 +210,10 @@ def smoke_test(binary: Path, version: str) -> None:
 
 def run_tests(binary: Path) -> None:
     with step("Checks (cli sandbox)"):
-        run("dotnet", "build", "tests/Checks", "-m:1", "--disable-build-servers")
-        run("dotnet", "publish", "tests/StandIn", "-m:1", "--disable-build-servers", "-p:PublishSingleFile=false", "-o", ".work/checks/pub/standin")
-        runner = ROOT / "tests" / "Checks" / "bin" / "Debug" / "net10.0" / "Checks"
-        stand_in = ROOT / ".work" / "checks" / "pub" / "standin" / "RimWorld"
+        run("dotnet", "build", "tests/Rwh.E2ETests", "-m:1", "--disable-build-servers")
+        run("dotnet", "publish", "tests/Rwh.FakeGame", "-m:1", "--disable-build-servers", "-p:PublishSingleFile=false", "-o", ".work/tests/pub/standin")
+        runner = ROOT / "tests" / "Rwh.E2ETests" / "bin" / "Debug" / "net10.0" / "Rwh.E2ETests"
+        stand_in = ROOT / ".work" / "tests" / "pub" / "standin" / "RimWorld"
         result = run(runner, binary, stand_in, "cli", "sandbox", check=False)
         if result.returncode != 0:
             raise ReleaseError(f"checks (cli sandbox) exited {result.returncode}; see the session directory in the output above")
@@ -253,8 +253,8 @@ def build(version: str) -> dict[str, Path]:
     out = ARTIFACTS / f"v{version}"
     shutil.rmtree(BUILD, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
-    with step("Building RwhRuntime"):
-        run("dotnet", "build", "src/RwhRuntime", "-c", "Release", "-m:1", "--disable-build-servers")
+    with step("Building Rwh.Runtime"):
+        run("dotnet", "build", "src/Rwh.Runtime", "-c", "Release", "-m:1", "--disable-build-servers")
     assets: dict[str, Path] = {}
     for rid, (name, _) in TARGETS.items():
         with step(f"Publishing {rid}"):

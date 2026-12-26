@@ -6,7 +6,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Sandbox.Mac.Base` -> `sandbox-exec` + `Rwh.Workspace.Executable`
+* `Rwh.Sandbox.Mac.Base` -> `sandbox-exec` + `Rwh.GameInstallation.Executable`
 * `Rwh.Sandbox.Mac.Check` -> `sandbox-exec` => `SANDBOX_UNAVAILABLE`
 * `Rwh.Sandbox.Mac.Launch` -> `Mac.Spawn` -> `Environment.ProcessPath` -> `__rwh_group`
 * `Rwh.Sandbox.Mac.Find` -> `Mac.Record` -> `RWH_GROUP`

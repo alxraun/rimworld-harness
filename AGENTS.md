@@ -9,11 +9,12 @@ Use the SDK pinned in [global.json](global.json). Rebuild the host after runtime
 ```bash
 # Linux, Bash, repository root
 dotnet build src/Rwh -m:1 --disable-build-servers
-dotnet build tests/Checks -m:1 --disable-build-servers
-dotnet publish tests/StandIn -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/checks/pub/standin
+dotnet build tests/Rwh.E2ETests -m:1 --disable-build-servers
+dotnet publish tests/Rwh.FakeGame -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/tests/pub/standin
 
-checks=(tests/Checks/bin/Debug/net10.0/Checks "$PWD/src/Rwh/bin/Debug/net10.0/rwh" "$PWD/.work/checks/pub/standin/RimWorld")
+checks=(tests/Rwh.E2ETests/bin/Debug/net10.0/Rwh.E2ETests "$PWD/src/Rwh/bin/Debug/net10.0/rwh" "$PWD/.work/tests/pub/standin/RimWorld")
 "${checks[@]}" --list
+"${checks[@]}" quick           # smoke tests
 "${checks[@]}"                 # cli sandbox: everything that needs no game
 "${checks[@]}" run/            # by prefix
 "${checks[@]}" game --game-path /path/to/RimWorld   # real game, -Headless

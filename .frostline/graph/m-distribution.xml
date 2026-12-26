@@ -18,6 +18,6 @@
 * `scripts/install.sh` | `scripts/install.ps1` -> `releases/latest` | `--version` => `releases/download/<tag>/rwh-<platform>` + `checksums.txt` -> `sha256 == checksums.txt` => `mv` -> `~/.local/bin/rwh` | `%LOCALAPPDATA%/Programs/Rwh/rwh.exe`
 * `scripts/install.ps1` -> `-NoPathUpdate` == `$false` => `HKCU:\Environment\Path` + `WM_SETTINGCHANGE` | `-Uninstall` => `rwh.exe` + `HKCU:\Environment\Path`
 * `rwh --version` -> `Rwh.Build.Product` | `Rwh.Build.Commit` + `Rwh.Protocol.Wire.Version`
-* `Rwh.Supervisor.Owner.Prepare` -> `Runtime.zip` -> `.rwh/state/Runtime` -> `Rwh.Mods.ModManager.Sync`]]>
+* `Rwh.Supervisor.RunCoordinator.Prepare` -> `Runtime.zip` -> `.rwh/state/Runtime` -> `Rwh.Mods.ModSync.Sync`]]>
   </codemap>
 </m-distribution>

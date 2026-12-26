@@ -15,6 +15,6 @@
 * `RwhRuntime.Screen.Resolution` -> `UnityEngine.Screen.width` + `UnityEngine.Screen.height`
 * `RwhRuntime.Screen.Screenshot` -> `ScreenCaptureBackend.Current` -> `PNG` -> `.rwh/runs/<run>/screenshots/<0000>.png`
 * `RwhRuntime.Screen.Screenshot(x, y, w, h)` -> `ScreenCaptureBackend.Current` -> `PNG`
-* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Screen.Screenshot` -> `Engine.WaitFrames`]]>
+* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Screen.Screenshot` -> `GameScheduler.Wait`]]>
   </codemap>
 </m-screen>

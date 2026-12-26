@@ -328,7 +328,7 @@ static class Help
         foreach (string name in Lib) files.Add((dir + "lib/" + name + ".csx", Module(name)));
         foreach (var (path, body) in files)
         {
-            LocalSource.CheckPath(path);
+            SafePath.CheckPath(path);
             string text = Render(body);
             if (File.Exists(path) && File.ReadAllText(path) == text) continue;
             File.WriteAllText(path, text); log(path); changed = true;
@@ -337,7 +337,7 @@ static class Help
         foreach (string topic in Legacy.Keys)
         {
             string path = dir + "references/" + topic + ".md";
-            LocalSource.CheckPath(path);
+            SafePath.CheckPath(path);
             if (!File.Exists(path)) continue;
             string text = VersionPlaceholder(File.ReadAllText(path));
             string hash = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();

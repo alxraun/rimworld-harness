@@ -13,6 +13,6 @@
 * `Rwh.Protocol.Wire.Serve` -> `PipeStream` -> `PipeDir`
 * `Rwh.Protocol.Wire.Connect` -> `ConnectPool` | `NamedPipeClientStream` -> `HostPipe` | `GamePipe`
 * `Rwh.Protocol.Wire` : `IDisposable`
-* `Rwh.Supervisor.Owner.Keys` -> `Host` + `Game` -> `.rwh/state/keys.json`]]>
+* `Rwh.Supervisor.RunCoordinator.Keys` -> `Host` + `Game` -> `.rwh/state/keys.json`]]>
   </codemap>
 </m-transport>

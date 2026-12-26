@@ -1,5 +1,5 @@
 <!-- parents: @.frostline/graph/m-checks.xml -->
-# RimWorldHarness checks
+# RimWorldHarness E2E tests
 
 Public CLI and disk only. Contracts: the Frostline graph; each scenario cites the statements it verifies by FQID in the header above its method (`--list` prints them, `results.json` carries them). Report deviations with expected and actual values. Never count unexecuted checks as passes.
 
@@ -7,12 +7,10 @@ Public CLI and disk only. Contracts: the Frostline graph; each scenario cites th
 
 ```bash
 # Bash, repository root
-dotnet build tests/Checks -m:1 --disable-build-servers
-dotnet publish tests/StandIn -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/standin
+dotnet build tests/Rwh.E2ETests -m:1 --disable-build-servers
+dotnet publish tests/Rwh.FakeGame -m:1 --disable-build-servers -p:PublishSingleFile=false -o .work/tests/pub/standin
 
-checks=tests/Checks/bin/Debug/net10.0/Checks
-rwh="$PWD/src/Rwh/bin/Debug/net10.0/rwh"
-standin="$PWD/.work/standin/RimWorld"
+checks=(tests/Rwh.E2ETests/bin/Debug/net10.0/Rwh.E2ETests "$PWD/src/Rwh/bin/Debug/net10.0/rwh" "$PWD/.work/tests/pub/standin/RimWorld")
 "${checks[@]}" --list             # inventory, requirements and verified statements
 "${checks[@]}"                    # cli sandbox: every scenario without the game
 "${checks[@]}" run/ isolation/    # by prefix
@@ -21,7 +19,7 @@ standin="$PWD/.work/standin/RimWorld"
 ```
 
 ```text
-Checks RWH STAND-IN [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
+Rwh.E2ETests RWH STAND-IN [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
 
 selection   scenario name, name prefix (run/), a requirement or all
             cli      the rwh binary only
@@ -32,14 +30,22 @@ selection   scenario name, name prefix (run/), a requirement or all
              A requirement selects every scenario whose most demanding requirement it is.
              A scenario whose requirement the machine cannot meet is blocked, never skipped.
 --jobs N     up to N scenarios at once (default: processor count / 4, at most 4)
-             a real-game scenario holds two of them (two instances at the default on a 16-core host)
+             at most ceil(N / 2) real games run together
 ```
 
 A scenario is one hypothesis: one stand, a set of checks, the statements it verifies. A failed check stops the scenario; `Cli.Multiple` records a block of independent checks before stopping. One suite, one verdict: `passed` needs at least one executed check; `failed`, `timeout`, `skipped` and `blocked` inside the selection are failures. Exit 0 all passed, 1 any failure or skip, 3 only blocked, 2 usage or inventory error.
 
+Use `quick` for help, initialization, Run lifecycle and exec argument checks.
+Use `affected --list` to preview local scenarios matching the Frostline parents of changed C# product files since HEAD, including untracked files.
+This heuristic falls back to the local suite for unknown changes or missing coverage.
+It excludes network checks and includes game scenarios only with `--game-path`.
+Run the full suite before release.
+Scenario files under `Scenarios/` use a public static class matching their filename.
+`Infrastructure/` contains discovery, scheduling, CLI helpers and fixtures.
+
 ## Concurrency
 
-Every scenario is a child process with its own directory, project and environment, so with `--jobs` above 1 they share the machine; a scenario's output is printed when it ends and `results.json` keeps the inventory order. The header decides how a scenario may run:
+Every scenario is a child process with its own output directory and environment, so with `--jobs` above 1 they share the machine; a scenario's output is printed when it ends and `results.json` keeps the inventory order. The header decides how a scenario may run:
 
 ```text
 // timeout: 300            seconds, 1 to 3600 (default 180)
@@ -47,6 +53,12 @@ Every scenario is a child process with its own directory, project and environmen
 ```
 
 Mark a scenario `serial` when it asserts a wall-clock window, signals a process by pid or kills a process. Poll state on disk (`run.json`) and take one `status` call for the authoritative answer; do not sleep for a fixed time when a condition can be awaited.
+
+When selected together, `lib/pawns`, `lib/snapshot` and `lib/things` share one game.
+Each creates a new map. Between scenarios the fixture unloads the map, verifies the
+main menu and checks responsiveness before reuse. A failure ends reuse. The failed
+scenario's `fixture.txt` identifies the project containing its numbered logs.
+Selecting just one of these scenarios creates a dedicated game.
 
 ## Stands
 
@@ -56,7 +68,7 @@ sandbox  rwh runs the stand-in process inside the product sandbox (bwrap + user 
          on Linux; isolation/refusal needs /usr/bin/setsid). It speaks the protocol, records
          arguments, environment and access and obeys delay= early exit= selfexit= mismatch
          ignore unresponsive control= project= previous=. It never runs scripts.
-game     rwh init copies the real installation into a fresh project per scenario; the game
+game     rwh init copies the real installation into a fresh project per fixture; the game
          starts -Headless. Rendering, input and screenshots are verified manually, outside tests.
 network  real GitHub Releases, Workshop and SteamCMD
 ```
@@ -67,7 +79,7 @@ Tests know nothing about the host: no VM, SSH, display server or session setup. 
 
 ```bash
 # Licensed RimWorld 1.7, python on PATH, Krafs.Rimworld.Ref cached
-dotnet build tests/TestMod -m:1 --disable-build-servers  # rwh.test
+dotnet build tests/Rwh.TestMod -m:1 --disable-build-servers  # rwh.test
 "${checks[@]}" game --game-path "$game"
 ```
 
@@ -129,10 +141,11 @@ directory is never read.
 ## Results
 
 ```text
---session DIR     reuse DIR; default .work/checks/<timestamp>/, fallback system temp
-  results.json    session results; each row carries the statements it verifies
+--session DIR     reuse DIR; default .work/tests/<timestamp>/, fallback system temp
+  results.json    UTC start, elapsed durationMs, jobs, results and verified statements
+                  commandMs totals foreground CLI time by command within a scenario
   summary.md      session summary; lists where evidence of non-passing scenarios is kept
-  <scenario>/     isolated child, emits Checks-Result {json}
+  <scenario>/     isolated child, emits E2E-Result {json}
     project/      CLI cwd; Run logs and screenshots retained
     output.log    ok/FAIL with expected vs actual
     scenario.json result
@@ -157,4 +170,4 @@ Evidence policy   .work/ is disposable. A passing scenario leaves nothing behind
 | Mod sources | `mods/order`, then `network` |
 | DPA | `game/dpa` |
 
-Coverage by grep: `grep -rn "verifies:.*m-recovery" tests/Checks` lists the scenarios citing a statement; `checks --list` shows every cited statement, and a statement no scenario cites is unverified.
+Coverage by grep: `grep -rn "verifies:.*m-recovery" tests/Rwh.E2ETests` lists the scenarios citing a statement; `checks --list` shows every cited statement, and a statement no scenario cites is unverified.

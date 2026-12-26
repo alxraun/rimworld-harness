@@ -18,7 +18,7 @@ static class Mac
     public static int Group(string[] args)
     {
         if(!Guid.TryParseExact(args[1],"N",out _) || setpgid(0,0)!=0) return 126;
-        Workspace.Write(Record(args[1]),new {pid=Environment.ProcessId});
+        AtomicFile.Write(Record(args[1]),new {pid=Environment.ProcessId});
         Environment.CurrentDirectory=args[2];
         var values=args.Skip(3).Select(Marshal.StringToCoTaskMemUTF8).Append(IntPtr.Zero).ToArray();
         var argv=Marshal.AllocHGlobal(IntPtr.Size*values.Length);
@@ -46,7 +46,7 @@ static class Mac
     internal static void Release(string group)=>File.Delete(Record(group));
     internal static Process? Find(string group,int? pid)
     {
-        var record=Workspace.Read<Dictionary<string,int>>(Record(group));
+        var record=AtomicFile.Read<Dictionary<string,int>>(Record(group));
         if(record==null && !pid.HasValue) return null;
         int id=record?["pid"]??pid!.Value;
         if(pid.HasValue && pid!=id) throw new Failure("STOP_FAILED","Process record mismatch");
@@ -104,7 +104,7 @@ static class Mac
         env["LANG"]="en_US.UTF-8";
         void Bind(string path,string dest)
         {
-            Mods.LocalSource.CheckPath(Path.GetDirectoryName(path)!);
+            SafePath.CheckPath(Path.GetDirectoryName(path)!);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             if(new DirectoryInfo(path).LinkTarget!=null) Directory.Delete(path);
             Directory.CreateSymbolicLink(path,dest);

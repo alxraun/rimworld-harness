@@ -10,8 +10,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Scripting.Compiler.Execute` -> `CSharpScript.Create` -> `GetCompilation` -> `Emit` -> `ScriptContext` -> `LoadFromStream`
+* `RwhRuntime.Scripting.Compiler.Execute` -> `CSharpScript.Create` -> `GetCompilation` -> `Emit` -> `ScriptLoadContext` -> `LoadFromStream`
 * `RwhRuntime.Scripting.Compiler.Execute` -> `RuntimeException` => `SCRIPT_ERROR`
-* `RwhRuntime.Engine.Frame` + `RwhRuntime.Engine.Tick` -> `ScriptContext` -> `Engine.Wait`]]>
+* `RwhRuntime.GameScheduler.Frame` + `RwhRuntime.GameScheduler.Tick` -> `ScriptLoadContext` -> `GameScheduler.Wait`]]>
   </codemap>
 </m-script-execution>

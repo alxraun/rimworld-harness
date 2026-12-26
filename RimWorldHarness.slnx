@@ -1,9 +1,9 @@
 <Solution>
   <Project Path="src/Rwh.Protocol/Rwh.Protocol.csproj" />
   <Project Path="src/Rwh/Rwh.csproj" />
-  <Project Path="src/RwhRuntime.Scripting/RwhRuntime.Scripting.csproj" />
-  <Project Path="src/RwhRuntime/RwhRuntime.csproj" />
-  <Project Path="tests/Checks/Checks.csproj" />
-  <Project Path="tests/StandIn/StandIn.csproj" />
-  <Project Path="tests/TestMod/TestMod.csproj" />
+  <Project Path="src/Rwh.Runtime.Scripting/Rwh.Runtime.Scripting.csproj" />
+  <Project Path="src/Rwh.Runtime/Rwh.Runtime.csproj" />
+  <Project Path="tests/Rwh.E2ETests/Rwh.E2ETests.csproj" />
+  <Project Path="tests/Rwh.FakeGame/Rwh.FakeGame.csproj" />
+  <Project Path="tests/Rwh.TestMod/Rwh.TestMod.csproj" />
 </Solution>

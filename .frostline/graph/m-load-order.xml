@@ -9,7 +9,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Sync` -> `Rwh.Mods.Order` -> `ModsConfig.xml` -> `.rwh/game/AppData/Config/ModsConfig.xml`
-* `Rwh.Mods.Order` -> `Core` + `DLC` + `RwhRuntime` + `users` => `ExpectedMods`]]>
+* `Rwh.Mods.ModSync.Sync` -> `Rwh.Mods.ModOrder.Resolve` -> `ModsConfig.xml` -> `.rwh/game/AppData/Config/ModsConfig.xml`
+* `Rwh.Mods.ModOrder.Resolve` -> `Core` + `DLC` + `RwhRuntime` + `users` => `ExpectedMods`]]>
   </codemap>
 </m-load-order>

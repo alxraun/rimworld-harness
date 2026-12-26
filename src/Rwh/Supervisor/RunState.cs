@@ -1,10 +1,7 @@
 // parents: @.frostline/graph/m-run-state.xml, @.frostline/graph/m-run-history.xml
 using System.Diagnostics;
-using System.Text.Json;
 using System.Text.Json.Serialization;
-using Rwh.Protocol;
 using Rwh.Mods;
-using Rwh.Sandbox;
 
 namespace Rwh.Supervisor;
 
@@ -24,7 +21,6 @@ record Identity(int Pid,DateTime Created,string? Path)
 record Keys(string Host,string Game);
 sealed class RunState
 {
-    const string FileName=".rwh/state/run.json";
     public int Schema {get;set;}=1;
     public long Run {get;set;}
     public string State {get;set;}="preparing";
@@ -61,56 +57,18 @@ sealed class RunState
     [JsonIgnore] public string HostPipe=>OperatingSystem.IsWindows()?"rwh-"+Group:PipeDir+"/host";
     [JsonIgnore] public string KeyPath=>Workspace.State+"/"+Group+".keys";
 
-    public static RunState? Load()
-    {
-        string? text=File.Exists(FileName)?File.ReadAllText(FileName):null;
-        RunState? s;
-        try { s=text==null?null:JsonSerializer.Deserialize<RunState>(text,Wire.Json)??throw new JsonException(); }
-        catch(JsonException e){ throw new Failure("IO_ERROR","Invalid state "+FileName+": "+e.Message); }
-        if(s!=null && (!text!.Contains("\"schema\":",StringComparison.Ordinal) || !text.Contains("\"group\":",StringComparison.Ordinal) ||
-            s.Schema!=1 || s.Run<1 || !Guid.TryParseExact(s.Group,"N",out _) ||
-            s.State is not ("preparing" or "starting" or "running" or "stopping" or "finalizing" or "finished" or "failed")))
-            throw new Failure("IO_ERROR","Unknown or invalid Run snapshot.");
-        return s;
-    }
-
-    public void Save(string? phase=null)
-    {
-        if(phase!=null) State=phase;
-        Workspace.Write(FileName,this);
-    }
-
-    public void History()
-    {
-        LocalSource.CheckPath(Logs);
-        Directory.CreateDirectory(Logs);
-        Directory.CreateDirectory(Folder+"/screenshots");
-        const string latest=".rwh/runs/latest";
-        if(OperatingSystem.IsWindows()) Windows.Junction(latest,Folder);
-        else
-        {
-            if(new DirectoryInfo(latest).LinkTarget!=null) Directory.Delete(latest);
-            Directory.CreateSymbolicLink(latest,Path.GetFileName(Folder));
-        }
-        if(Manifest.Keep>0)
-            foreach(var dir in Directory.GetDirectories(".rwh/runs"))
-                if(long.TryParse(Path.GetFileName(dir),out long n) && n>0 && n<=Run-Manifest.Keep &&
-                    Path.GetFileName(dir)==n.ToString("D4")) LocalSource.Remove(dir);
-    }
+    public RunState() => Lifecycle = new(this);
+    [JsonIgnore] public RunLifecycle Lifecycle { get; }
 
     static readonly object logLock=new();
     public static void Append(string logs,string message)
     {
         lock(logLock)
         {
-            if(LocalSource.HasLink(Path.GetRelativePath(Environment.CurrentDirectory,Path.Combine(logs,"rwh.log")))) return;
+            if(SafePath.HasLink(Path.GetRelativePath(Environment.CurrentDirectory,Path.Combine(logs,"rwh.log")))) return;
             var path=Path.Combine(logs,"rwh.log");
             File.AppendAllText(path,$"{DateTime.UtcNow:O} {message}\n");
         }
     }
     public void Log(string message)=>Append(Logs,message);
-    public void Fault(string code,string message,object? details=null)
-    {
-        Errors.Add(new(code,message,details)); Log(code+" "+message);Save();
-    }
 }

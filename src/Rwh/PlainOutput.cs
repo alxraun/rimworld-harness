@@ -148,7 +148,7 @@ static class PlainOutput
                     break;
                 case "reset": Paths("Reset:", result["reset"]!.AsArray()); break;
                 case "clean": Paths("Removed:", result["removed"]!.AsArray()); break;
-                // exec streams directly from Client.Exec.
+                // exec streams directly from RuntimeClient.Exec.
             }
         }
         if (result["warnings"] is JsonArray warnings)

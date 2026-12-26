@@ -1,0 +1,15 @@
+<!-- parents: @.frostline/graph/s-runtime.xml -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputPath>Assemblies/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AssemblyName>TestMod</AssemblyName>
+    <RootNamespace>TestMod</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5028-unstable" PrivateAssets="all"/>
+  </ItemGroup>
+</Project>

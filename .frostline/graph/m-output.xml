@@ -22,9 +22,9 @@
   <![CDATA[
 * `Rwh.PlainOutput.Write` -> `Rwh.PlainOutput.Session` | `Rwh.PlainOutput.Updates` | `Rwh.PlainOutput.Details`
 * `Rwh.Cli.Error` -> `error` + `message` + `details` + `activeRun` -> `Console.Out`
-* `Rwh.Supervisor.Client.Describe` -> `run` + `state` + `ready` + `log` + `exitCode` + `expectedMods` + `actualMods` + `activeRun` + `reason` + `forced` + `runError`
-* `Rwh.Supervisor.Client.Status` -> `run` + `state` + `busy` + `ready` + `responsive` + `execState` + `startedAt` + `exitCode` + `log` + `runError`
-* `Rwh.Supervisor.Client.Exec` -> `stdout` + `stderr` + `error` => `EXEC_TIMEOUT` | `EXEC_BUSY` | `INTERRUPTED`
+* `Rwh.Supervisor.RunResult.Describe` -> `run` + `state` + `ready` + `log` + `exitCode` + `expectedMods` + `actualMods` + `activeRun` + `reason` + `forced` + `runError`
+* `Rwh.Supervisor.RunResult.Status` -> `run` + `state` + `busy` + `ready` + `responsive` + `execState` + `startedAt` + `exitCode` + `log` + `runError`
+* `Rwh.Supervisor.RuntimeClient.Exec` -> `stdout` + `stderr` + `error` => `EXEC_TIMEOUT` | `EXEC_BUSY` | `INTERRUPTED`
 * `Rwh.Mods.ModManager.Update` -> `results[packageId]` -> `status` == `current` | `available` | `updated` | `skipped` | `failed`
 * `Rwh.Cli.Main` => `exit` == `0` | `1` | `2` | `130`]]>
   </codemap>

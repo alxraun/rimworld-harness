@@ -1,0 +1,13 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>true</UseAppHost>
+    <RollForward>Major</RollForward>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+  <!-- The sources are embedded so the runner can read scenario headers from wherever it runs. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Infrastructure/*.cs;Scenarios/*.cs" LogicalName="Source/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

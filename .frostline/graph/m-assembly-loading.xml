@@ -9,7 +9,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Engine.Session` -> `CompilerContext` -> `AppDomain.Assemblies` -> `ScriptOptions` -> `references`
+* `RwhRuntime.Session` -> `CompilerContext` -> `AppDomain.Assemblies` -> `ScriptOptions` -> `references`
 * `RwhRuntime.Scripting.CompilerContext` -> `Assembly.Load` -> `RwhRuntime.dll` + `Assembly-CSharp.dll` + `0Harmony.dll`]]>
   </codemap>
 </m-assembly-loading>

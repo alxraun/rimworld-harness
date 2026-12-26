@@ -17,6 +17,6 @@
 * `RwhRuntime.Mouse.Move` + `RwhRuntime.Mouse.Click` + `RwhRuntime.Mouse.Drag` + `RwhRuntime.Mouse.Scroll` -> `RwhRuntime.VirtualInput.Send`
 * `RwhRuntime.Keyboard.Press` + `RwhRuntime.Keyboard.Type` + `RwhRuntime.Keyboard.Down` + `RwhRuntime.Keyboard.Up` -> `RwhRuntime.VirtualInput.Send`
 * `RwhRuntime.VirtualInput.Sequence` -> `RwhRuntime.VirtualInput.AfterFrame` => `Task` == `completed`
-* `RwhRuntime.VirtualInput.Release` -> `RwhRuntime.Engine.Frame` => `RwhRuntime.VirtualInput.Change` -> `released`]]>
+* `RwhRuntime.VirtualInput.Release` -> `RwhRuntime.GameScheduler.Frame` => `RwhRuntime.VirtualInput.Change` -> `released`]]>
   </codemap>
 </ss-computer-use>

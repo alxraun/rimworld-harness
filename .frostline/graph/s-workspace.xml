@@ -11,11 +11,11 @@
   <codemap>
   <![CDATA[
 * `Rwh.Workspace.Locate` -> `rwh.yaml` => `Environment.CurrentDirectory` == `project root`
-* `Rwh.Workspace.Init` -> `Rwh.Workspace.Choose` -> `Rwh.Workspace.Copy` | `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Workspace.Verify` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Help.Install`
-* `Rwh.Workspace.Init` -> `Rwh.Workspace.Acquire` -> `Rwh.Workspace.TryLock`
+* `Rwh.Workspace.Init` -> `Rwh.Workspace.Choose` -> `Rwh.GameInstallation.Copy` | `Rwh.Mods.ModManager.InstallGame` -> `Rwh.GameInstallation.Verify` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Help.Install`
+* `Rwh.Workspace.Init` -> `Rwh.StandLock.Acquire` -> `Rwh.StandLock.TryLock`
 * `Rwh.Workspace.Recover` -> `.rwh/game/Incoming` => `removed`
-* `Rwh.Cli.Maintain` -> `Rwh.Mods.ModManager.Reset` | `Rwh.LocalSource.Remove(.rwh)`
-* `Rwh.RunState.History` -> `Rwh.Sandbox.Windows.Junction` -> `.rwh/runs/latest`
+* `Rwh.Cli.Maintain` -> `Rwh.Mods.ModStorage.Reset` | `Rwh.SafePath.Remove(.rwh)`
+* `Rwh.Supervisor.RunHistory.Publish` -> `Rwh.Sandbox.Windows.Junction` -> `.rwh/runs/latest`
 * `Rwh.Workspace.Init` | `Rwh.Cli.Maintain` -> `Rwh.Workspace.SeedPrefs` -> `.rwh/game/AppData/Config/Prefs.xml`]]>
   </codemap>
 </s-workspace>

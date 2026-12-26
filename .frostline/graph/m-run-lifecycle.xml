@@ -12,10 +12,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.Owner.Run` -> `Rwh.Supervisor.Owner.Prepare` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.Owner.Observe` -> `Rwh.Supervisor.Owner.Finalize`
-* `Rwh.Supervisor.Owner.Prepare` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Supervisor.Processes.Hooks(beforeRun)` -> `Rwh.Mods.ModManager.Sync` -> `RunState.Intent` == `true`
-* `Rwh.Supervisor.Owner.Observe` -> `Client.GameCall(readiness)` -> `RunState.Ready` == `true` => `watch.TrySetResult`
-* `Rwh.Supervisor.Owner.Observe` -> `Timeouts.Run` => `RUN_TIMEOUT` -> `watch.TrySetResult`
-* `Rwh.Supervisor.Client.Control(run)` -> `Rwh.Supervisor.Client.Start` -> `Rwh.Supervisor.Owner.MainLoop` -> `watch` -> `ready` | `error`]]>
+* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.RunCoordinator.Observe` -> `Rwh.Supervisor.RunLifecycle.BeginFinalization`
+* `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Supervisor.HookRunner.Run(beforeRun)` -> `Rwh.Mods.ModSync.Sync` -> `RunState.Intent` == `true`
+* `Rwh.Supervisor.RunCoordinator.Observe` -> `RuntimeClient.GameCall(readiness)` -> `RunState.Ready` == `true` => `watch.TrySetResult`
+* `Rwh.Supervisor.RunCoordinator.Observe` -> `Timeouts.Run` => `RUN_TIMEOUT` -> `watch.TrySetResult`
+* `Rwh.Supervisor.SupervisorClient.Control(run)` -> `Rwh.Supervisor.SupervisorClient.Start` -> `Rwh.Supervisor.SupervisorHost.MainLoop` -> `watch` -> `ready` | `error`]]>
   </codemap>
 </m-run-lifecycle>

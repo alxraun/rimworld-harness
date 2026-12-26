@@ -8,12 +8,12 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Cli.Main` -> `Rwh.Cli.Parse` -> `Rwh.Workspace.Locate` -> `Rwh.Supervisor.Client.Control` | `Rwh.Workspace.Init` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
+* `Rwh.Cli.Main` -> `Rwh.Cli.Parse` -> `Rwh.Workspace.Locate` -> `Rwh.Supervisor.SupervisorClient.Control` | `Rwh.Workspace.Init` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
 * `Rwh.Cli.Main` -> `Rwh.Cli.Error` -> `Console.Error`
 * `Rwh.Help.Text` -> compact root + one dedicated page per command
 * `Rwh.Help.Topic` -> `Skill/references/cli.md` + `configuration.md` + `cs-scripting.md`
 * `Rwh.Help.Install` -> `.agents/skills/rwh` -> `Skill/SKILL.md` + `Skill/references/*.md`
-* `Rwh.Cli.Options` -> `Rwh.Configuration.Failure` | `Rwh.Supervisor.Client.Exec`
+* `Rwh.Cli.Options` -> `Rwh.Configuration.Failure` | `Rwh.Supervisor.RuntimeClient.Exec`
 * `Rwh.Cli.Options.Step` -> `Rwh.PlainOutput.Step` -> `Console.Error`
 * `Rwh.Cli.Options.Quiet` + `Rwh.Cli.Options.Verbose` => `INVALID_ARGUMENT`]]>
   </codemap>
