@@ -689,8 +689,10 @@ public static partial class Scenarios
     // ------------------------------------------------------------------ history rotation
     static async Task QuickRun()
     {
-        // 300 ms after the stand-in's own signal leaves the owner time to confirm readiness under load.
-        await Cli.Call("run", "--", "selfexit=300", "exit=0");
+        // 1000 ms after the stand-in's own signal leaves the owner time to confirm readiness
+        // under load: 300 ms was occasionally too tight on busy parallel lanes
+        // (GAME_EXITED_BEFORE_READY on a run that must succeed).
+        await Cli.Call("run", "--", "selfexit=1000", "exit=0");
         await WaitFinished();
     }
 
