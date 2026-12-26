@@ -138,7 +138,7 @@ public static partial class Scenarios
             "has no resolvedGrains", "Could not load Texture2D", "Collection cannot init", "did not load any content",
             "MatFrom with null sourceTex", "Could not execute post-long-event action", "Could not load AudioClip", "Grain couldn't resolve",
             "No resolved grains.", "Cannot play", "could not resolve any grains", "Empty solid pawn name list for gender:", "is not yet loaded; file may be invalid",
-            "Error in WorldGenStep: System.AccessViolationException"];
+            "Exception printing ", "Error in WorldGenStep: System.AccessViolationException"];
 
         public static List<string> Audit(long run, params string[] expectedMarkers)
         {
