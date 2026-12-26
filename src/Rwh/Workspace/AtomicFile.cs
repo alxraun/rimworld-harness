@@ -21,6 +21,20 @@ static class AtomicFile
             JsonSerializer.Serialize(fs,value,Wire.Json);
             fs.Flush(true);
         }
-        File.Move(tmp,path,true);
+        // A Windows reader (including an indexer) can briefly deny delete sharing.
+        // Retry the same atomic rename, never delete or truncate the old snapshot.
+        try
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { File.Move(tmp,path,true); break; }
+                catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < 5 &&
+                    (ex is UnauthorizedAccessException || ex is IOException && (ex.HResult & 0xffff) == 32))
+                {
+                    Thread.Sleep(10 << attempt);
+                }
+            }
+        }
+        finally { File.Delete(tmp); }
     }
 }

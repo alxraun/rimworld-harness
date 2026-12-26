@@ -8,6 +8,20 @@ static class PlainOutput
 {
     static readonly object Gate = new();
 
+    // External metadata (packageIds, versions, remote messages) and diagnostic details may
+    // contain control characters; render each as a visible escape so plain output stays
+    // one honest line per record. User script output, raw logs and JSON are untouched.
+    internal static string Safe(object? value)
+    {
+        string text = value?.ToString() ?? "";
+        if (!text.Any(char.IsControl)) return text;
+        var builder = new System.Text.StringBuilder(text.Length);
+        foreach (char c in text)
+            if (char.IsControl(c)) builder.Append("\\u").Append(((int)c).ToString("x4"));
+            else builder.Append(c);
+        return builder.ToString();
+    }
+
     static bool Paint(bool diagnostic)
     {
         bool redirected = diagnostic ? Console.IsErrorRedirected : Console.IsOutputRedirected;
@@ -17,6 +31,7 @@ static class PlainOutput
 
     static void Line(string text, int color, bool diagnostic = false)
     {
+        text = Safe(text);
         var stream = diagnostic ? Console.Error : Console.Out;
         bool paint = Paint(diagnostic);
         stream.WriteLine(paint ? $"\x1b[{color}m{text}\x1b[0m" : text);
@@ -28,7 +43,7 @@ static class PlainOutput
     {
         if (o.Quiet || o.Json) return;
         lock (Gate)
-            Console.Error.Write((Paint(true) ? "\x1b[90m" : "") + "• " + text + "…" + (Paint(true) ? "\x1b[0m" : "") + "\n");
+            Console.Error.Write((Paint(true) ? "\x1b[90m" : "") + "• " + Safe(text) + "…" + (Paint(true) ? "\x1b[0m" : "") + "\n");
     }
 
     // A warning about the Run while the CLI still waits; like other warnings it stays under --quiet.
@@ -58,7 +73,7 @@ static class PlainOutput
         }
         public Stage(Options o, string text)
         {
-            this.o = o; this.text = text;
+            this.o = o; this.text = Safe(text);
             timer = new Timer(_ => Show(), null, 300, Timeout.Infinite);
         }
         public static readonly Stage None = new();
@@ -70,7 +85,7 @@ static class PlainOutput
                 if (disposed || o == null) return;
                 shown = true;
                 bool paint = Paint(true), open = paint && !o.Verbose;
-                Console.Error.Write((paint ? "\x1b[90m" : "") + "• " + text + "…" + (open ? "" : (paint ? "\x1b[0m" : "") + "\n"));
+                Console.Error.Write((paint ? "\x1b[90m" : "") + "• " + Safe(text) + "…" + (open ? "" : (paint ? "\x1b[0m" : "") + "\n"));
             }
         }
 
@@ -93,13 +108,13 @@ static class PlainOutput
 
     static void Field(string label, object? value)
     {
-        if (value != null) Console.WriteLine($"  {label,-14}{value}");
+        if (value != null) Console.WriteLine($"  {label,-14}{Safe(value)}");
     }
 
     static void Paths(string title, JsonArray paths)
     {
         Console.WriteLine(title);
-        foreach (var path in paths) Console.WriteLine($"  {path}");
+        foreach (var path in paths) Console.WriteLine($"  {Safe(path)}");
     }
 
     public static void Write(Options? options, JsonObject result)
@@ -125,7 +140,7 @@ static class PlainOutput
             };
             if (hint != null) Console.Error.WriteLine($"  {hint}");
             foreach (string key in new[] { "localVersion", "remoteVersion" })
-                if (result[key] != null) Console.Error.WriteLine($"  {key}  {result[key]}");
+                if (result[key] != null) Console.Error.WriteLine($"  {key}  {Safe(result[key])}");
         }
 
         if (result["results"] is JsonArray updates) Updates(updates);
@@ -211,7 +226,7 @@ static class PlainOutput
         if (results.Count == 0) Console.WriteLine("No mods to check.");
         foreach (var item in results.OfType<JsonObject>())
         {
-            string id = $"{item["packageId"]}";
+            string id = Safe($"{item["packageId"]}");
             if (item["error"] != null)
             {
                 Line($"✗ {id}: {item["message"]} [{item["error"]}]", 31, true);
@@ -220,7 +235,7 @@ static class PlainOutput
             string versions = item["current"]?.ToString() ?? "";
             if (item["latest"] != null && !JsonNode.DeepEquals(item["current"], item["latest"]))
                 versions += $" → {item["latest"]}";
-            Console.WriteLine($"{id}  {item["status"]}  {versions}".TrimEnd());
+            Console.WriteLine($"{id}  {item["status"]}  {Safe(versions)}".TrimEnd());
         }
     }
 
@@ -232,11 +247,11 @@ static class PlainOutput
         }
         else if (details is JsonObject issue && issue["message"] != null)
         {
-            string prefix = issue["field"] is {} field ? $"{field}  " : "";
-            string code = issue["code"] is {} name ? $" [{name}]" : "";
-            Console.Error.WriteLine($"  {prefix}{issue["message"]}{code}");
+            string prefix = issue["field"] is {} field ? $"{Safe(field)}  " : "";
+            string code = issue["code"] is {} name ? $" [{Safe(name)}]" : "";
+            Console.Error.WriteLine($"  {prefix}{Safe(issue["message"])}{code}");
             Details(issue["details"]);
         }
-        else if (details != null) Console.Error.WriteLine($"  {details}");
+        else if (details != null) Console.Error.WriteLine($"  {Safe(details)}");
     }
 }

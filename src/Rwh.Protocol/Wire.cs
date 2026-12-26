@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 
 namespace Rwh.Protocol;
 
-public sealed class ProtocolError(JsonObject response) : IOException(response["message"]!.GetValue<string>())
+public sealed class ProtocolError(JsonObject response) : IOException((string?)response["message"] ?? "IPC error")
 {
     public JsonObject Response { get; } = response;
 }
@@ -17,7 +17,7 @@ public sealed class Wire : IDisposable
     public static string Version => typeof(Wire).Assembly.GetName().Version!.ToString(3);
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly PipeStream pipe;
-    readonly StreamReader reader;
+    readonly JsonLineReader reader;
     readonly SemaphoreSlim writing = new(1);
     readonly long run;
     readonly bool ownsPipe;
@@ -29,12 +29,11 @@ public sealed class Wire : IDisposable
         this.run = run;
         this.id = id;
         this.ownsPipe = ownsPipe;
-        reader = new(pipe, new UTF8Encoding(false,true), false, 4096, true);
+        reader = new(pipe);
     }
 
     public void Dispose()
     {
-        reader.Dispose();
         if (ownsPipe) pipe.Dispose();
     }
     public async Task Send(string type, object? fields = null, CancellationToken ct = default)
@@ -45,22 +44,61 @@ public sealed class Wire : IDisposable
         frame["v"] = 1;
         frame["id"] = id;
         byte[] bytes = Encoding.UTF8.GetBytes(frame.ToJsonString() + "\n");
-        await writing.WaitAsync(ct).ConfigureAwait(false);
-        try { await pipe.WriteAsync(bytes,ct).ConfigureAwait(false); }
-        finally { writing.Release(); }
+        if (bytes.Length - 1 > JsonLineReader.MaxBytes) throw new IOException("IPC frame exceeds 16 MiB");
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            await writing.WaitAsync(deadline.Token).ConfigureAwait(false);
+            try { await pipe.WriteAsync(bytes,deadline.Token).ConfigureAwait(false); }
+            finally { writing.Release(); }
+        }
+        catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new IOException("IPC write timed out", e);
+        }
     }
 
     public async Task<JsonObject> Read(CancellationToken ct = default)
     {
-        string line = await reader.ReadLineAsync(ct).ConfigureAwait(false) ?? throw new EndOfStreamException("IPC disconnected");
-        var obj = JsonNode.Parse(line)?.AsObject() ?? throw new InvalidDataException();
-        if ((long?)obj["run"] != run || string.IsNullOrEmpty((string?)obj["id"]) ||
-            (id != null && (string?)obj["id"] != id) || string.IsNullOrEmpty((string?)obj["type"]) || obj["v"] == null)
-            throw new InvalidDataException("Invalid IPC envelope");
-        id ??= (string?)obj["id"];
-        if ((int)obj["v"]! != 1 && (string?)obj["type"] != "hello") throw new InvalidDataException();
-        if ((string?)obj["type"] == "error") throw new ProtocolError(obj);
-        return obj;
+        try
+        {
+            var obj = await reader.Read(ct).ConfigureAwait(false);
+            string? received = (string?)obj["id"], type = (string?)obj["type"];
+            if ((long?)obj["run"] != run || string.IsNullOrEmpty(received) || id != null && received != id ||
+                string.IsNullOrEmpty(type) || (int?)obj["v"] is not int v || v != 1 && type != "hello")
+                throw new IOException("Invalid IPC envelope");
+            id ??= received;
+            switch (type)
+            {
+                case "hello":
+                    if (string.IsNullOrEmpty((string?)obj["version"])) throw new IOException("Invalid IPC hello");
+                    break;
+                case "error":
+                    if (string.IsNullOrEmpty((string?)obj["code"]) || (string?)obj["message"] == null)
+                        throw new IOException("Invalid IPC error");
+                    throw new ProtocolError(obj);
+                case "stdout" or "stderr":
+                    if ((string?)obj["text"] == null) throw new IOException("Invalid IPC output");
+                    break;
+                case "accepted":
+                    if ((long?)obj["remainingMs"] is < 0 or >= uint.MaxValue)
+                        throw new IOException("Invalid IPC deadline");
+                    break;
+                case "exec":
+                    if ((int?)obj["timeoutSeconds"] is not (>= 0 and <= 4294967) ||
+                        string.IsNullOrEmpty((string?)obj["entry"]) || obj["links"] is not JsonArray ||
+                        obj["sources"] is not JsonObject sources || sources[(string)obj["entry"]!] == null)
+                        throw new IOException("Invalid IPC script request");
+                    break;
+            }
+            return obj;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or
+                                  ArgumentException or InvalidCastException or OverflowException)
+        {
+            throw new IOException("Malformed IPC frame", e);
+        }
     }
 
     public static async Task<Wire> Connect(string name,long run,string token,CancellationToken ct)
@@ -98,12 +136,13 @@ public sealed class Wire : IDisposable
             foreach (string candidate in names)
             {
                 ct.ThrowIfCancellationRequested();
-                var stream = new NamedPipeClientStream(".",candidate,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Anonymous);
+                var stream = new NamedPipeClientStream(".",candidate,PipeDirection.InOut,PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Anonymous);
                 using var slice = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 slice.CancelAfter(150);
                 try { await stream.ConnectAsync(slice.Token).ConfigureAwait(false); return stream; }
                 catch (OperationCanceledException) { stream.Dispose(); if (ct.IsCancellationRequested) throw; }
                 catch (IOException) { stream.Dispose(); }
+                catch { stream.Dispose(); throw; }
             }
         }
     }

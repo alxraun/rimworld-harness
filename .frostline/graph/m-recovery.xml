@@ -2,7 +2,7 @@
 <m-recovery>
   <purpose>Recover a previous Run without restarting its game.</purpose>
   <statements>
-    <claim>Next client checks owner and lock. IPC silence alone never grants ownership. One replacement under lock reconciles number, PID, creation time, executable, process tree, sandbox resources and channel. Ignore previous Run events. Uncertain identity keeps stand busy with diagnostics and forbids killing unverified processes.</claim>
+    <claim>Next client checks owner and lock. IPC silence alone never grants ownership. One replacement under lock reconciles number, PID, creation time, executable, process tree, sandbox resources and channel. Ignore previous Run events. On Linux prefer the recorded process group and reject ambiguous recovery. Uncertain identity keeps stand busy with diagnostics and forbids killing unverified processes.</claim>
     <interrupted>Before PID publication check resource group and Run channel. If never launched, stop remaining preparation tree and discard incomplete staging, fail without resuming preparation.</interrupted>
     <resume>Reattach live game with same number, inputs, historical readiness, original deadlines and stop request. On proven exit resume finalization with null unknown exitCode. For terminal Run release only proven stale resources.</resume>
     <hooks>Confirm interrupted hook tree stopped, record HOOK_OUTCOME_UNKNOWN and never repeat uncertain work. Continue only definitely unstarted afterStop entries.</hooks>

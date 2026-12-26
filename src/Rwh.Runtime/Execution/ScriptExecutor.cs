@@ -29,7 +29,7 @@ internal sealed class ScriptExecutor(CompilerLoader.Execute compile, GameSynchro
             return;
         }
         using var end=new CancellationTokenSource();
-        var sink=new Router.Sink(wire);
+        var sink=new Router.Sink(wire,source);
         string? error=null,message=null;
         try
         {
@@ -55,8 +55,10 @@ internal sealed class ScriptExecutor(CompilerLoader.Execute compile, GameSynchro
             try { await thread.Dispatch(Game.ReleaseInput); }
             catch(Exception ex) { error="SCRIPT_ERROR";message=ex.ToString(); }
             GameScheduler.ClearWaits();
-            sink.Close();
-            Interlocked.Exchange(ref current,null);
+            Router.Output.Value=null;
+            try { await sink.CloseAsync(); }
+            catch (IOException e) { error="IPC_ERROR"; message=e.Message; }
+            finally { Interlocked.Exchange(ref current,null); }
         }
         if(error==null) await wire.Send("done");
         else await wire.Send("error",new {code=error,message});

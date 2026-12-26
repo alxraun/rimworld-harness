@@ -64,6 +64,8 @@ timeouts:                      # default integer seconds; 0 disables except stop
   hook: 120                    # per command, including afterStop
 ```
 
+GitHub release assets must use HTTPS. Per archive, RWH accepts up to 2 GiB downloaded, 16 GiB extracted and 250,000 entries.
+
 ## Build paths
 
 ```text

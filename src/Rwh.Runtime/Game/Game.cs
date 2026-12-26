@@ -10,6 +10,7 @@ internal static class Game
 {
     internal static bool Initialized { get; private set; }
     internal static bool Adapted { get; private set; }
+    internal static bool Headless { get; private set; }
     internal static bool Rendering { get; private set; }
     internal static string[]? OrderedMods { get; private set; }
 
@@ -19,7 +20,8 @@ internal static class Game
     {
         Initialized = true;
         OrderedMods = LoadedModManager.RunningMods.Select(m => m.PackageId).ToArray();
-        if (!EngineApplication.Instance.Headless)
+        Headless = EngineApplication.Instance.Headless;
+        if (!Headless)
         {
             Current.Root.StartCoroutine(VerifyRendering());
         }

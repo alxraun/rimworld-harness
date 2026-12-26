@@ -2,7 +2,7 @@
 <s-sandbox>
   <purpose>Limit accidental access by game, mods, scripts and descendants before any game code runs.</purpose>
   <statements>
-    <threat>Trusted code may damage stand data or hang. No defense against malicious bypass, host agent actions outside model. No separate CLR sandbox, Docker, VNC, external input emulator or viewer.</threat>
+    <threat>Trusted code may damage stand data or hang. No defense against malicious bypass. Host agent actions are outside the model. Shared display services do not guarantee desktop isolation. No separate CLR sandbox, Docker, VNC, external input emulator or viewer.</threat>
     <boundary>Grant read and write to .rwh/game/ and current Run artifacts only besides necessary system resources. Hide other project files, dependencies, state, other Runs, unrelated processes, user files, secrets and control channel. Never accept host commands or host reads from game.</boundary>
     <native>Select native mechanism by OS. Require normal hardware accelerated window, focus, input, audio and ordinary outbound internet. No custom LAN filtering. Check actual local service access separately. Avoid mandatory manual installation of extra components where the distribution suffices.</native>
     <environment>Start empty, allow validated platform necessities only, redirect home and user paths, TMPDIR or TEMP and TMP to AppData/Temp for temporary files. Persist Temp across init and runs until reset or clean. No game.env or user loader paths.</environment>

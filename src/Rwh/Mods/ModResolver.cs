@@ -27,7 +27,8 @@ internal static class ModResolver
         if (!File.Exists(path)) throw new Failure("MOD_NOT_FOUND", $"Missing {path}");
         try
         {
-            var root = XElement.Load(path);
+            using var input = SafeFile.Source(path);
+            var root = XElement.Load(input);
             string? actual = root.Element("packageId")?.Value.Trim();
             if (string.IsNullOrEmpty(actual) || expected != null && !IdComparer.Equals(actual, expected))
                 throw new Failure("PACKAGE_ID_MISMATCH", $"{path}: expected {expected ?? "packageId"}, found '{actual}'.");

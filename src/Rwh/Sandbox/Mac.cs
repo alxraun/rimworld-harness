@@ -74,10 +74,25 @@ static class Mac
         (allow network* (local unix-socket (subpath (param "PIPE"))))
         """;
 
+    [DllImport("libc", SetLastError=true)] static extern nint realpath(string path, nint result);
+    [DllImport("libc")] static extern void free(nint pointer);
+
+    // Seatbelt matches resolved paths. Preflight can name a yet-to-be-created leaf.
+    static string Canonical(string path)
+    {
+        string absolute = Path.GetFullPath(path);
+        if (!Directory.Exists(absolute) && Path.GetDirectoryName(absolute) is string parent)
+            return Path.Combine(Canonical(parent), Path.GetFileName(absolute));
+        nint resolved = realpath(absolute, 0);
+        if (resolved == 0) throw new Failure("SANDBOX_UNAVAILABLE","macOS Seatbelt: cannot resolve " + absolute);
+        try { return Marshal.PtrToStringUTF8(resolved)!; }
+        finally { free(resolved); }
+    }
+
     static void Policy(ProcessStartInfo p,string run,string pipe)
     {
-        foreach(string item in new[]{"-D","GAME="+Path.GetFullPath(".rwh/game"),"-D","RUN="+run,
-            "-D","PIPE="+pipe.Replace("/tmp/rwh-","/private/tmp/rwh-"),"-p",Profile}) p.ArgumentList.Add(item);
+        foreach(string item in new[]{"-D","GAME="+Canonical(".rwh/game"),"-D","RUN="+Canonical(run),
+            "-D","PIPE="+Canonical(pipe),"-p",Profile}) p.ArgumentList.Add(item);
     }
     internal static void Check()
     {

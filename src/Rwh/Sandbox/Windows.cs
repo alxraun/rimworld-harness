@@ -26,6 +26,35 @@ internal static unsafe partial class Windows
         }
     }
 
+    // Apply the private DACL at creation, before writing the first key. Upgrade
+    // inherited permissions on existing stands without changing project ACLs.
+    internal static void ProtectState(string path)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new UnauthorizedAccessException("Missing Windows user SID");
+        var directory = new DirectoryInfo(path);
+        if (directory.Exists)
+        {
+            var current = directory.GetAccessControl(AccessControlSections.Access);
+            if (current.AreAccessRulesProtected &&
+                current.GetAccessRules(true,true,typeof(SecurityIdentifier)) is { Count: 1 } rules &&
+                rules[0] is FileSystemAccessRule rule && user.Equals(rule.IdentityReference) &&
+                rule.AccessControlType == AccessControlType.Allow && rule.FileSystemRights == FileSystemRights.FullControl &&
+                rule.InheritanceFlags == (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit)) return;
+        }
+        var acl = new DirectorySecurity();
+        acl.SetAccessRuleProtection(true,false);
+        acl.AddAccessRule(new FileSystemAccessRule(user, FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None, AccessControlType.Allow));
+        if (directory.Exists) directory.SetAccessControl(acl);
+        else
+        {
+            directory.Parent!.Create();
+            directory.Create(acl);
+        }
+    }
+
     public static string Pipe(string group)
     {
         Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(Profile, out var sid));

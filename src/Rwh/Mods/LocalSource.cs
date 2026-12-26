@@ -60,6 +60,8 @@ internal sealed class LocalSource(string root, string[] exclude)
         }
         else
         {
+            if (Path.IsPathRooted(link))
+                throw new Failure("SOURCE_UNAVAILABLE", $"Ambiguous link root: {path}");
             current = Path.GetDirectoryName(path)!;
             relative = link;
         }
@@ -74,6 +76,8 @@ internal sealed class LocalSource(string root, string[] exclude)
                 current = Path.GetDirectoryName(current)!;
                 continue;
             }
+            if (OperatingSystem.IsWindows() && component.Contains(':'))
+                throw new Failure("SOURCE_UNAVAILABLE", $"Invalid link component: {path}");
             current = Path.Combine(current, component);
             if (Omit(Path.GetRelativePath(root, current).Replace(Path.DirectorySeparatorChar, '/'))) return null;
             var resolved = Resolve(current, resolving);
@@ -122,7 +126,7 @@ internal sealed class LocalSource(string root, string[] exclude)
                 var to = new FileInfo(dest);
                 if (to.Exists && to.Length == from.Length && to.LastWriteTimeUtc == from.LastWriteTimeUtc) continue;
                 if (to.Exists) Remove(dest);
-                await using var input = File.OpenRead(actual);
+                await using var input = SafeFile.Source(actual);
                 await using (var output = new FileStream(dest, FileMode.CreateNew, FileAccess.Write))
                     await input.CopyToAsync(output, ct);
                 if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(dest, from.UnixFileMode);

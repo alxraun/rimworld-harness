@@ -12,7 +12,7 @@ static class SupervisorClient
     {
         var p=new ProcessStartInfo(Environment.ProcessPath!)
         {RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
-        if(OperatingSystem.IsLinux()) {p.ArgumentList.Add(p.FileName);p.FileName="setsid";}
+        if(OperatingSystem.IsLinux()) {p.ArgumentList.Add(p.FileName);p.FileName=Sandbox.Linux.Tool("setsid");}
         if(OperatingSystem.IsWindows()) Rwh.Sandbox.Windows.DetachStandardHandles();
         p.ArgumentList.Add(resume?"__rwh_resume":"__rwh_owner");
         Process child;

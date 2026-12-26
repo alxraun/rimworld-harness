@@ -10,6 +10,9 @@ static class RunHistory
     {
         SafePath.CheckPath(s.Logs);
         Directory.CreateDirectory(s.Logs);
+        // Create before exposing this Run to the game. Recovery only opens existing files.
+        if (!s.Intent && !File.Exists(s.Logs+"/rwh.log"))
+            File.Open(s.Logs+"/rwh.log",FileMode.CreateNew,FileAccess.Write).Dispose();
         Directory.CreateDirectory(s.Folder+"/screenshots");
         const string latest=".rwh/runs/latest";
         if(OperatingSystem.IsWindows()) Windows.Junction(latest,s.Folder);

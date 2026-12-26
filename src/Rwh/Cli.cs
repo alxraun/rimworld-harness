@@ -22,7 +22,7 @@ sealed class Options
     public string[] Args {get;set;}=[];
     public List<string> Operands {get;set;}=[];
     // Per-item detail: only with -v, on stderr, never on stdout.
-    public void Progress(string text){if(Verbose) Console.Error.WriteLine(text);}
+    public void Progress(string text){if(Verbose) Console.Error.WriteLine(PlainOutput.Safe(text));}
     // A key stage of the command, printed to stderr after a short delay unless --json or --quiet.
     public IDisposable Step(string text,bool verboseOnly=false)=>PlainOutput.Step(this,text,verboseOnly);
     public void Announce(string text)=>PlainOutput.StepLine(this,text);

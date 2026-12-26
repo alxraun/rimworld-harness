@@ -38,11 +38,14 @@ static class GameInstallation
         CheckPath(path);
         var exe=Executable(path);
         string about=MacContent(path,"Data/Core/About/About.xml"), versionFile=MacContent(path,"Version.txt");
+        CheckPath(exe);
+        CheckPath(about);
+        CheckPath(versionFile);
         if(!File.Exists(exe)||!File.Exists(about)||!File.Exists(versionFile)||
            !(OperatingSystem.IsMacOS()?Directory.EnumerateFiles(path,"Assembly-CSharp.dll",SearchOption.AllDirectories).Any():File.Exists(path+"/Assembly-CSharp.dll")) ||
            (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(exe)&(UnixFileMode.UserExecute|UnixFileMode.GroupExecute|UnixFileMode.OtherExecute))==0))
             throw new Failure("GAME_NOT_FOUND","Incomplete RimWorld installation in "+path);
-        string version=Regex.Match(File.ReadAllText(versionFile),@"\d+\.\d+(?:\.\d+)*").Value;
+        string version=Regex.Match(SafeFile.ReadText(versionFile),@"\d+\.\d+(?:\.\d+)*").Value;
         if(!Version.TryParse(version,out var v)||v<new Version(1,7)||expected!=null && version!=expected && !version.StartsWith(expected+".",StringComparison.Ordinal))
             throw new Failure("GAME_VERSION_MISMATCH",$"Found {version}, require {expected??"1.7+"}.");
         return version;
@@ -73,7 +76,7 @@ static class GameInstallation
                 log($"Skipping dangling link {item.Name}");continue;
             }
             log(target);
-            using(var input=File.OpenRead(item.FullName))
+            using(var input=SafeFile.Source(item.Attributes.HasFlag(FileAttributes.ReparsePoint) ? item.ResolveLinkTarget(true)!.FullName : item.FullName))
             using(var output=File.Create(target))
                 input.CopyTo(output,1<<20);
             if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(target,File.GetUnixFileMode(item.FullName));

@@ -141,7 +141,9 @@ internal static class SteamCmd
             if (workshop != null) args.AddRange(["+workshop_download_item", App, workshop.Value.ToString()]);
             else
             {
-                if (branch == null || branch.Length == 0 || branch.StartsWith('+') || branch.Contains('\n'))
+                // The shared validator rejects empty names, control characters and whitespace and
+                // leading '-' or '+' that SteamCMD would parse as a flag.
+                if (branch == null || !ManifestValidation.Branch(branch))
                     throw new Failure("INVALID_CONFIG", "Invalid Steam branch.");
                 args.AddRange(["+app_update", App, "-beta", branch]);
             }

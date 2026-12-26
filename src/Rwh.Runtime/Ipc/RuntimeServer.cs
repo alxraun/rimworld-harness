@@ -38,7 +38,7 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
                 await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=scripts.State}); return;
             case "readiness":
                 await thread.Dispatch(()=>wire.Send("done",new { Game.Initialized,Game.Adapted,Game.OrderedMods,
-                    capabilities=new {Game.Rendering} }));
+                    capabilities=new {Game.Headless,Game.Rendering} }));
                 return;
         }
     }

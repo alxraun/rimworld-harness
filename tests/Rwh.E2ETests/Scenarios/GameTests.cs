@@ -78,7 +78,7 @@ public static class GameTests
 // requires: cli sandbox game
 // serial: real game timing windows
 // timeout: 900
-// verifies: m-test-mod.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope
+// verifies: m-test-mod.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope, m-output.streams
     public static async Task GameRuntime()
     {
         await Game.Mount();
@@ -164,6 +164,16 @@ public static class GameTests
         string? logText = null;
         for (int i = 0; i < 50 && (logText = File.Exists(Stand.At(Game.RunLog(n))) ? Stand.Text(Game.RunLog(n)) : null)?.Contains("RWH_GAME_LOG_MARKER", StringComparison.Ordinal) != true; i++) await Task.Delay(100);
         Cli.Check(logText?.Contains("RWH_GAME_LOG_MARKER", StringComparison.Ordinal) == true, "the game's own Log.Message goes to Player.log (within 5 s), not to exec stdout", "RWH_GAME_LOG_MARKER in Player.log", "found" );
+        // Large output across frames: several writes separated by WaitFrames must arrive
+        // complete, in order, with multibyte characters intact (m-output.streams).
+        var big = await Game.Exec("""
+            var filler = new string('ж', 65528);
+            for (int frame = 0; frame < 4; frame++) { Console.WriteLine($"chunk{frame}|{filler}|🙂«конец»"); await Rwh.WaitFrames(2); }
+            """, 120);
+        string BigChunk(int frame) => $"chunk{frame}|" + new string('ж', 65528) + "|🙂«конец»\n";
+        Cli.Check(string.Concat(Enumerable.Range(0, 4).Select(BigChunk)) == Game.Out2(big), "large exec output across frames arrives complete, ordered and Unicode-exact");
+        var bigErr = await Game.Exec("Console.Error.WriteLine(new string('δ', 50000)); Console.Out.WriteLine(\"out-after-big-stderr\");", 120);
+        Cli.Check(Game.Norm((string?)bigErr["stderr"] ?? "").Length == 50001 && Game.Out2(bigErr) == "out-after-big-stderr\n", "a large stderr does not disturb stdout separation", "50001 stderr chars and clean stdout", Cli.Truncate((string?)bigErr["stderr"] ?? "", 100));
         // Detached tasks (07.26): exec frees the slot before the task completes.
         var detached = await Game.Exec("TestMod.Probe.Gate = new TaskCompletionSource<bool>(); _ = Task.Run(async () => { await TestMod.Probe.Gate.Task; TestMod.Probe.SignalSeen = true; }); Console.WriteLine(\"started\");");
         Cli.Equal("started\n", Game.Out2(detached), "a script may leave a detached task");

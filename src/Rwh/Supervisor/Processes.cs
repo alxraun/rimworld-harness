@@ -52,6 +52,6 @@ static class Processes
         foreach(string arg in s.Args) start.ArgumentList.Add(arg);
         string logs=Path.GetFullPath(s.Logs);
         return OperatingSystem.IsWindows()?Windows.Launch(start,s.Group,logs):
-            OperatingSystem.IsMacOS()?Mac.Launch(start,s.Group,logs):Linux.Launch(start,s.Group,logs);
+            OperatingSystem.IsMacOS()?Mac.Launch(start,s.Group,logs):Linux.Launch(start,s.Group,logs,s.Graphics);
     }
 }

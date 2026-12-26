@@ -407,6 +407,30 @@ public static class SupervisorTests
         Cli.Equal("0", stop["exitCode"]?.ToJsonString(), "game exits through the protocol channel");
     }
 
+    // ------------------------------------------------------------------ malformed probe response
+    // scenario: run/bad-probe
+// summary: incomplete IPC error to a probe: status shows unresponsive, no crash, stop works
+// requires: cli sandbox
+// verifies: m-runtime-client.availability, m-output.status, m-run-lifecycle.stop
+    public static async Task RunBadProbe()
+    {
+        await Cli.InitStand();
+        Stand.Manifest(Stand.Yaml());
+        var run = await Cli.Call("run", "--", "badprobe");
+        Cli.Equal("true", run["ready"]?.ToJsonString(), "Run becomes ready");
+        var status = await Cli.Call("status");
+        Cli.Equal("false", status["responsive"]?.ToJsonString(), "an incomplete error frame reports responsive false");
+        Cli.Equal("null", status["execState"]?.ToJsonString(), "execState stays null on a malformed probe answer");
+        Cli.Equal("\"running\"", status["state"]?.ToJsonString(), "status survives the malformed frame");
+        Cli.Equal("true", status["busy"]?.ToJsonString(), "the stand stays busy");
+        Cli.Check(!status.ContainsKey("runError") && !status.ContainsKey("warnings"), "the malformed probe adds no runError or warnings", status);
+        var stop = await Cli.Call("stop");
+        Cli.Equal("\"finished\"", stop["state"]?.ToJsonString(), "graceful stop still works after a malformed probe");
+        Cli.Equal("\"stopped\"", stop["reason"]?.ToJsonString(), "stop is graceful, not forced");
+        Cli.Equal("false", stop["forced"]?.ToJsonString(), "no forced kill was needed");
+        Cli.Equal("0", stop["exitCode"]?.ToJsonString(), "game exits through the protocol channel");
+    }
+
     // ------------------------------------------------------------------ hooks on the host, outside the sandbox
     // scenario: run/hooks
 // summary: hooks in project root on the host, env without Steam secret, output in rwh.log, hook timeout

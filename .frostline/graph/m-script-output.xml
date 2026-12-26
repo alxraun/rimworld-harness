@@ -3,13 +3,13 @@
   <purpose>Route explicit Console streams without mixing executions.</purpose>
   <statements>
     <routing>Install TextWriters once preserving original Console.Out and Console.Error outside AsyncLocal script sink. No assembly filtering or change to game logging. Closed sinks cannot deliver late output to another call.</routing>
-    <delivery>Stream separately over IPC even for JSON, aggregate only in CLI for JSON. Detached output after completion not guaranteed.</delivery>
+    <delivery>Stream separately over IPC even for JSON, aggregate only in CLI for JSON. Bound queued output and drain in order before completion without blocking the game thread on a client. Report overflow explicitly. Detached output after completion not guaranteed.</delivery>
   </statements>
   <codemap>
   <![CDATA[
 * `RuntimeServer.Start` -> `Console.SetOut` + `Console.SetError`
 * `ScriptExecutor.ExecuteAsync` -> `Router.Output` -> `Router.Sink`
-* `Router.Write` -> `Router.Sink.Write` -> `Rwh.Protocol.Wire.Send` -> `stdout` | `stderr`
-* `ScriptExecutor.ExecuteAsync` -> `Router.Sink.Close`]]>
+* `Router.Write` -> `Router.Sink.Write` -> `Router.Sink.Drain` -> `Rwh.Protocol.Wire.Send` -> `stdout` | `stderr`
+* `ScriptExecutor.ExecuteAsync` -> `Router.Sink.CloseAsync`]]>
   </codemap>
 </m-script-output>

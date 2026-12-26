@@ -3,12 +3,13 @@
   <purpose>Observe the native game lifetime and collect its original log.</purpose>
   <statements>
     <session>Process birth to exit defines session including maps, saves and tests. No automatic restart. Preserve stand state until finalization.</session>
-    <log>Provide concurrent read of original Player.log from startup through exit under numbered logs. Prefer native output, otherwise capture from process start and adapt sharing without losing early records. Failure prevents readiness.</log>
+    <log>Provide concurrent read of original Player.log from startup through exit under numbered logs. Prefer native output, otherwise capture from process start and adapt sharing without losing early records. Failure prevents readiness. Open live logs without following substituted links or waiting on special files.</log>
     <live-log>On a real game, verify the first lines of Player.log, concurrent reading and completion of writing after exit. For an unknown window and the Pickle window, verify that there is no interference. Compare technical readiness with a game scenario that has not yet finished.</live-log>
   </statements>
   <codemap>
   <![CDATA[
 * `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch` -> `Process`
+* `RunState.Append` | `ReadinessPolicy.Evaluate` -> `SafeFile.Log`
 * `Rwh.Supervisor.Processes.Start` -> `RunState.GamePipe` + `RWH_TOKEN` + `RWH_GROUP` + `RWH_DIRECTORY` -> `start.Environment`
 * `Rwh.Supervisor.RunCoordinator.Observe` -> `Process.WaitForExitAsync` -> `RunState.ExitCode`
 * `Rwh.Supervisor.Processes.Kill` -> `Process.Id` => `RunState.Forced` == `true`]]>

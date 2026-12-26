@@ -2,7 +2,7 @@
 <m-windows-sandbox>
   <purpose>Confine native Windows with AppContainer.</purpose>
   <statements>
-    <profile>Create or reuse per-project profile, grant SID rights only to managed resources. Include required system and application profile environment.</profile>
+    <profile>Create or reuse per-project profile, grant SID rights only to managed resources. Protect host state with a private user ACL. Include required system and application profile environment.</profile>
     <process>Limit inherited handles, account for descendants with Job Objects and verify channel ACL, JIT, loaded assemblies and graphics.</process>
   </statements>
   <codemap>
@@ -11,6 +11,7 @@
 * `Rwh.Sandbox.Windows.Launch` -> `Rwh.Sandbox.Windows.Start` -> `RimWorldWin64.exe` + `-savedatafolder`
 * `Rwh.Sandbox.Windows.Pipe` -> `RWH_GROUP` -> `Rwh.Sandbox.Windows.Start`
 * `Rwh.Sandbox.Windows.Find` -> `RWH_GROUP`
-* `Rwh.Sandbox.Windows.Clean` -> `Rwh.Sandbox.Windows.Release` -> `Windows.Release`]]>
+* `Rwh.Sandbox.Windows.Clean` -> `Rwh.Sandbox.Windows.Release` -> `Windows.Release`
+* `StandLock.TryLock` -> `Windows.ProtectState` -> `DirectorySecurity`]]>
   </codemap>
 </m-windows-sandbox>

@@ -2,18 +2,19 @@
 <m-transport>
   <purpose>Authenticate and frame local Named Pipes.</purpose>
   <statements>
-    <encoding>One UTF-8 JSON object per LF, embedded newlines JSON escaped. Preserve partial reads and multiple frames per read.</encoding>
+    <encoding>One UTF-8 JSON object per LF, embedded newlines JSON escaped. Preserve partial reads and multiple frames per read. Reject oversized or malformed frames and bound stalled writes.</encoding>
     <authentication>Separate random channel tokens per Run, protected reconnect data outside logs and CLI. Close malformed, wrong Run or wrong token before execution. Incompatibility returns VERSION_MISMATCH with localVersion and remoteVersion and terminates request.</authentication>
-    <endpoints>Use short owner-only Unix socket paths, expose only game endpoint to sandbox. Windows named pipes cross AppContainer boundary. Never replay after channel loss.</endpoints>
+    <endpoints>Use short owner-only Unix socket paths, expose only game endpoint to sandbox. Windows named pipes cross the AppContainer boundary with same-user checks at both ends. Never replay after channel loss.</endpoints>
     <crossing>On Linux verify the Unix socket path when /tmp is separate. On Windows verify the connection across the AppContainer boundary. Seatbelt testing is deferred. Past HTTP tests do not confirm that Named Pipes work.</crossing>
     <framing>Exercise v1 exchange through both sides of Rwh.Protocol. Verify a partially read line, multiple frames per read, a wrong token and Run number, an incompatible version, a disconnect before and after accepted, a late cancel and concurrent status and stop. Verify that a disconnect does not cause re-execution and that the game channel does not accept host control.</framing>
   </statements>
   <codemap>
   <![CDATA[
 * `Rwh.Protocol.Wire.Serve` -> `NamedPipeServerStream`
-* `Rwh.Protocol.Wire.Connect` -> `NamedPipeClientStream`
+* `Rwh.Protocol.Wire.Connect` -> `NamedPipeClientStream` + `PipeOptions.CurrentUserOnly`
 * `Rwh.Supervisor.RunConnection.Connect` -> `RunState.HostPipe` | `RunState.GamePipe`
 * `Rwh.Supervisor.SupervisorHost.MainLoop` -> `RunState.KeyPath` -> `Keys.Host` + `Keys.Game`
+* `Wire.Read` -> `JsonLineReader.Read` -> `JsonNode.Parse`
 * `Rwh.Protocol.Wire` : `IDisposable`]]>
   </codemap>
 </m-transport>

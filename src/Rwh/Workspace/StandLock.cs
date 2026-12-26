@@ -22,8 +22,13 @@ static class StandLock
     public static FileStream? TryLock()
     {
         CheckPath(State+"/run.lock");
-        Directory.CreateDirectory(State);
-        if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(State,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+        if (OperatingSystem.IsWindows()) Sandbox.Windows.ProtectState(State);
+        else
+        {
+            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            Directory.CreateDirectory(State,owner);
+            File.SetUnixFileMode(State,owner);
+        }
         try { return File.Open(State+"/run.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
         catch(IOException e) when((e.HResult&65535) is 11 or 32 or 35) { return null; }
     }

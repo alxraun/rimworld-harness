@@ -17,13 +17,13 @@ static class ReadinessPolicy
         if (!actual.SequenceEqual(run.ExpectedMods, StringComparer.OrdinalIgnoreCase))
             return Readiness.Mismatch;
         if ((bool?)response["adapted"] != true ||
-            (!run.Args.Contains("-Headless", StringComparer.OrdinalIgnoreCase) &&
-             (bool?)response["capabilities"]?["rendering"] != true))
+            response["capabilities"] is not JsonObject capabilities ||
+            ((bool?)capabilities["headless"] != true && (bool?)capabilities["rendering"] != true))
             return Readiness.Waiting;
 
-        string path = Path.Combine(run.Logs, "Player.log");
-        if (SafePath.HasLink(path) || !File.Exists(path)) return Readiness.Waiting;
-        using var log = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        // A missing or unreadable log is transient during game startup.
+        try { using var log = SafeFile.Log(run.Logs, write:false); }
+        catch (IOException) { return Readiness.Waiting; }
         return Readiness.Ready;
     }
 }

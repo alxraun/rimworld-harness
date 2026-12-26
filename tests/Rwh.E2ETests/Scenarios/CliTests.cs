@@ -213,6 +213,15 @@ public static class CliTests
             "plain refusal prints the code and warning on stderr and the targets", "stderr [CONFIRMATION_REQUIRED], stdout targets:", reset);
         var update = await Cli.Plain("update-mods");
         Cli.Check(update.Code == 0 && update.Stdout.Trim() == "No mods to check.", "plain update-mods reports empty selection", "No mods to check.", update);
+
+        // Control characters in diagnostic output (here a CLI-provided packageId that fails)
+        // are escaped in plain mode while --json keeps the raw value. User script output and
+        // raw logs are not routed through this path and stay verbatim.
+        var plainBad = await Cli.Plain("update-mods", "weird\u0007id");
+        Cli.Check(plainBad.Code == 1 && (plainBad.Stdout + plainBad.Stderr).Contains("weird\\u0007id", StringComparison.Ordinal) && !(plainBad.Stdout + plainBad.Stderr).Contains('\u0007'),
+            "plain update-mods escapes control characters in a failed packageId", "weird\\u0007id [MOD_NOT_FOUND]", plainBad);
+        var jsonBad = await Cli.Fail("UPDATE_FAILED", "update-mods", "weird\u0007id", "--json");
+        Cli.Equal("weird\u0007id", (string?)jsonBad["results"]![0]!["packageId"], "--json keeps the raw packageId");
     }
 
     // -------------------------------------------------------------------------------- init: new project and repeat init
@@ -320,6 +329,22 @@ public static class CliTests
         var created = await Cli.CallIn(modProject, "init", "--game-path", Cli.Install);
         Cli.Check(created["changed"]!.AsArray().Any(c => (string?)c == "rwh.yaml") && File.ReadAllText(Path.Combine(modProject, "rwh.yaml")) == "mods:\n  author.rootmod: {path: .}\nprofiles:\n  default: [author.rootmod]\n",
             "a root About/About.xml registers path . and its packageId in the created manifest", "mods: author.rootmod: {path: .}", File.ReadAllText(Path.Combine(modProject, "rwh.yaml")));
+
+        // The packageId from About.xml is validated strictly before it is interpolated into
+        // rwh.yaml: a YAML-hostile value refuses creation instead of writing a broken manifest.
+        string badProject = Stand.ScenarioAt("badidproject");
+        Directory.CreateDirectory(Path.Combine(badProject, "About"));
+        File.WriteAllText(Path.Combine(badProject, "About", "About.xml"), "<ModMetaData><packageId>weird: id</packageId></ModMetaData>");
+        await Cli.FailIn(badProject, "INVALID_CONFIG", "init", "--game-path", Cli.Install);
+        Cli.Check(!File.Exists(Path.Combine(badProject, "rwh.yaml")) && !File.Exists(Path.Combine(badProject, ".rwh", "state", "install.json")) && !Directory.Exists(Path.Combine(badProject, ".rwh", "game")),
+            "a hostile About.xml packageId refuses init before the manifest or the game copy are created", "no rwh.yaml, no staged game", badProject);
+        // A quirky but strictly valid packageId is registered verbatim and stays plain YAML.
+        string oddProject = Stand.ScenarioAt("oddidproject");
+        Directory.CreateDirectory(Path.Combine(oddProject, "About"));
+        File.WriteAllText(Path.Combine(oddProject, "About", "About.xml"), "<ModMetaData><packageId>author.mod_x-2</packageId></ModMetaData>");
+        await Cli.CallIn(oddProject, "init", "--game-path", Cli.Install);
+        Cli.Equal("mods:\n  author.mod_x-2: {path: .}\nprofiles:\n  default: [author.mod_x-2]\n", File.ReadAllText(Path.Combine(oddProject, "rwh.yaml")),
+            "a valid packageId with '_', digits and '-' is registered verbatim");
     }
 
     // -------------------------------------------------------------------------------- init: .gitignore consent
@@ -519,6 +544,7 @@ public static class CliTests
             unknownRoot: 1
             game:
               version: 1.x
+              branch: "-bad branch"
               dlc: [all, b]
               extra: 1
             mods:
@@ -536,6 +562,19 @@ public static class CliTests
                 workshop: 0
               RwhRuntime:
                 path: y
+              hh.ii:
+                github: ../repo
+                version: v1
+              ii.jj:
+                github: owner/repo
+                version: ".."
+              jj.kk:
+                github: owner/repo
+                version: "v\x07id"
+              bad..id:
+                path: .
+              "\x07ctl.id":
+                path: x
             profiles:
               default: [a.b, a.b, zz.yy]
               other: 3
@@ -550,10 +589,11 @@ public static class CliTests
             """);
         var many = await Cli.Fail("INVALID_CONFIG", "run");
         var details = many["details"]?.AsArray() ?? [];
-        Cli.Check(details.Count >= 18, "all detectable errors are collected into details", ">= 18 entries", $"{details.Count}: {string.Join("\n", Details(many))}");
+        Cli.Check(details.Count >= 24, "all detectable errors are collected into details", ">= 24 entries", $"{details.Count}: {string.Join("\n", Details(many))}");
         Cli.Check(details.All(d => d!["code"] != null && d["message"] != null && d["field"] != null), "every detail has field, code and message", "field, code, message", many);
         Detail(many, "root.unknownRoot", "INVALID_CONFIG", "Unknown key");
         Detail(many, "game.version", "INVALID_CONFIG", "components");
+        Detail(many, "game.branch", "INVALID_CONFIG", "Invalid Steam branch");
         Detail(many, "game.dlc", "INVALID_CONFIG", "all alone");
         Detail(many, "game.extra", "INVALID_CONFIG", "Unknown key");
         Detail(many, "mods.a.b", "INVALID_CONFIG", "exactly one source");
@@ -562,6 +602,11 @@ public static class CliTests
         Detail(many, "mods.e.f.sha256", "INVALID_CONFIG", "64 hexadecimal");
         Detail(many, "mods.g.h.workshop", "INVALID_CONFIG", "positive integer");
         Detail(many, "mods.RwhRuntime", "INVALID_CONFIG", "reserved");
+        Detail(many, "mods.hh.ii", "INVALID_CONFIG", "owner/repo");
+        Detail(many, "mods.ii.jj.version", "INVALID_CONFIG", "tag");
+        Detail(many, "mods.jj.kk.version", "INVALID_CONFIG", "tag");
+        Detail(many, "mods.bad..id", "INVALID_CONFIG", "packageId");
+        Detail(many, "mods.\u0007ctl.id", "INVALID_CONFIG", "packageId");
         Detail(many, "profiles.default", "INVALID_CONFIG", "duplicate mod: a.b", "Undefined or duplicate mod: zz.yy");
         Detail(many, "profiles.other", "INVALID_CONFIG", "Expected a list");
         Detail(many, "hooks.beforeRun", "INVALID_CONFIG", "Expected a list");
@@ -578,6 +623,15 @@ public static class CliTests
         await Cli.Fail("INVALID_CONFIG", "run", "--config", Stand.Write("keepfrac.yaml", Stand.Yaml(runs: "  keep: 1.5\n")));
         await Cli.Fail("INVALID_CONFIG", "init", "--config", Stand.Write("dupkey.yaml", "profiles:\n  default: []\n  default: []\n"));
         await Cli.Fail("INVALID_CONFIG", "init", "--config", Stand.Write("badid.yaml", Stand.Yaml(mods: "  'bad id':\n    path: .\n")));
+        // Strict validation keeps arbitrary real tags, prerelease tags and plain branch names
+        // working: the manifest parses and --check reports the unprepared sources as skipped
+        // without any network access.
+        Stand.Manifest(Stand.Yaml(game: "  branch: beta\n",
+            mods: "  author.remote:\n    github: Owner-Name/repo.name\n    version: v1.2.3-rc.1\n  other.remote:\n    github: owner2/repo2\n    version: release/2024.01\n"));
+        var strict = await Cli.Call("update-mods", "--check", "author.remote", "other.remote");
+        Cli.Check(strict["results"] is JsonArray { Count: 2 } && strict["results"]!.AsArray().All(r => (string?)r!["status"] == "skipped"),
+            "strict owner/repo, tag and branch rules keep arbitrary real tags and names valid", "two skipped results", strict);
+        Stand.Manifest(Stand.Yaml());
         await Cli.Call("init", "--config", Stand.Write("defaults.yaml", Stand.Yaml()), "--game-path", Cli.Install);
         await Cli.Call("init", "--config", Stand.Write("partial.yaml", Stand.Yaml(timeouts: "  run: 0\n  hook: 0\n", runs: "  keep: 0\n", hooks: "  beforeRun: []\n", game: "  dlc: all\n  args: []\n")), "--game-path", Cli.Install);
 

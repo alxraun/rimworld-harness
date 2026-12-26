@@ -4,7 +4,7 @@
   <statements>
     <copy>Copy path from the project into working Mods without caching in the remote dependency store. Changes after copying do not enter the active session.</copy>
     <filters>Exclude .git and .rwh and apply exclude before traversal; do not read .gitignore. Patterns are relative to the mod root with / as the separator; * does not cross /, ** covers nested directories, and a trailing / excludes the tree.</filters>
-    <links>For internal links, copy the contents while checking each hop, the final target and exclusions. External, broken and cyclic links produce an error.</links>
+    <links>For internal links, copy the contents while checking each hop, the final target and exclusions. Reject external, broken, ambiguous and cyclic links and non-regular files.</links>
     <incremental>Compare size and mtime and preserve the timestamp when copying. Edits that change neither attribute may go unnoticed.</incremental>
     <verify-local>Verify exclusions, links of every listed kind, size and mtime comparison and that changes to the built mod appear only on the next run.</verify-local>
   </statements>
@@ -12,6 +12,7 @@
   <![CDATA[
 * `Rwh.Mods.LocalSource.About` -> `About/About.xml` -> `packageId`
 * `Rwh.Mods.LocalSource.CopyTo` -> `.rwh/mods/<packageId>/` -> `exclude`
+* `LocalSource.CopyTree` -> `SafeFile.Source`
 * `Rwh.SafePath.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
 * `Rwh.SafePath.Remove` -> `Rwh.SafePath.CheckPath`]]>
   </codemap>

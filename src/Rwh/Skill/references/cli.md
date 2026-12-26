@@ -49,7 +49,7 @@ game argv            game.args followed by literal args after --
 reserved             -mod, -savedatafolder, -NoFileLog
 exclusive            -NoWindow | -Headless
 sandbox              trusted code only; outbound network allowed
-Linux                system bwrap + user namespaces
+Linux                system bwrap + user namespaces. Shared X11 clients can interact even under -NoWindow.
 experimental          Windows AppContainer / macOS Seatbelt
 ```
 

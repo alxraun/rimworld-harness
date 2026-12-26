@@ -21,6 +21,8 @@ source           one argument | redirected stdin | --file; missing input fails i
 stdout / stderr  Console.WriteLine / Console.Error.Write; expression values silent
 plain            stream output
 --json           separate stdout and stderr strings, including fragments before timeout
+IPC_ERROR        16 MiB per encoded message, 64 MiB combined UTF-8 output in JSON mode
+                 use plain streaming for larger results. Output queue overflow fails the call
 COMPILE_ERROR    diagnostics with source location when available
 SCRIPT_ERROR     unhandled failure unless a specific Runtime code applies
 ```

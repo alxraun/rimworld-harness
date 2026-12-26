@@ -3,7 +3,7 @@
   <purpose>Render human or machine results without conflating a command with a Run.</purpose>
   <statements>
     <json>Emit exactly one flat UTF-8 JSON object to stdout, no data, ok or success wrapper. Include warnings array of strings if present. Help uses help; --version uses version with commit and interface. Allow new fields and codes.</json>
-    <errors>Keep partial results. Add error and message on failure, details array for multiple reasons with code, message and optional field. Use specific stable codes, INTERNAL_ERROR for unknown faults. Branching uses the code; message text is for reading.</errors>
+    <errors>Keep partial results. Add error and message on failure, details array for multiple reasons with code, message and optional field. Escape control characters in plain diagnostics without modifying script streams. Use specific stable codes, INTERNAL_ERROR for unknown faults. Branching uses the code; message text is for reading.</errors>
     <exit>Return 0 on operation success including status of failed Run, 1 on operational failure, 2 INVALID_ARGUMENT for syntax, options and incompatible CLI inputs, 130 INTERRUPTED on Ctrl+C.</exit>
     <project-errors>PROJECT_NOT_FOUND, INVALID_CONFIG, DEPENDENCY_MISSING, GAME_NOT_FOUND, GAME_VERSION_MISMATCH, STEAM_AUTH_REQUIRED, SOURCE_UNAVAILABLE, CONFIRMATION_REQUIRED, IO_ERROR.</project-errors>
     <mod-errors>PROFILE_NOT_FOUND, MOD_NOT_FOUND, ASSET_AMBIGUOUS, ASSET_NOT_FOUND, PACKAGE_ID_MISMATCH, CHECKSUM_MISMATCH, CACHE_INVALID, UPDATE_FAILED.</mod-errors>

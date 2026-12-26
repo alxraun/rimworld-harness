@@ -17,6 +17,7 @@ using Rwh.Protocol;
 //   mismatch        report the mod list in reverse order
 //   ignore          ignore shutdown requests
 //   unresponsive    answer probe later than the client deadline
+//   badprobe        answer a probe with an incomplete error frame (no message)
 //   control=PATH    file outside the stand to read and write (reported, never changed)
 //   project=PATH    project root (reported: whether the game process can see it)
 //   previous=PATH   directory of an earlier Run (reported: whether it is visible)
@@ -83,9 +84,16 @@ var serve=Wire.Serve(Get("PIPE"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,
     {
         case "readiness":
             await wire.Send("done",new {initialized=true,adapted=true,
-                orderedMods=ready.Task.IsCompleted?mods:null,capabilities=new{rendering=!args.Contains("headless")}});
+                orderedMods=ready.Task.IsCompleted?mods:null,capabilities=new{headless=true,rendering=false}});
             break;
         case "probe":
+            if(args.Contains("badprobe"))
+            {
+                // Regression: a deliberately incomplete error frame is invalid IPC and must
+                // be rejected by the client without crashing the supervisor or the status.
+                await wire.Send("error",new {code="PROBE_FAILED"});
+                break;
+            }
             // A "game thread" that answers within the client's probe deadline; `unresponsive` delays past it.
             var ping=Task.Run(async()=>{if(args.Contains("unresponsive"))await Task.Delay(1500);});
             await Task.WhenAny(ping,Task.Delay(500));

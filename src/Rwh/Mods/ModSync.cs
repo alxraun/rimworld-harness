@@ -82,7 +82,7 @@ internal static class ModSync
 
         string versionPath = Path.Combine(Game, "Version.txt");
         CheckPath(versionPath);
-        string gameVersion = (await File.ReadAllTextAsync(versionPath, ct)).Trim();
+        string gameVersion = SafeFile.ReadText(versionPath).Trim();
         string[] order = ModOrder.Resolve(plan, metadata, gameVersion, warn, ct);
         WriteConfig(gameVersion, order, plan.Official.Keys.Where(k => k != Core)
             .OrderBy(ExpansionOrder).ThenBy(k => k, StringComparer.Ordinal));

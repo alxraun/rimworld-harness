@@ -106,8 +106,16 @@ static class Workspace
         string yaml;
         if(create)
         {
-            string? id=File.Exists("About/About.xml")?XDocument.Load("About/About.xml").Root?.Element("packageId")?.Value.Trim():null;
-            yaml=id==null?"mods: {}\nprofiles:\n  default: []\n":$"mods:\n  {id}: {{path: .}}\nprofiles:\n  default: [{id}]\n";
+            string? id=null;
+            if (File.Exists("About/About.xml"))
+            {
+                using var about = SafeFile.Source("About/About.xml");
+                id=XDocument.Load(about).Root?.Element("packageId")?.Value.Trim();
+            }
+            if(id!=null && ManifestValidation.PackageIdError(id) is { } problem)
+                throw new Failure("INVALID_CONFIG",$"About/About.xml packageId {id} is invalid: {problem}");
+            string? key=id!=null && ManifestValidation.NeedsQuotes(id) ? $"'{id}'" : id;
+            yaml=id==null?"mods: {}\nprofiles:\n  default: []\n":$"mods:\n  {key}: {{path: .}}\nprofiles:\n  default: [{key}]\n";
         }
         else yaml=File.ReadAllText(o.Config??"rwh.yaml");
         Manifest m=Configuration.Parse(yaml);
@@ -132,7 +140,7 @@ static class Workspace
                 version=Verify(Stage,m.Game.Version);
             }
             bool had=Directory.Exists(Install);
-            if(!had||!File.Exists(Install+"/Version.txt")||File.ReadAllText(Install+"/Version.txt")!=File.ReadAllText(Stage+"/Version.txt")||Read<Source>(Choice)!=src)
+            if(!had||!SameVersionFile()||Read<Source>(Choice)!=src)
                 changed.Add("game");
             using(o.Step("Preparing dependencies"))
                 await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
@@ -184,6 +192,14 @@ static class Workspace
             changed.Add(".gitignore");
         }
         if(tracked) warnings.Add(".rwh/ is tracked by git. Remove it from the index: git rm -r --cached .rwh");
+    }
+
+    static bool SameVersionFile()
+    {
+        const string previous=Install+"/Version.txt";
+        if (!File.Exists(previous) || HasLink(previous)) return false;
+        try { return SafeFile.ReadText(previous)==SafeFile.ReadText(Stage+"/Version.txt"); }
+        catch (Failure) { return false; } // init restores a damaged copy
     }
 
     static (int Code,string Stdout) Git(params string[] args)

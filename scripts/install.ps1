@@ -65,7 +65,12 @@ try {
     $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     if ($arch -ne 'AMD64') { Stop-Install "unsupported architecture '$arch': RWH ships Windows x64 only" }
     if (-not $Repo) { $Repo = if ($env:RWH_REPO) { $env:RWH_REPO } else { 'alxraun/rimworld-harness' } }
-    if ($Repo -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') { Stop-Install "invalid repository '$Repo' (expected OWNER/NAME)" 2 }
+    # \A/\z so a trailing newline cannot satisfy the pattern; '.' and '..' are not
+    # valid OWNER or NAME parts.
+    if ($Repo -cnotmatch '\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z') { Stop-Install "invalid repository '$Repo' (expected OWNER/NAME: ASCII letters, digits, '.', '_' or '-')" 2 }
+    foreach ($part in @($Repo.Split('/'))) {
+        if ($part -eq '.' -or $part -eq '..') { Stop-Install "invalid repository '$Repo' (OWNER and NAME cannot be '.' or '..')" 2 }
+    }
     if (-not $InstallDir) {
         if (-not $env:LOCALAPPDATA) { Stop-Install 'LOCALAPPDATA is not set; pass -InstallDir' }
         $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Rwh'
@@ -129,9 +134,13 @@ try {
         } catch { Stop-Install "cannot find the latest release of ${Repo}: $($_.Exception.Message)" }
         if (-not $tag) { Stop-Install "no stable release found at https://github.com/$Repo/releases" }
     } else {
-        $tag = $Version.TrimStart('v'); $tag = "v$tag"
+        $tag = if ($Version.StartsWith('v')) { $Version } else { "v$Version" }
     }
-    if ($tag -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { Stop-Install "'$tag' is not a release version (expected vMAJOR.MINOR.PATCH)" 2 }
+    # Same SemVer subset as release.py (no build metadata).
+    $number = '(0|[1-9][0-9]*)'
+    $ident = "($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+    $semver = "\Av$number[.]$number[.]$number(-$ident([.]$ident)*)?\z"
+    if ($tag -cnotmatch $semver) { Stop-Install "'$tag' is not a release version (expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-PRERELEASE)" 2 }
     $want = $tag.Substring(1)
 
     # ---------------------------------------------------------------- download

@@ -10,7 +10,14 @@ record Identity(int Pid,DateTime Created,string? Path)
 {
     // Pid and start time identify the process. The executable path is best effort: after bwrap
     // enters its namespaces /proc/<pid>/exe and maps of the game are not readable from the host.
-    public static Identity Capture(Process p)=>new(p.Id,p.StartTime.ToUniversalTime(),p.MainModule?.FileName);
+    public static Identity Capture(Process p)
+    {
+        var created = p.StartTime.ToUniversalTime();
+        string? path;
+        try { path = p.MainModule?.FileName; }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or UnauthorizedAccessException or IOException or InvalidOperationException) { path = null; }
+        return new(p.Id,created,path);
+    }
     // ExitCode of a reattached process is not readable on Unix; the owner then records the unknown code as null.
     public static int? ExitCode(Process p)
     {
@@ -44,6 +51,8 @@ sealed class RunState
     public List<int?> HookResults {get;set;}=[];
     public required Manifest Manifest {get;set;}
     public required Selection Selection {get;set;}
+    // Only used during launch. Recovery never relaunches a game.
+    internal GraphicsMode Graphics { get; init; }
     public string[] Args {get;set;}=[];
     public string[] ExpectedMods {get;set;}=[];
     public string[]? ActualMods {get;set;}
@@ -65,9 +74,13 @@ sealed class RunState
     {
         lock(logLock)
         {
-            if(SafePath.HasLink(Path.GetRelativePath(Environment.CurrentDirectory,Path.Combine(logs,"rwh.log")))) return;
-            var path=Path.Combine(logs,"rwh.log");
-            File.AppendAllText(path,$"{DateTime.UtcNow:O} {message}\n");
+            try
+            {
+                using var file = SafeFile.Log(logs, write:true);
+                using var output = new StreamWriter(file);
+                output.WriteLine($"{DateTime.UtcNow:O} {message}");
+            }
+            catch (IOException) { /* A damaged log must not prevent stop or recovery. */ }
         }
     }
     public void Log(string message)=>Append(Logs,message);

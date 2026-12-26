@@ -7,12 +7,13 @@
     <ambiguity>Before downloading, return ASSET_AMBIGUOUS when there are multiple candidates without a specified asset and require an explicit choice. Do not guess from names or contents. When no suitable asset exists, return ASSET_NOT_FOUND. Include the repository, tag and available archives.</ambiguity>
     <reuse>When repository and tag match and no asset is explicit, reuse the stored choice without a network request. An explicit asset must match the stored one.</reuse>
     <digest>For download or update, verify SHA-256 against an explicit sha256 of 64 hexadecimal digits or the source's available digest. On mismatch return CHECKSUM_MISMATCH. Store the actual digest, and when the expected digest changes, re-download only if the actual digest does not match it.</digest>
-    <archives>Group requests for the same archive within one operation. Extract into a temporary tree without escaping it. For each requested packageId, recursively find a single root with the matching About/About.xml and no subdir.</archives>
+    <archives>Group requests for the same archive within one operation. Require HTTPS downloads. Bound downloaded bytes, expanded bytes and entry count. Extract into a temporary tree without escaping it. For each requested packageId, recursively find a single root with the matching About/About.xml and no subdir.</archives>
     <verify-archive>Verify a multi-mod archive, a tag change that preserves a single current tree and integrity checking.</verify-archive>
   </statements>
   <codemap>
   <![CDATA[
 * `Rwh.Mods.GithubReleases.Fetch` -> `GithubReleases.Archive` -> `GithubReleases.Archive.Find`
+* `GithubReleases.Fetch` -> `GithubReleases.Extract` -> `GithubReleases.Copy`
 * `GithubReleases.Fetch` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND` | `CHECKSUM_MISMATCH`
 * `GithubReleases.Latest` -> `releases/latest` -> `tag_name`]]>
   </codemap>

@@ -16,6 +16,10 @@ Include `rwh --version`, your operating system, steps to reproduce, and expected
 
 **Game.** RimWorld, mods and C# submitted through `rwh exec` run in the same sandbox. They can modify `.rwh/game/` and current run artifacts and access the internet. The sandbox limits accidental access. Use only trusted code.
 
+Changes inside the game copy can persist across runs. Use `rwh init` to refresh the game installation. Reinitialization preserves working mods and saves.
+
+**Linux displays.** A shared X11 or XWayland server allows interaction between its X11 clients. This also applies to hidden windows (`-NoWindow`). When rendering is unnecessary, use `rwh run -- -Headless` to omit display sockets, X credentials, GPU devices and audio sockets.
+
 **Distribution.** Installers verify downloads against SHA-256 checksums from the same release. This check cannot establish the release’s authenticity.
 
 **Examples of reportable issues**

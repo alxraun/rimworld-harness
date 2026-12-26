@@ -14,13 +14,39 @@ static class RuntimeClient
         deadline.CancelAfter(ms);
         using var wire=await RunConnection.Connect(s,false,ms,deadline.Token);
         await wire.Send(type,null,deadline.Token);
-        return await wire.Read(deadline.Token);
+        var response = await wire.Read(deadline.Token);
+        if ((string?)response["type"] != "done") throw new IOException("Unexpected game response");
+        try
+        {
+            if (type == "probe")
+            {
+                _ = (bool?)response["responsive"] ?? throw new IOException("Missing probe result");
+                _ = (string?)response["execState"];
+            }
+            if (type == "readiness")
+            {
+                _ = (bool?)response["initialized"];
+                _ = (bool?)response["adapted"];
+                _ = (bool?)response["capabilities"]?["headless"];
+                _ = (bool?)response["capabilities"]?["rendering"];
+                if (response["orderedMods"] is { } mods)
+                    foreach (var mod in mods.AsArray())
+                        if (string.IsNullOrEmpty((string?)mod)) throw new IOException("Invalid mod list");
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or InvalidCastException or JsonException)
+        {
+            throw new IOException("Malformed game response",e);
+        }
+        return response;
     }
 
     public static async Task<JsonObject> Exec(Options o,RunState? s,CancellationToken ct)
     {
         if(s?.Busy!=true || s.Launched==null) throw new Failure("RUNTIME_UNAVAILABLE","No live game");
         var packet=await Sources.Gather(o.File,o.Operands.SingleOrDefault(),o.Timeout??s.Manifest.Timeouts.Exec,o.Cwd,ct);
+        const int MaxJsonOutput = 64 * 1024 * 1024;
+        int remaining = MaxJsonOutput;
         var stdout=new StringBuilder();var stderr=new StringBuilder();
         JsonObject result=new();
         bool accepted=false;
@@ -46,7 +72,12 @@ static class RuntimeClient
                 if(type=="done") break;
                 if(type is not ("stdout" or "stderr"))throw new InvalidDataException("Invalid script frame.");
                 string text=(string)frame["text"]!;
-                if(o.Json)(type=="stdout"?stdout:stderr).Append(text);
+                if (o.Json)
+                {
+                    remaining -= Encoding.UTF8.GetByteCount(text);
+                    if (remaining < 0) throw new IOException("Combined JSON output exceeds 64 MiB. Use plain streaming output.");
+                    (type=="stdout"?stdout:stderr).Append(text);
+                }
                 else (type=="stdout"?Console.Out:Console.Error).Write(text);
             }
         }

@@ -3,7 +3,7 @@
   <purpose>Provide a full independent native copy for RimWorld 1.7 and subsequent compatible versions.</purpose>
   <statements>
     <choice>Resolve explicit --game-path or --source steamcmd, last successful local stand choice, RWH_GAME_PATH then local discovery. Diagnose invalid selection without fallback. Never infer permission to download from missing installation.</choice>
-    <copy>Each init stages a fresh complete installation beside .rwh/game/RimWorld/ preserving structure and executable permissions, excluding original Mods. Avoid recursion, hard links, symlinks and reflinks to original. Use dedicated SteamCMD destination.</copy>
+    <copy>Each init stages a fresh complete installation beside .rwh/game/RimWorld/ preserving structure and executable permissions, excluding original Mods. Avoid recursion, hard links, symlinks and reflinks to original. Reject special files. Use dedicated SteamCMD destination.</copy>
     <validate>Check native entry point, data, assemblies and actual version against minimum and optional complete component prefix or exact build for either source. Account for macOS app bundle.</validate>
     <publish>Under lock journal replacement phases, rename old to backup, move managed Mods to new copy and publish. Preserve sibling AppData and history. On failure restore Mods and old installation. On reentry finish committed swaps or roll back incomplete ones.</publish>
     <source>Persist successful source type and absolute local path only after success. Run never refreshes game. In-copy changes to the game persist. Run performs no full integrity check; init restores the installation.</source>
@@ -13,7 +13,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Workspace.Init` -> `Workspace.Choose` -> `GameInstallation.Copy` | `Rwh.Mods.ModManager.InstallGame`
+* `Rwh.Workspace.Init` -> `Workspace.Choose` -> `GameInstallation.Copy` -> `SafeFile.Source`
+* `Workspace.Init` -> `Rwh.Mods.ModManager.InstallGame`
 * `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.Run`
 * `Rwh.GameInstallation.Verify` -> `GameInstallation.Executable` + `Version.txt` -> `GAME_VERSION_MISMATCH` | `GAME_NOT_FOUND`
 * `Workspace.Init` -> `AtomicFile.Write` -> `Directory.Move` -> `Workspace.Recover`]]>

@@ -18,6 +18,22 @@ VERSION=""
 INSTALL_DIR="${HOME}/.local/bin"
 TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
 
+# Reject line breaks before using the line-oriented POSIX ERE matcher.
+check_repo() {
+    case "$1" in
+        *[!A-Za-z0-9._/-]*|./*|../*|*/.|*/..) return 1 ;;
+    esac
+    printf '%s\n' "$1" | LC_ALL=C grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+}
+
+# Same SemVer subset as release.py (no build metadata).
+check_tag() {
+    case "$1" in ''|*[!A-Za-z0-9.-]*) return 1 ;; esac
+    number='(0|[1-9][0-9]*)'
+    ident="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+    printf '%s\n' "$1" | LC_ALL=C grep -Eq "^v$number[.]$number[.]$number(-$ident([.]$ident)*)?$"
+}
+
 usage() {
     cat <<EOF
 usage: sh install.sh [--version VERSION] [--install-dir DIR] [--repo OWNER/NAME]
@@ -39,8 +55,8 @@ bad() { printf 'error: %s\n\n' "$*" >&2; usage >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --version)      [ $# -ge 2 ] || bad "$1 needs a value"; VERSION="$2"; shift 2 ;;
-        --version=*)    VERSION="${1#--version=}"; shift ;;
+        --version)      [ $# -ge 2 ] || bad "$1 needs a value"; [ -n "$2" ] || bad "$1 needs a non-empty value"; VERSION="$2"; shift 2 ;;
+        --version=*)    VERSION="${1#--version=}"; [ -n "$VERSION" ] || bad "$1 needs a non-empty value"; shift ;;
         --install-dir)  [ $# -ge 2 ] || bad "$1 needs a value"; INSTALL_DIR="$2"; shift 2 ;;
         --install-dir=*) INSTALL_DIR="${1#--install-dir=}"; shift ;;
         --repo)         [ $# -ge 2 ] || bad "$1 needs a value"; REPO="$2"; shift 2 ;;
@@ -51,6 +67,8 @@ while [ $# -gt 0 ]; do
         *)              bad "unexpected argument $1" ;;
     esac
 done
+
+check_repo "$REPO" || bad "invalid repository (expected OWNER/NAME)"
 
 # ---------------------------------------------------------------- uninstall
 # The install directory may be shared with other tools. Keep it even when empty.
@@ -104,10 +122,9 @@ if [ -z "$VERSION" ]; then
 else
     TAG=${VERSION#v}; TAG="v$TAG"
 fi
-case "$TAG" in
-    v[0-9]*.[0-9]*.[0-9]*) ;;
-    *)  bad "'$TAG' is not a release version (expected vMAJOR.MINOR.PATCH)" ;;
-esac
+if ! check_tag "$TAG"; then
+    bad "'$TAG' is not a release version (expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-PRERELEASE)"
+fi
 WANT=${TAG#v}
 
 case "$INSTALL_DIR" in /*) ;; *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;; esac

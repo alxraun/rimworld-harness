@@ -4,7 +4,7 @@
   <statements>
     <facts>Report completion of game initialization, required adaptations, mode capabilities and the ordered package IDs actually loaded by the game. Unknown composition is null until definitive.</facts>
     <confirmation>Require those conditions, a responding game thread and exact sequence equality with the expected composition. A definitive mismatch leaves the living game available for diagnosis with MOD_LIST_MISMATCH and ready false.</confirmation>
-    <rendering>Visible and -NoWindow modes require frame capture. -Headless disables graphics and screenshots.</rendering>
+    <rendering>The Runtime reports the actual engine mode. Visible and -NoWindow modes require frame capture. -Headless disables graphics and screenshots.</rendering>
     <independence>Do not gate on save or scene state, test completion, unknown dialogs or log contents. Verify readiness during an unfinished scenario and with an unexpected window.</independence>
     <probe>After confirmation do not monitor continuously; a later failed probe never revokes the historical fact of readiness.</probe>
   </statements>
@@ -12,8 +12,8 @@
   <![CDATA[
 * `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Game.Rendering` + `LoadedModManager.RunningMods` -> `RuntimeServer.Handle`
 * `Rwh.Supervisor.RunCoordinator.Observe` -> `RuntimeClient.GameCall(readiness)` -> `initialized` + `adapted` + `orderedMods` + `capabilities` -> `Game.Rendering`
-* `Rwh.Supervisor.ReadinessPolicy.Evaluate` -> `orderedMods` == `RunState.ExpectedMods` && `File.Exists(Player.log)` => `RunState.Ready` == `true`
+* `Rwh.Supervisor.ReadinessPolicy.Evaluate` -> `orderedMods` == `RunState.ExpectedMods` && `SafeFile.Log` => `RunState.Ready` == `true`
 * `Rwh.Supervisor.ReadinessPolicy.Evaluate` -> `orderedMods` != `RunState.ExpectedMods` => `MOD_LIST_MISMATCH`
-* `RuntimeServer.Handle` -> `capabilities` -> `rendering` == `-Headless` ? `false` : `true`]]>
+* `RuntimeServer.Handle` -> `capabilities` -> `Game.Headless` + `Game.Rendering`]]>
   </codemap>
 </m-readiness>

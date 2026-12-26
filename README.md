@@ -111,7 +111,7 @@ Each project has its own saves. The [CLI](src/Rwh/Skill/references/cli.md) suppo
 
 Each run keeps its logs and screenshots in a numbered directory under `.rwh/runs/`. Optional hooks let you invoke your own build tools before launch or run commands after the game exits.
 
-The game runs in a sandbox. Build hooks run on your host, and the CLI reads C# `#load` files with your permissions. Use trusted project configurations and scripts.
+The game runs in a sandbox. Build hooks run on your host, and the CLI reads C# `#load` files with your permissions. Use trusted projects, mods and scripts. See [security boundaries](SECURITY.md#security-boundaries) for details about shared displays and persistent game files.
 
 ## Requirements
 
