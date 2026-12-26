@@ -6,7 +6,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Sandbox.Mac.Policy` -> `Mac.Canonical` -> `sandbox-exec` + `Rwh.GameInstallation.Executable`
+* `Rwh.Sandbox.Mac.Policy` -> `Mac.Cache` + `Mac.Canonical` -> `sandbox-exec` + `Mac.Profile` + `Mac.CacheProfile` + `Rwh.GameInstallation.Executable`
+* `Rwh.Sandbox.Mac.Cache` -> `confstr(_CS_DARWIN_USER_CACHE_DIR)` -> `Mac.Canonical`
 * `Rwh.Sandbox.Mac.Check` -> `sandbox-exec` => `SANDBOX_UNAVAILABLE`
 * `Rwh.Sandbox.Mac.Launch` -> `Mac.Spawn` -> `Environment.ProcessPath` -> `__rwh_group`
 * `Rwh.Sandbox.Mac.Find` -> `Mac.Record` -> `RWH_GROUP`

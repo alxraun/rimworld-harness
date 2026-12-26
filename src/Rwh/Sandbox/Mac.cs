@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 
 namespace Rwh.Sandbox;
 
@@ -59,23 +60,72 @@ static class Mac
         if(pid>1 && getpgid(pid)==pid) kill(-pid,9);
         else if(pid>1) kill(pid,9);
     }
-    static string Profile="""
+    // Seatbelt profile modeled on the deny-default profiles Chromium, WebKit and Mozilla ship for their
+    // graphics processes. The last matching rule wins.
+    const string Profile="""
         (version 1)
         (deny default)
-        (allow process-fork process-exec sysctl-read mach-lookup iokit-open)
+        ; Descendants may start and may signal or inspect only themselves.
+        (allow process-fork process-exec)
         (allow signal (target self))
+        (allow process-info* (target self))
+        (allow sysctl-read)
+        ; Locale, appearance and keyboard preferences through cfprefsd.
+        (allow user-preference-read)
+        ; WindowServer, Metal, CoreAudio, font, pasteboard and notification daemons, shared memory and IOKit.
+        (allow mach-lookup)
+        (allow ipc-posix-shm)
+        (allow iokit-open)
+        (if (defined? 'iokit-get-properties) (allow iokit-get-properties))
+        ; Metadata everywhere so stat() and realpath() resolve every path component; contents only from
+        ; system trees and the stand.
+        (allow file-read-metadata (subpath "/"))
         (allow file-read* file-map-executable
-            (subpath "/System") (subpath "/usr") (subpath "/Library/Fonts")
-            (subpath "/private/var/db/dyld") (subpath "/private/etc") (subpath "/dev"))
+            (subpath "/System") (subpath "/usr") (subpath "/private/etc") (subpath "/dev")
+            (subpath "/Library/Fonts") (subpath "/Library/Application Support/Apple/Fonts")
+            (subpath "/Library/ColorSync/Profiles") (subpath "/Library/Audio/Plug-Ins")
+            (path "/Library/Preferences/.GlobalPreferences.plist") (path "/Library/Preferences/com.apple.HIToolbox.plist")
+            (path "/Library/Managed Preferences/.GlobalPreferences.plist")
+            (subpath "/private/var/db/dyld") (subpath "/private/var/db/oah") (subpath "/private/var/db/timezone")
+            (subpath "/private/var/db/CVMS") (prefix "/private/tmp/cvmsCodeSignObj"))
+        (allow file-write-unlink (prefix "/private/tmp/cvmsCodeSignObj"))
+        (allow file-read-data file-write-data file-ioctl (literal "/dev/dtracehelper"))
         (allow file-write* (literal "/dev/null"))
         (allow file-read* file-write* file-map-executable
             (subpath (param "GAME")) (subpath (param "RUN")) (subpath (param "PIPE")))
+        ; Ordinary outbound internet, the system resolver and log sockets, and this Run's game channel.
         (allow network-outbound (remote ip "*:*"))
+        (allow network-outbound (literal "/private/var/run/mDNSResponder") (literal "/private/var/run/syslog")
+            (literal "/private/var/run/asl_input") (literal (param "SOCKET")))
         (allow network* (local unix-socket (subpath (param "PIPE"))))
+        """;
+    // Appended only when confstr reports the per-user cache directory: Metal compiles shaders in a helper that
+    // caches under com.apple.metal*, and the font server keeps its registry there. No other user cache is exposed.
+    const string CacheProfile="""
+        (define cache (param "CACHE"))
+        (define (metal-prefix) (string-append "^" (regex-quote cache) #"/([^/]+/)?com\.apple\.(metal|metalfe|gpuarchiver)"))
+        (allow file-read* file-write-create file-write-unlink
+            (require-all (vnode-type DIRECTORY) (regex (string-append (metal-prefix) "$"))))
+        (allow file-read* file-write*
+            (require-all (vnode-type REGULAR-FILE) (regex (string-append (metal-prefix) "/"))))
+        (allow file-read* (subpath (string-append cache "/com.apple.FontRegistry")))
         """;
 
     [DllImport("libc", SetLastError=true)] static extern nint realpath(string path, nint result);
     [DllImport("libc")] static extern void free(nint pointer);
+    [DllImport("libc")] static extern nint confstr(int name, byte[]? buffer, nint length);
+    const int DarwinUserCacheDir=65538; // _CS_DARWIN_USER_CACHE_DIR
+
+    // confstr names the per-user cache directory, e.g. /var/folders/ab/.../C/. Null disables the cache rules.
+    static string? Cache()
+    {
+        nint size=confstr(DarwinUserCacheDir,null,0);
+        if(size<=1||size>4096) return null;
+        var buffer=new byte[(int)size];
+        if(confstr(DarwinUserCacheDir,buffer,size)!=size) return null;
+        string path=Encoding.UTF8.GetString(buffer,0,(int)size-1);
+        return Directory.Exists(path)?Canonical(path):null;
+    }
 
     // Seatbelt matches resolved paths. Preflight can name a yet-to-be-created leaf.
     static string Canonical(string path)
@@ -89,17 +139,19 @@ static class Mac
         finally { free(resolved); }
     }
 
-    static void Policy(ProcessStartInfo p,string run,string pipe)
+    static void Policy(ProcessStartInfo p,string run,string pipe,string socket)
     {
+        string? cache=Cache();
         foreach(string item in new[]{"-D","GAME="+Canonical(".rwh/game"),"-D","RUN="+Canonical(run),
-            "-D","PIPE="+Canonical(pipe),"-p",Profile}) p.ArgumentList.Add(item);
+            "-D","PIPE="+Canonical(pipe),"-D","SOCKET="+Canonical(socket),"-D","CACHE="+(cache??""),"-p",
+            cache==null?Profile:Profile+CacheProfile}) p.ArgumentList.Add(item);
     }
     internal static void Check()
     {
         if(File.Exists(Tool))
         {
             var p=new ProcessStartInfo(Tool){RedirectStandardError=true};
-            Policy(p,Path.GetFullPath(".rwh/runs"),"/tmp/rwh-check");
+            Policy(p,Path.GetFullPath(".rwh/runs"),"/tmp/rwh-check","/tmp/rwh-check/game/runtime");
             p.ArgumentList.Add("/usr/bin/true");
             using var proc=Process.Start(p)!;
             proc.WaitForExit();
@@ -125,10 +177,12 @@ static class Mac
             Directory.CreateSymbolicLink(path,dest);
         }
         Bind(Workspace.Install+"/.rwh/runs/latest",run);
-        Bind(Workspace.Data+"/Library/Application Support/Ludeon Studios/RimWorld by Ludeon Studios/Logs",logs);
+        // Unity keeps Player.log under ~/Library/Logs/<Company>/<Product>/ on macOS, and RimWorld 1.7 moved it
+        // into a Logs folder there, as on Linux.
+        Bind(Workspace.Data+"/Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios/Logs",logs);
         var args=p.ArgumentList.ToArray();
         p.ArgumentList.Clear();
-        Policy(p,run,Path.GetDirectoryName(env["RWH_PIPE"]!)!);
+        Policy(p,run,Path.GetDirectoryName(env["RWH_PIPE"]!)!,env["RWH_PIPE"]!);
         p.ArgumentList.Add(p.FileName);
         foreach(var arg in args)p.ArgumentList.Add(arg);
         p.FileName=Tool;
