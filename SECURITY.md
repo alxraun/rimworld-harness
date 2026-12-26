@@ -18,7 +18,7 @@ Your coding agent, the CLI and build tools operate outside the game sandbox.
 
 - Review the nearest `rwh.yaml` in the current directory or its parents, or the file selected by `--config`. Hooks run automatically with your permissions. Their output goes into `rwh.log`, which the game can read.
 - `rwh exec` reads `--file` and nested `#load` sources with your permissions, even outside the project, and sends them to the game.
-- RWH copies local mods without consulting `.gitignore`. With `path: .`, even a private `.env` file can reach the game. Use [`exclude`](src/Rwh/Skill/references/configuration.md) to omit sensitive files.
+- RWH ignores `.gitignore` when copying local mods. With `path: .`, use [`include`](src/Rwh/Skill/references/configuration.md#local-mods) to select game files explicitly. Otherwise private files such as `.env` can reach the game.
 
 ### In the game
 

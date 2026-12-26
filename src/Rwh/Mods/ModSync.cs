@@ -45,7 +45,8 @@ internal static class ModSync
                 // A previous sync may have stopped between creating the file
                 // and setting its time. A pending tree is never reused.
                 if (interrupted || last != "local") Remove(dest);
-                await new LocalSource(path, m.Mods[id].Exclude).CopyTo(dest, ct);
+                var spec = m.Mods[id];
+                await new LocalSource(path, spec.Include, spec.Exclude).CopyTo(dest, ct);
                 synced[folder] = "local";
             }
             else
@@ -71,7 +72,7 @@ internal static class ModSync
                 if (interrupted || last != version || !Complete(dest, files))
                 {
                     Remove(dest);
-                    await new LocalSource(source, []).CopyTo(dest, ct);
+                    await new LocalSource(source).CopyTo(dest, ct);
                 }
                 synced[folder] = version;
             }

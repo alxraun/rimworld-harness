@@ -6,13 +6,33 @@ using static Rwh.SafePath;
 namespace Rwh.Mods;
 
 // Each relative path has two identities: the visible name in Mods and the
-// physical source after resolving links. Exclusions apply to both.
-internal sealed class LocalSource(string root, string[] exclude)
+// physical source after resolving links. Filters apply to both.
+internal sealed class LocalSource(string root, string[]? include = null, string[]? exclude = null)
 {
     readonly string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-    readonly Regex[] excluded = exclude.Select(Glob).ToArray();
+    readonly Regex[] excluded = exclude?.Select(Glob).ToArray() ?? [];
+    readonly Regex[]? included = include?.Select(p => Glob(Subtree(p))).ToArray();
+    readonly Regex[] ancestors = include?.SelectMany(Ancestors).Distinct().Select(Glob).ToArray() ?? [];
     static readonly StringComparer PathComparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    static string Subtree(string pattern) => pattern.EndsWith('/') ? pattern + "**" : pattern;
+
+    // For "1.*/Defs/**/*.xml", visit "1.*", "1.*/Defs" and everything below it.
+    // A possible parent grants traversal only, never permission to copy a file.
+    static IEnumerable<string> Ancestors(string pattern)
+    {
+        pattern = Subtree(pattern);
+        for (int i = 0; i < pattern.Length; i++)
+        {
+            if (pattern[i] == '/') yield return pattern[..i];
+            if (pattern[i] == '*' && i + 1 < pattern.Length && pattern[i + 1] == '*')
+            {
+                yield return pattern[..(i + 2)];
+                yield break;
+            }
+        }
+    }
 
     static Regex Glob(string pattern)
     {
@@ -33,9 +53,23 @@ internal sealed class LocalSource(string root, string[] exclude)
             (PathComparer == StringComparer.OrdinalIgnoreCase ? RegexOptions.IgnoreCase | RegexOptions.CultureInvariant : 0));
     }
 
-    bool Omit(string relative) => relative.Split('/').Any(p =>
-        p.Equals(".git", StringComparison.OrdinalIgnoreCase) || p.Equals(".rwh", StringComparison.OrdinalIgnoreCase))
-        || excluded.Any(r => r.IsMatch(relative));
+    string Relative(string path) => Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+
+    bool Included(string relative) => included == null || included.Any(r => r.IsMatch(relative));
+
+    [Flags]
+    enum EntryKind { None = 0, File = 1, Directory = 2, Both = File | Directory }
+
+    EntryKind Allowed(string relative)
+    {
+        if (relative.Split('/').Any(p => p.Equals(".git", StringComparison.OrdinalIgnoreCase) ||
+            p.Equals(".rwh", StringComparison.OrdinalIgnoreCase)) || excluded.Any(r => r.IsMatch(relative)))
+            return EntryKind.None;
+        if (included == null) return EntryKind.Both;
+        var result = Included(relative) ? EntryKind.File : EntryKind.None;
+        if (ancestors.Any(r => r.IsMatch(relative))) result |= EntryKind.Directory;
+        return result;
+    }
 
     // Resolve a component at a time, so a link that leaves and re-enters
     // the tree never becomes a permitted source.
@@ -79,7 +113,7 @@ internal sealed class LocalSource(string root, string[] exclude)
             if (OperatingSystem.IsWindows() && component.Contains(':'))
                 throw new Failure("SOURCE_UNAVAILABLE", $"Invalid link component: {path}");
             current = Path.Combine(current, component);
-            if (Omit(Path.GetRelativePath(root, current).Replace(Path.DirectorySeparatorChar, '/'))) return null;
+            if (Allowed(Relative(current)) == EntryKind.None) return null;
             var resolved = Resolve(current, resolving);
             if (resolved == null) return null;
             current = resolved;
@@ -88,14 +122,28 @@ internal sealed class LocalSource(string root, string[] exclude)
         return current;
     }
 
+    (string Path, bool IsDirectory)? Entry(string path, string relative)
+    {
+        var allowed = Allowed(relative);
+        if (allowed == EntryKind.None) return null;
+        string physical = Relative(path);
+        if (physical != relative) allowed &= Allowed(physical);
+        if (allowed == EntryKind.None) return null;
+        var actual = Resolve(path, new(PathComparer));
+        if (actual == null) return null;
+        if (actual != path) allowed &= Allowed(Relative(actual));
+        bool directory = Directory.Exists(actual);
+        return allowed.HasFlag(directory ? EntryKind.Directory : EntryKind.File) ? (actual, directory) : null;
+    }
+
     public string About()
     {
         if (!Directory.Exists(root)) throw new Failure("MOD_NOT_FOUND", $"Missing mod directory: {root}");
-        var folder = Resolve(Path.Combine(root, "About"), new(PathComparer));
-        if (folder != null && !Omit("About") && !Omit("About/About.xml") &&
-            Resolve(Path.Combine(folder, "About.xml"), new(PathComparer)) is { } about)
+        const string metadata = "About/About.xml";
+        if (Entry(Path.Combine(root, "About"), "About") is (var folder, true) &&
+            Entry(Path.Combine(folder, "About.xml"), metadata) is (var about, false))
             return about;
-        throw new Failure("MOD_NOT_FOUND", $"Excluded metadata in {root}");
+        throw new Failure("MOD_NOT_FOUND", $"Local mod filters must allow {metadata} in {root}");
     }
 
     public Task CopyTo(string location, CancellationToken ct) =>
@@ -112,13 +160,10 @@ internal sealed class LocalSource(string root, string[] exclude)
             ct.ThrowIfCancellationRequested();
             string name = Path.GetFileName(path);
             string relative = prefix + name;
-            if (Omit(relative) || Omit(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/')))
-                continue;
-            var actual = Resolve(path, new(PathComparer));
-            if (actual == null) continue;
+            if (Entry(path, relative) is not (var actual, var directory)) continue;
             string dest = Path.Combine(target, name);
             stale.Remove(dest);
-            if (Directory.Exists(actual)) await CopyTree(actual, dest, relative + "/", parents, ct);
+            if (directory) await CopyTree(actual, dest, relative + "/", parents, ct);
             else
             {
                 if (IsLink(dest) || Directory.Exists(dest)) Remove(dest);
@@ -138,6 +183,8 @@ internal sealed class LocalSource(string root, string[] exclude)
             ct.ThrowIfCancellationRequested();
             Remove(path);
         }
+        if (prefix.Length > 0 && !Included(prefix) && !Directory.EnumerateFileSystemEntries(target).Any())
+            Directory.Delete(target);
         parents.Remove(source);
     }
 }

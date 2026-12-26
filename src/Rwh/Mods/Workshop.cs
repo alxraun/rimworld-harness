@@ -47,7 +47,7 @@ internal static class Workshop
         if (version is "" or "0") version = manifest;
 
         string staged = Path.Combine(root, "mod");
-        var local = new LocalSource(source, []);
+        var local = new LocalSource(source);
         Metadata(local.About(), id);
         await local.CopyTo(staged, ct);
         var entry = new Entry(null, item, version, null, null, manifest, Inventory(staged));

@@ -786,6 +786,57 @@ public static class SupervisorTests
         await Cli.Call("stop");
     }
 
+    // scenario: mods/filters
+// summary: include selects local mod files, exclude takes priority, narrowing the selection removes stale files
+// requires: cli sandbox
+// verifies: m-local-source.filters, m-local-source.links, m-local-source.verify-local, m-configuration.sources
+    public static async Task ModsFilters()
+    {
+        Stand.LocalMod("author.local", ".");
+        await Cli.InitStand();
+        const string copy = ".rwh/game/RimWorld/Mods/author.local/";
+        void Select(string patterns) => Stand.Manifest(Stand.Yaml(
+            mods: $"  author.local:\n    path: .\n    include: [{patterns}]\n    exclude: ['**/private/']\n",
+            profiles: "  default: [author.local]\n"));
+
+        Select("Defs/");
+        var missing = await Cli.Fail("MOD_NOT_FOUND", "run");
+        Cli.Check(missing["message"]!.ToString().Contains("About/About.xml"), "filters must admit the mod metadata");
+
+        string[] keep = ["Assemblies/Mod.dll", "1.7/Defs/root.xml", "1.7/Defs/sub/nested.xml",
+            "Textures/ui/icon.png", "LoadFolders.xml"];
+        string[] omit = [".env", "Source/Mod.cs", "Assemblies/Mod.pdb", "Assemblies/sub/Other.dll", "Data",
+            "1.7/Defs/skipped.txt", "1.7/Defs/private/skip.xml", "Textures/private/file.txt",
+            "Textures/.git/config", "Textures/.rwh/state/run.json"];
+        foreach (string path in keep.Concat(omit)) Stand.Write(path, path);
+        Stand.Write(".gitignore", "Assemblies/\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.CreateSymbolicLink(Stand.At("Textures/secret"), "../.env");
+            File.CreateSymbolicLink(Stand.At("Textures/alias"), "ui/icon.png");
+            File.CreateSymbolicLink(Stand.At("Source/broken"), "missing");
+        }
+
+        Select("About/, 'Assemblies/*.dll', '1.*/Defs/**/*.xml', Textures/, LoadFolders.xml, Data/");
+        await Cli.Call("run");
+        await Cli.Call("stop");
+        foreach (string path in keep) Cli.Equal(path, Stand.Text(copy + path), $"included {path}");
+        foreach (string path in omit) Cli.Check(!Stand.Exists(copy + path), $"omitted {path}");
+        Cli.Check(!Stand.Exists(copy + "Source") && !Stand.Exists(copy + "rwh.yaml"), "unselected project paths stay on the host");
+        if (!OperatingSystem.IsWindows())
+        {
+            Cli.Check(!Stand.Exists(copy + "Textures/secret"), "an included link cannot expose an unselected file");
+            Cli.Equal("Textures/ui/icon.png", Stand.Text(copy + "Textures/alias"), "an included internal link copies its target");
+        }
+
+        Select("About/About.xml, '1.*/Defs/*.xml'");
+        await Cli.Call("run");
+        await Cli.Call("stop");
+        Cli.Check(Stand.Exists(copy + "1.7/Defs/root.xml") && !Stand.Exists(copy + "1.7/Defs/sub") &&
+            !Stand.Exists(copy + "Textures") && !Stand.Exists(copy + "LoadFolders.xml"),
+            "narrowing include removes stale files and trees");
+    }
+
     // ------------------------------------------------------------------ game arguments
     // scenario: run/args
 // summary: game.args then -- arguments in order, -savedatafolder first, sandbox cwd

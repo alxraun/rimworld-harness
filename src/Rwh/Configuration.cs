@@ -7,7 +7,8 @@ namespace Rwh;
 
 public record Manifest(GameConfig Game, Dictionary<string, ModSpec> Mods, Dictionary<string,string[]> Profiles, Hooks Hooks, Timeouts Timeouts, int Keep);
 public record GameConfig(string? Version,string Branch,string[] Dlc,string[] Args);
-public record ModSpec(string? Path,long? Workshop,string? Github,string? Version,string? Asset,string? Sha256,string[] Exclude);
+public record ModSpec(string? Path,long? Workshop,string? Github,string? Version,string? Asset,string? Sha256,
+    string[]? Include,string[] Exclude);
 public record Selection(string Profile,string[] With,string[] Without);
 public record Hooks(string[] BeforeRun,string[] AfterStop);
 public record Timeouts(int Run,int Exec,int Stop,int Hook);
@@ -77,7 +78,7 @@ static class Configuration
             string? idProblem=ManifestValidation.PackageIdError(id);
             if(idProblem!=null) Error(field,"Invalid or reserved packageId: "+idProblem);
             else if(mods.ContainsKey(id)) Error(field,"Duplicate packageId");
-            var m=Map(value,field,"path","workshop","github","version","asset","sha256","exclude");
+            var m=Map(value,field,"path","workshop","github","version","asset","sha256","include","exclude");
             string? Read(string k)=>Str(Get(m,k),field+"."+k);
             string? path=Read("path"),github=Read("github"),tag=Read("version"),asset=Read("asset"),sum=Read("sha256");
             long? workshop=null;
@@ -92,8 +93,13 @@ static class Configuration
             if(github==null && (tag??asset??sum)!=null) Error(field,"version, asset and sha256 require github");
             if(asset?.IndexOfAny(['/','\\'])>=0) Error(field+".asset","Expected a release filename");
             if(sum!=null && !Regex.IsMatch(sum,"^[a-fA-F0-9]{64}$")) Error(field+".sha256","Expected 64 hexadecimal digits");
-            if(Get(m,"exclude")!=null && path==null) Error(field+".exclude","Only local paths support exclude");
-            mods[id]=new(path==null?null:Path.GetFullPath(path),workshop,github,tag,asset,sum,List(Get(m,"exclude"),field+".exclude"));
+            var include=Get(m,"include");
+            var exclude=Get(m,"exclude");
+            if(include!=null && path==null) Error(field+".include","Only local paths support include");
+            if(exclude!=null && path==null) Error(field+".exclude","Only local paths support exclude");
+            if(include is YamlSequenceNode { Children.Count: 0 }) Error(field+".include","Expected a nonempty list");
+            mods[id]=new(path==null?null:Path.GetFullPath(path),workshop,github,tag,asset,sum,
+                include==null?null:List(include,field+".include"),List(exclude,field+".exclude"));
         }
         Dictionary<string,string[]> profiles=new();
         foreach(var (key,value) in Map(Get(root,"profiles"),"profiles"))

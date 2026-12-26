@@ -3,15 +3,16 @@
   <purpose>Take an isolated copy of the selected local mod after beforeRun.</purpose>
   <statements>
     <copy>Copy path from the project into working Mods without caching in the remote dependency store. Changes after copying do not enter the active session.</copy>
-    <filters>Exclude .git and .rwh and apply exclude before traversal; do not read .gitignore. Patterns are relative to the mod root with / as the separator; * does not cross /, ** covers nested directories, and a trailing / excludes the tree.</filters>
-    <links>For internal links, copy the contents while checking each hop, the final target and exclusions. Reject external, broken, ambiguous and cyclic links and non-regular files.</links>
+    <filters>Copy all files when include is omitted, otherwise only matches. Exclude takes priority. Always skip .git and .rwh, ignore Git rules and require About/About.xml. Match paths relative to the mod root using / as separator, * within components, ** across directories and a trailing / for a subtree. Skip unrelated trees before traversal and remove stale copies.</filters>
+    <links>For internal links, apply filters to both visible and resolved paths and check each hop. Reject external, broken, ambiguous and cyclic links and non-regular files.</links>
     <incremental>Compare size and mtime and preserve the timestamp when copying. Edits that change neither attribute may go unnoticed.</incremental>
-    <verify-local>Verify exclusions, links of every listed kind, size and mtime comparison and that changes to the built mod appear only on the next run.</verify-local>
+    <verify-local>Verify include and exclude precedence, changes to filters, links of every listed kind, size and mtime comparison and that changes to the built mod appear only on the next run.</verify-local>
   </statements>
   <codemap>
   <![CDATA[
 * `Rwh.Mods.LocalSource.About` -> `About/About.xml` -> `packageId`
-* `Rwh.Mods.LocalSource.CopyTo` -> `.rwh/mods/<packageId>/` -> `exclude`
+* `Rwh.Mods.LocalSource.CopyTo` -> `LocalSource.CopyTree` -> `.rwh/game/RimWorld/Mods/<packageId>/`
+* `LocalSource.About` | `LocalSource.CopyTree` -> `LocalSource.Entry` -> `LocalSource.Allowed` + `LocalSource.Resolve`
 * `LocalSource.CopyTree` -> `SafeFile.Source`
 * `Rwh.SafePath.IsLink` -> `ReparsePoint` | `SymbolicLink` => `SOURCE_UNAVAILABLE`
 * `Rwh.SafePath.Remove` -> `Rwh.SafePath.CheckPath`]]>

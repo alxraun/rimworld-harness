@@ -226,7 +226,7 @@ public static class CliTests
 
     // -------------------------------------------------------------------------------- init: new project and repeat init
     // scenario: init/new-project
-// summary: init on a clean project, repeat init keeps user data, root mod registration
+// summary: init creates an empty profile even in a mod root, repeat init keeps user data
 // requires: cli sandbox
 // verifies: p-rwh.new-project, m-project.creation, m-project.repeat, m-skill.files, m-game-installation.copy
     public static async Task InitNewProject()
@@ -322,29 +322,13 @@ public static class CliTests
         foreach (string old in new[] { "scripting", "computer-use", "profiling" })
             Cli.Check(!Stand.Exists(skill + $"references/{old}.md"), $"no obsolete {old} reference");
 
-        // A mod in the project root is registered only on creation.
+        // A repository is never implicitly exposed to the game, even with valid metadata.
         string modProject = Stand.ScenarioAt("modproject");
         Directory.CreateDirectory(Path.Combine(modProject, "About"));
-        File.WriteAllText(Path.Combine(modProject, "About", "About.xml"), "<ModMetaData><name>Root</name><packageId>author.rootmod</packageId></ModMetaData>");
-        var created = await Cli.CallIn(modProject, "init", "--game-path", Cli.Install);
-        Cli.Check(created["changed"]!.AsArray().Any(c => (string?)c == "rwh.yaml") && File.ReadAllText(Path.Combine(modProject, "rwh.yaml")) == "mods:\n  author.rootmod: {path: .}\nprofiles:\n  default: [author.rootmod]\n",
-            "a root About/About.xml registers path . and its packageId in the created manifest", "mods: author.rootmod: {path: .}", File.ReadAllText(Path.Combine(modProject, "rwh.yaml")));
-
-        // The packageId from About.xml is validated strictly before it is interpolated into
-        // rwh.yaml: a YAML-hostile value refuses creation instead of writing a broken manifest.
-        string badProject = Stand.ScenarioAt("badidproject");
-        Directory.CreateDirectory(Path.Combine(badProject, "About"));
-        File.WriteAllText(Path.Combine(badProject, "About", "About.xml"), "<ModMetaData><packageId>weird: id</packageId></ModMetaData>");
-        await Cli.FailIn(badProject, "INVALID_CONFIG", "init", "--game-path", Cli.Install);
-        Cli.Check(!File.Exists(Path.Combine(badProject, "rwh.yaml")) && !File.Exists(Path.Combine(badProject, ".rwh", "state", "install.json")) && !Directory.Exists(Path.Combine(badProject, ".rwh", "game")),
-            "a hostile About.xml packageId refuses init before the manifest or the game copy are created", "no rwh.yaml, no staged game", badProject);
-        // A quirky but strictly valid packageId is registered verbatim and stays plain YAML.
-        string oddProject = Stand.ScenarioAt("oddidproject");
-        Directory.CreateDirectory(Path.Combine(oddProject, "About"));
-        File.WriteAllText(Path.Combine(oddProject, "About", "About.xml"), "<ModMetaData><packageId>author.mod_x-2</packageId></ModMetaData>");
-        await Cli.CallIn(oddProject, "init", "--game-path", Cli.Install);
-        Cli.Equal("mods:\n  author.mod_x-2: {path: .}\nprofiles:\n  default: [author.mod_x-2]\n", File.ReadAllText(Path.Combine(oddProject, "rwh.yaml")),
-            "a valid packageId with '_', digits and '-' is registered verbatim");
+        File.WriteAllText(Path.Combine(modProject, "About", "About.xml"), "<ModMetaData><packageId>author.rootmod</packageId></ModMetaData>");
+        await Cli.CallIn(modProject, "init", "--game-path", Cli.Install);
+        Cli.Equal("mods: {}\nprofiles:\n  default: []\n", File.ReadAllText(Path.Combine(modProject, "rwh.yaml")),
+            "init leaves the root mod unregistered");
     }
 
     // -------------------------------------------------------------------------------- init: .gitignore consent
@@ -536,7 +520,7 @@ public static class CliTests
     // scenario: manifest/invalid
 // summary: aggregated YAML diagnostics, ranges, --config replacement, status/stop with broken YAML
 // requires: cli sandbox
-// verifies: m-configuration.validation, m-configuration.schema, m-configuration.limits, m-configuration.replacement, m-commands.control
+// verifies: m-configuration.validation, m-configuration.schema, m-configuration.sources, m-configuration.lists, m-configuration.limits, m-configuration.replacement, m-commands.control
     public static async Task ManifestInvalid()
     {
         await Cli.InitStand();
@@ -560,6 +544,16 @@ public static class CliTests
                 sha256: abc
               g.h:
                 workshop: 0
+                include: [About/]
+              empty.list:
+                path: .
+                include: []
+              wrong.type:
+                path: .
+                include: About/
+              wrong.item:
+                path: .
+                include: [About/, 42]
               RwhRuntime:
                 path: y
               hh.ii:
@@ -601,6 +595,10 @@ public static class CliTests
         Detail(many, "mods.c.d", "INVALID_CONFIG", "owner/repo");
         Detail(many, "mods.e.f.sha256", "INVALID_CONFIG", "64 hexadecimal");
         Detail(many, "mods.g.h.workshop", "INVALID_CONFIG", "positive integer");
+        Detail(many, "mods.g.h.include", "INVALID_CONFIG", "Only local");
+        Detail(many, "mods.empty.list.include", "INVALID_CONFIG", "nonempty list");
+        Detail(many, "mods.wrong.type.include", "INVALID_CONFIG", "Expected a list");
+        Detail(many, "mods.wrong.item.include[1]", "INVALID_CONFIG", "nonempty string");
         Detail(many, "mods.RwhRuntime", "INVALID_CONFIG", "reserved");
         Detail(many, "mods.hh.ii", "INVALID_CONFIG", "owner/repo");
         Detail(many, "mods.ii.jj.version", "INVALID_CONFIG", "tag");

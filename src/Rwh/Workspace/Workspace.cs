@@ -103,21 +103,7 @@ static class Workspace
     public static async Task<object> Init(Options o,CancellationToken ct)
     {
         bool create=!File.Exists("rwh.yaml");
-        string yaml;
-        if(create)
-        {
-            string? id=null;
-            if (File.Exists("About/About.xml"))
-            {
-                using var about = SafeFile.Source("About/About.xml");
-                id=XDocument.Load(about).Root?.Element("packageId")?.Value.Trim();
-            }
-            if(id!=null && ManifestValidation.PackageIdError(id) is { } problem)
-                throw new Failure("INVALID_CONFIG",$"About/About.xml packageId {id} is invalid: {problem}");
-            string? key=id!=null && ManifestValidation.NeedsQuotes(id) ? $"'{id}'" : id;
-            yaml=id==null?"mods: {}\nprofiles:\n  default: []\n":$"mods:\n  {key}: {{path: .}}\nprofiles:\n  default: [{key}]\n";
-        }
-        else yaml=File.ReadAllText(o.Config??"rwh.yaml");
+        string yaml=create ? "mods: {}\nprofiles:\n  default: []\n" : File.ReadAllText(o.Config??"rwh.yaml");
         Manifest m=Configuration.Parse(yaml);
         Source src=Choose(o);
         if(src.Path!=null)

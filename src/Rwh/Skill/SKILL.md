@@ -5,6 +5,8 @@ description: Use RimWorldHarness (rwh) to test RimWorld mods in isolation, manag
 
 # RimWorldHarness {version}
 
+A new `rwh.yaml` starts with an empty profile. [Configure the project mod](references/configuration.md#rwh.yaml) before testing it.
+
 ```sh
 rwh status --json  # active or last Run, shared across profiles, agents and humans
 ```

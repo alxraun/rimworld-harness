@@ -17,7 +17,7 @@ Steam auth     --steam-username NAME or RWH_STEAM_USERNAME: the saved SteamCMD s
                or RWH_STEAM_CONFIG_BASE64 (Unix only: Windows limits values to 32767 chars)
                renew externally; no passwords; never both; RWH reads no Steam config itself
 Workshop       anonymous without a name or config; the game download needs one of them
-First init     missing rwh.yaml: detect ./About/About.xml once or use empty default
+First init     create a missing rwh.yaml with no mods and an empty default profile
 Re-init        preserve YAML, Mods, AppData and Run history
 Git            track rwh.yaml; ignore .rwh/
 ```
@@ -39,8 +39,8 @@ game:
 mods:                  # unique packageId from About/About.xml, one source per mod
   author.localmod:
     path: .
-    exclude: [Source/, Tests/]  # / separator, * within component, ** across, trailing / subtree
-    # .git and .rwh always excluded; Git ignore rules unused
+    include: [About/, Assemblies/, Defs/, Textures/, LoadFolders.xml, '1.*/']  # nonempty if present; exclude wins
+    exclude: ['**/*.pdb']
   author.workshopmod:
     workshop: 1234567890       # positive item ID
   author.githubmod:

@@ -29,7 +29,7 @@ public static class ModManager
             foreach (string id in plan?.Users ?? [])
             {
                 var spec = m.Mods[id];
-                if (spec.Path != null) Check(() => Metadata(new LocalSource(spec.Path, spec.Exclude).About(), id));
+                if (spec.Path != null) Check(() => Metadata(new LocalSource(spec.Path, spec.Include, spec.Exclude).About(), id));
             }
         }
         var cache = ReadCache();
@@ -58,7 +58,7 @@ public static class ModManager
                     var release = await releases.Fetch(spec, ct);
                     string root = release.Find(id);
                     string staged = Path.Combine(Stage, Guid.NewGuid().ToString("N"));
-                    await new LocalSource(root, []).CopyTo(staged, ct);
+                    await new LocalSource(root).CopyTo(staged, ct);
                     var entry = new Entry(spec.Github, null, spec.Version!, release.Asset, release.Hash,
                         release.Hash, Inventory(staged));
                     ct.ThrowIfCancellationRequested();
