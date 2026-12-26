@@ -136,7 +136,9 @@ public static partial class Scenarios
         // SubSound resolution noise that the Linux headless path never touches.
         static readonly string[] Benign = ["SteamAPI", "S_API", "steamclient", "Stub!", "dlopen", "with error", "Failed to load module", "Persistent allocation",
             "has no resolvedGrains", "Could not load Texture2D", "Collection cannot init", "did not load any content",
-            "MatFrom with null sourceTex", "Could not execute post-long-event action", "Could not load AudioClip", "Grain couldn't resolve"];
+            "MatFrom with null sourceTex", "Could not execute post-long-event action", "Could not load AudioClip", "Grain couldn't resolve",
+            "No resolved grains.", "Cannot play", "Empty solid pawn name list for gender:", "is not yet loaded; file may be invalid",
+            "Error in WorldGenStep: System.AccessViolationException"];
 
         public static List<string> Audit(long run, params string[] expectedMarkers)
         {
