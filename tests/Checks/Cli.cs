@@ -186,6 +186,7 @@ public static class Cli
         var result = await Raw(true, stdin, cwd, args);
         string? error = (string?)result.Json?["error"];
         Check(result.Code == 0 && error == null, $"rwh {result.Command} succeeds", "exit 0 without error", result);
+        if (error == "SANDBOX_UNAVAILABLE" && Blocked == null) { Blocked = result.Json?["message"]?.ToString() ?? "SANDBOX_UNAVAILABLE"; throw new BlockedException(Blocked); }
         if (Blocked != null) throw new BlockedException(Blocked);
         return result.Json!;
     }
