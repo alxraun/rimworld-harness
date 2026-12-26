@@ -199,6 +199,16 @@ public static class Program
                     : await RunChild(binary!, standIn ?? "", scenario, dir, game, shared, more);
             }
             catch (Exception e) when (e is not OutOfMemoryException) { result = new TestResult(scenario.Name, scenario.Stand, "failed", 0, [], e.ToString(), null, 0, []); }
+            // Only the final user of a shared stand may dispose it. Keep failed
+            // stands intact for diagnosis until their session rotates out.
+            if (!keep && !more && result.Status == "passed" && OperatingSystem.IsWindows())
+            {
+                try { await CleanStand(binary!, shared ?? dir); }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    result = result with { Status = "failed", Error = $"Stand cleanup failed: {e.Message}" };
+                }
+            }
             results[i] = result;
             File.WriteAllText(Path.Combine(dir, "output.log"), string.Join('\n', result.Output));
             File.WriteAllText(Path.Combine(dir, "scenario.json"), result.ToJson().ToJsonString());
@@ -254,7 +264,7 @@ public static class Program
         File.WriteAllText(Path.Combine(session, "summary.md"), Summary(ordered, session, binary, version, game));
         // Only sessions the runner created by timestamp are rotated, never a --session
         // directory; a session still being written (another run in parallel) is spared.
-        if (!keep && keepSessions > 0 && sessionParent != null) Rotate(sessionParent, sessionPrefix!, session, keepSessions);
+        if (!keep && keepSessions > 0 && sessionParent != null) await Rotate(sessionParent, sessionPrefix!, session, keepSessions, binary!);
 
         Console.WriteLine();
         Console.WriteLine(Summary(ordered, session, binary, version, game));
@@ -326,9 +336,40 @@ public static class Program
         }
     }
 
+    static async Task CleanStand(string binary, string dir)
+    {
+        // A profile can only have been created after Run admission. Never let
+        // CLI project discovery fall through to a parent of the fixture.
+        string project = Path.Combine(dir, "project");
+        if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint) || !Directory.Exists(project) ||
+            File.GetAttributes(project).HasFlag(FileAttributes.ReparsePoint)) return;
+        if (!Directory.Exists(Path.Combine(project, ".rwh", "runs"))) return;
+        if (!File.Exists(Path.Combine(project, "rwh.yaml")))
+            throw new IOException($"Missing stand manifest in {project}");
+
+        var start = new ProcessStartInfo(binary)
+        {
+            WorkingDirectory = project, UseShellExecute = false,
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            ArgumentList = { "clean", "--yes", "--json" }
+        };
+        using var process = Process.Start(start) ?? throw new IOException("Cannot start rwh clean");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(90)); }
+        catch (TimeoutException)
+        {
+            process.Kill();
+            throw new IOException($"rwh clean timed out in {project}");
+        }
+        await Task.WhenAll(output, error);
+        if (process.ExitCode != 0)
+            throw new IOException($"rwh clean failed in {project}: {await output} {await error}");
+    }
+
     // Deletes every timestamped session except the newest keep; a directory whose
     // root changed recently may belong to a run still in progress and is spared.
-    static void Rotate(string parent, string prefix, string current, int keep)
+    static async Task Rotate(string parent, string prefix, string current, int keep, string binary)
     {
         var sessions = Directory.GetDirectories(parent, prefix + "*")
             .Where(d => Path.GetFileName(d)[prefix.Length..] is string stamp && stamp.Length == 15 && stamp.All(c => char.IsAsciiDigit(c) || c == '-'))
@@ -337,8 +378,17 @@ public static class Program
         foreach (string old in sessions.SkipLast(keep))
         {
             if (old == current || DateTime.UtcNow - Directory.GetLastWriteTimeUtc(old) < RotationGrace) continue;
-            try { Directory.Delete(old, true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"could not remove old session {old}: {e.Message}"); }
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    if (File.GetAttributes(old).HasFlag(FileAttributes.ReparsePoint)) continue;
+                    foreach (string dir in Directory.EnumerateDirectories(old))
+                        await CleanStand(binary, dir);
+                }
+                Directory.Delete(old, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { Console.WriteLine($"could not remove old session {old}: {e.Message}"); }
         }
     }
 

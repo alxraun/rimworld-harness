@@ -1,4 +1,5 @@
 // parents: @.frostline/graph/m-windows-sandbox.xml
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -84,9 +85,30 @@ internal static unsafe partial class Windows
 
     public static void Clean()
     {
-        int result = DeleteAppContainerProfile(Profile);
+        string profile = Profile;
+        int result = DeleteAppContainerProfile(profile);
         if (result != unchecked((int)0x80070002) && result != unchecked((int)0x80070490))
             Marshal.ThrowExceptionForHR(result);
+
+        // Some Windows builds leave the per-user mapping behind even on success.
+        // Derive the exact SID again so an interrupted clean can be retried.
+        Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(profile, out var sid));
+        string key;
+        try { key = new SecurityIdentifier(sid).Value; }
+        finally { FreeSid(sid); }
+
+        const string mappings = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppContainer\Mappings";
+        string path = $@"{mappings}\{key}";
+        using (var mapping = Registry.CurrentUser.OpenSubKey(path))
+        {
+            if (mapping == null) return;
+            var moniker = mapping.GetValue("Moniker", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+            if (!string.Equals(moniker, profile, StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"Cannot verify AppContainer mapping for {profile}.");
+        }
+        // Never recursively remove unknown children of a system-managed key.
+        try { Registry.CurrentUser.DeleteSubKey(path, throwOnMissingSubKey: false); }
+        catch (InvalidOperationException e) { throw new IOException($"Unexpected subkeys in AppContainer mapping for {profile}.", e); }
     }
 
     static string Receipt(string group) =>

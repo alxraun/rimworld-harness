@@ -11,6 +11,7 @@
 * `Cli.CommandTimings` -> `commandMs`
 * `TestResult.ToJson` -> `scenario.json` + `results.json`
 * `Program.Summary` -> `summary.md`
+* `Program.Execute` | `Program.Rotate` -> `Program.CleanStand` -> `rwh clean --yes` (Windows)
 * `Program.Retain` -> `Program.Prune` | `Directory.Delete`
 * `Program.Rotate` -> `.work/tests/`]]>
   </codemap>
