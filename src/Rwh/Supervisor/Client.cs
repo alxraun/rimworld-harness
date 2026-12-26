@@ -124,11 +124,19 @@ static class Client
             }
             return result;
         }
+        if(o.Command=="stop") PlainOutput.StepLine(o,$"Run #{s.Run} stopping…");
         try
         {
             using var wire=await Connect(s,true,2500,ct);
             await wire.Send(o.Command=="run"?"watch":o.Command,null,ct);
-            var response=await wire.Read(ct);
+            // The host replies once, at the end. Until then the published snapshot names the stage.
+            var tracker=new Tracker(o);
+            tracker.Poll();
+            using var poll=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var progress=Task.Run(async()=>{try{while(true){await Task.Delay(250,poll.Token);tracker.Poll();}}catch(OperationCanceledException){}});
+            JsonObject response;
+            try { response=await wire.Read(ct); }
+            finally { poll.Cancel(); await progress; tracker.Poll(stages:false); }
             foreach(string key in new[]{"type","id","v","run"}) response.Remove(key);
             response["run"]=s.Run;
             return response;
@@ -163,6 +171,37 @@ static class Client
         }
     }
 
+    // Prints stage transitions of the Run from run.json; never on stdout, so it cannot mix with the result.
+    sealed class Tracker(Options o)
+    {
+        long run;
+        string? step;
+        int? hook;
+        bool forced;
+
+        public void Poll(bool stages = true)
+        {
+            RunState? s;
+            try { s=RunState.Load(); } catch (Failure) { return; }
+            if(s?.Busy!=true) return;
+            if(stages && s.Step!=null && (s.Run!=run || s.Step!=step))
+            {
+                run=s.Run;step=s.Step;
+                PlainOutput.StepLine(o,$"Run #{s.Run} {s.Step}");
+            }
+            if(s.Hook is {} h && h.Pid!=hook)
+            {
+                hook=h.Pid;
+                o.Progress($"{(s.AfterIndex>0?"afterStop":"beforeRun")} pid {h.Pid}");
+            }
+            if(s.Forced && !forced)
+            {
+                forced=true;
+                PlainOutput.Warning(o,$"Run #{s.Run} did not exit in {s.Manifest.Timeouts.Stop} s, forcing…");
+            }
+        }
+    }
+
     public static async Task<JsonObject> Exec(Options o,RunState? s,CancellationToken ct)
     {
         if(s?.Busy!=true || s.Launched==null) throw new Failure("RUNTIME_UNAVAILABLE","No live game");
@@ -173,13 +212,17 @@ static class Client
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
+            // Compilation takes seconds; only a verbose caller wants to know that is where the time goes.
+            using var compiling=o.Step("compiling",verboseOnly:true);
             using var wire=await Connect(s,false,1500,ct);
             using var handshake=CancellationTokenSource.CreateLinkedTokenSource(ct);
             handshake.CancelAfter(TimeSpan.FromSeconds(10));
             await wire.Send("exec",packet,handshake.Token);
             var ack=await wire.Read(handshake.Token);
+            compiling.Dispose();
             if((string?)ack["type"]!="accepted")throw new InvalidDataException("Expected accepted");
             accepted=true;
+            o.Progress($"accepted, remainingMs {ack["remainingMs"]?.ToString() ?? "unlimited"}");
             if((long?)ack["remainingMs"] is long ms) limit.CancelAfter(TimeSpan.FromMilliseconds(ms));
             while(true)
             {

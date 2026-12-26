@@ -12,7 +12,7 @@ sealed class Options
 {
     public string Cwd {get;set;}=Environment.CurrentDirectory;
     public string Command {get;set;}="";
-    public bool Json,Verbose,Help,Yes,Check,Steam,Version;
+    public bool Json,Verbose,Quiet,Help,Yes,Check,Steam,Version;
     public string? Config {get;set;}
     public string? SteamPath {get;set;}
     public string? SteamUser {get;set;}
@@ -21,7 +21,11 @@ sealed class Options
     public Selection Selection {get;set;}=new("default",[],[]);
     public string[] Args {get;set;}=[];
     public List<string> Operands {get;set;}=[];
+    // Per-item detail: only with -v, on stderr, never on stdout.
     public void Progress(string text){if(Verbose) Console.Error.WriteLine(text);}
+    // A key stage of the command, printed to stderr after a short delay unless --json or --quiet.
+    public IDisposable Step(string text,bool verboseOnly=false)=>PlainOutput.Step(this,text,verboseOnly);
+    public void Announce(string text)=>PlainOutput.StepLine(this,text);
 
     public static Options Parse(string[] args)
     {
@@ -46,6 +50,7 @@ sealed class Options
                 case "--version":o.Version=true;break;
                 case "--json":o.Json=true;break;
                 case "-v":case "--verbose":o.Verbose=true;break;
+                case "-q":case "--quiet":o.Quiet=true;break;
                 case "--config":o.Config=Path.GetFullPath(Value());break;
                 case "--game-path" when o.Command=="init":o.GamePath=Path.GetFullPath(Value());break;
                 case "--source" when o.Command=="init":if(Value()!="steamcmd")throw Bad("Expected steamcmd");o.Steam=true;break;
@@ -79,6 +84,7 @@ sealed class Options
                     break;
             }
         }
+        if(o.Quiet&&o.Verbose)throw Bad("--quiet and --verbose are mutually exclusive");
         o.Selection=new(profile,add.ToArray(),remove.ToArray());
         if(o.Version&&(o.Help||o.Command.Length>0||o.Config!=null))throw Bad("--version takes no command, --help or --config");
         if(o.Command==""&&!o.Help&&!o.Version || o.Steam&&o.GamePath!=null ||
@@ -155,7 +161,7 @@ static class Cli
                 using(var file=o.Check?null:Workspace.Acquire())
                 {
                     var m=Configuration.Parse(File.ReadAllText(o.Config??"rwh.yaml"));
-                    var results=await ModManager.Update(m,o.Operands.ToArray(),o.Check,o.SteamPath,o.SteamUser,o.Progress,ct);
+                    var results=await ModManager.Update(m,o.Operands.ToArray(),o.Check,o.SteamPath,o.SteamUser,o.Progress,o.Announce,ct);
                     var array=JsonSerializer.SerializeToNode(results,Wire.Json)!.AsArray();
                     if(array.Any(x=>(string?)x?["status"]=="failed"))
                         return new {results,error="UPDATE_FAILED",message="One or more updates failed."};

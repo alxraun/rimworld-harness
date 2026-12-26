@@ -4,7 +4,7 @@
   <statements>
     <actions>Only init, run, status, stop, exec, update-mods, reset and clean are public. Validate operation-specific inputs and dependencies before changes, collecting detectable errors together.</actions>
     <paths>Resolve CLI paths from invocation directory, manifest paths from project root.</paths>
-    <feedback>Print static command summaries with stable paths, warnings and actionable errors. Color each stream only on a terminal unless NO_COLOR is set or TERM is dumb. Add progress on stderr for --verbose or -v. Provide equivalent facts with --json.</feedback>
+    <feedback>Print static command summaries with stable paths, warnings and actionable errors. Color each stream only on a terminal unless NO_COLOR is set or TERM is dumb. Plain mode names each key stage once on stderr after a short delay, from the published Run step or the command itself; exec is silent by default and --quiet hides stages. Add per-item progress on stderr for --verbose or -v, never together with --quiet. Provide equivalent facts with --json, whose stderr stays empty without --verbose.</feedback>
   </statements>
   <codemap>
   <![CDATA[
@@ -13,6 +13,8 @@
 * `Rwh.Help.Text` -> compact root + one dedicated page per command
 * `Rwh.Help.Topic` -> `Skill/references/cli.md` + `configuration.md` + `cs-scripting.md`
 * `Rwh.Help.Install` -> `.agents/skills/rwh` -> `Skill/SKILL.md` + `Skill/references/*.md`
-* `Rwh.Cli.Options` -> `Rwh.Configuration.Failure` | `Rwh.Supervisor.Client.Exec`]]>
+* `Rwh.Cli.Options` -> `Rwh.Configuration.Failure` | `Rwh.Supervisor.Client.Exec`
+* `Rwh.Cli.Options.Step` -> `Rwh.PlainOutput.Step` -> `Console.Error`
+* `Rwh.Cli.Options.Quiet` + `Rwh.Cli.Options.Verbose` => `INVALID_ARGUMENT`]]>
   </codemap>
 </s-cli>

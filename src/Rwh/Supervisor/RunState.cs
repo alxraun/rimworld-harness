@@ -28,6 +28,8 @@ sealed class RunState
     public int Schema {get;set;}=1;
     public long Run {get;set;}
     public string State {get;set;}="preparing";
+    // Human name of the current stage; the CLI shows transitions to the waiting user.
+    public string? Step {get;set;}
     public DateTime StartedAt {get;set;}=DateTime.UtcNow;
     public DateTime? Launched {get;set;}
     public DateTime? StopAt {get;set;}

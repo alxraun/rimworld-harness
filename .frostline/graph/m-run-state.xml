@@ -16,6 +16,7 @@
 * `Rwh.RunState.Fault` -> `RunState.Errors` -> `Issue`
 * `Rwh.Workspace.TryLock` -> `.rwh/state/run.lock` -> `STAND_BUSY`
 * `Rwh.Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule` -> `Identity`
-* `RunState.Busy` => `State` != `finished` && `State` != `failed`]]>
+* `RunState.Busy` => `State` != `finished` && `State` != `failed`
+* `Rwh.RunState.Step` -> `Rwh.Supervisor.Client.Tracker` -> `Rwh.PlainOutput.StepLine`]]>
   </codemap>
 </m-run-state>

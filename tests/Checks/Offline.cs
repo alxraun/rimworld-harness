@@ -180,7 +180,7 @@ public static partial class Scenarios
 
     // -------------------------------------------------------------------------------- plain output
     // scenario: cli/plain-output
-// summary: plain command summaries, stderr diagnostics and --verbose progress
+// summary: plain command summaries, stderr diagnostics, stage lines, --quiet and --verbose progress
 // requires: cli sandbox
 // verifies: s-cli.feedback, m-output.exit-check
     public static async Task PlainOutput()
@@ -198,6 +198,17 @@ public static partial class Scenarios
         var jsonVerbose = await Cli.Raw(true, "", null, "--verbose", "init", "--game-path", Cli.Install);
         Cli.Check(jsonVerbose.Code == 0 && jsonVerbose.Json != null && jsonVerbose.Json["changed"]?.AsArray().Count == 0 && jsonVerbose.Stderr.Contains("init in ", StringComparison.Ordinal),
             "--json with --verbose: object on stdout, progress on stderr, repeat init changes nothing", "JSON + stderr progress", jsonVerbose);
+
+        var plainInit = await Cli.Plain("init", "--game-path", Cli.Install);
+        string[] stageLines = plainInit.Stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Cli.Check(plainInit.Code == 0 && plainInit.Stdout.Contains("✓ Project is up to date", StringComparison.Ordinal) && stageLines.All(l => l.StartsWith("• ", StringComparison.Ordinal)),
+            "plain init without flags writes only stage lines to stderr, each after its delay", "only '• …' lines", plainInit);
+        var quietInit = await Cli.Plain("-q", "init", "--game-path", Cli.Install);
+        Cli.Check(quietInit.Code == 0 && quietInit.Stdout.Contains("✓ Project is up to date", StringComparison.Ordinal) && quietInit.Stderr.Length == 0,
+            "plain --quiet init prints only the result", "empty stderr", quietInit);
+        var both = await Cli.Plain("-q", "-v", "init", "--game-path", Cli.Install);
+        Cli.Check(both.Code == 2 && both.Stdout.Length == 0 && both.Stderr.Contains("mutually exclusive", StringComparison.Ordinal) && both.Stderr.Contains("[INVALID_ARGUMENT]", StringComparison.Ordinal),
+            "--quiet with --verbose is INVALID_ARGUMENT", "exit 2", both);
 
         var status = await Cli.Plain("status");
         Cli.Check(status.Code == 0 && status.Stderr.Length == 0 && status.Stdout.Trim() == "○ No runs yet",

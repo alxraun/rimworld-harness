@@ -1,17 +1,94 @@
 // parents: @.frostline/graph/m-output.xml
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 
 namespace Rwh;
 
 static class PlainOutput
 {
+    static readonly object Gate = new();
+
+    static bool Paint(bool diagnostic)
+    {
+        bool redirected = diagnostic ? Console.IsErrorRedirected : Console.IsOutputRedirected;
+        return !redirected && Environment.GetEnvironmentVariable("NO_COLOR") == null
+            && Environment.GetEnvironmentVariable("TERM") != "dumb";
+    }
+
     static void Line(string text, int color, bool diagnostic = false)
     {
         var stream = diagnostic ? Console.Error : Console.Out;
-        bool redirected = diagnostic ? Console.IsErrorRedirected : Console.IsOutputRedirected;
-        bool paint = !redirected && Environment.GetEnvironmentVariable("NO_COLOR") == null
-            && Environment.GetEnvironmentVariable("TERM") != "dumb";
+        bool paint = Paint(diagnostic);
         stream.WriteLine(paint ? $"\x1b[{color}m{text}\x1b[0m" : text);
+    }
+
+    // Key stages go to stderr, one line each, so stdout stays the result. JSON keeps stderr for
+    // --verbose detail only; --quiet hides them. The bullet is dim on a terminal.
+    public static void StepLine(Options o, string text)
+    {
+        if (o.Quiet || o.Json) return;
+        lock (Gate)
+            Console.Error.Write((Paint(true) ? "\x1b[90m" : "") + "• " + text + "…" + (Paint(true) ? "\x1b[0m" : "") + "\n");
+    }
+
+    // A warning about the Run while the CLI still waits; like other warnings it stays under --quiet.
+    public static void Warning(Options o, string text)
+    {
+        if (!o.Json) lock (Gate) Line("! " + text, 33, true);
+    }
+
+    // A stage that is expected to take time: silent when it ends within the delay, a line with
+    // its duration otherwise. On a terminal without -v the open line is rewritten in place;
+    // with -v every line ends with a newline so per-item detail cannot append to it.
+    public static IDisposable Step(Options o, string text, bool verboseOnly = false) =>
+        o.Quiet || o.Json || verboseOnly && !o.Verbose ? Stage.None : new Stage(o, text);
+
+    sealed class Stage : IDisposable
+    {
+        readonly Options? o;
+        readonly string text;
+        readonly Stopwatch watch = Stopwatch.StartNew();
+        readonly Timer timer;
+        bool disposed, shown;
+
+        Stage()
+        {
+            o = null; text = "";
+            timer = new Timer(_ => { });
+        }
+        public Stage(Options o, string text)
+        {
+            this.o = o; this.text = text;
+            timer = new Timer(_ => Show(), null, 300, Timeout.Infinite);
+        }
+        public static readonly Stage None = new();
+
+        void Show()
+        {
+            lock (Gate)
+            {
+                if (disposed || o == null) return;
+                shown = true;
+                bool paint = Paint(true), open = paint && !o.Verbose;
+                Console.Error.Write((paint ? "\x1b[90m" : "") + "• " + text + "…" + (open ? "" : (paint ? "\x1b[0m" : "") + "\n"));
+            }
+        }
+
+        public void Dispose()
+        {
+            if (o == null) return;
+            lock (Gate)
+            {
+                if (disposed) return;
+                disposed = true;
+                timer.Dispose();
+                if (!shown) return;
+                string seconds = $" ({watch.Elapsed.TotalSeconds:0.0} s)";
+                bool paint = Paint(true);
+                if (paint && !o.Verbose) Console.Error.Write($"\x1b[1K\r\x1b[90m• {text}{seconds}\x1b[0m\n");
+                else if (o.Verbose) Console.Error.WriteLine($"  ✓ {text}{seconds}");
+            }
+        }
     }
 
     static void Field(string label, object? value)
@@ -94,6 +171,7 @@ static class PlainOutput
         {
             Line($"✓ {run} ready", 32);
             Field("Profile", options.Selection.Profile);
+            if ((string?)r["log"] is string readyLog) Field(LogLabel(readyLog), readyLog);
         }
         else if (error == null && options.Command == "stop" && !idle)
         {
@@ -114,7 +192,7 @@ static class PlainOutput
         }
         Field("Game exit", r["exitCode"]);
         if ((string?)r["log"] is string log)
-            Field(log.EndsWith("Player.log", StringComparison.Ordinal) ? "Player log" : "Harness log", log);
+            Field(LogLabel(log), log);
         if (r["expectedMods"] is JsonArray expected) Paths("Expected mods:", expected);
         if (r["actualMods"] is JsonArray actual) Paths("Loaded mods:", actual);
         if (r["runError"] is JsonObject fault)
@@ -124,6 +202,9 @@ static class PlainOutput
             Details(fault["details"]);
         }
     }
+
+    static string LogLabel(string log) =>
+        log.EndsWith("Player.log", StringComparison.Ordinal) ? "Player log" : "Harness log";
 
     static void Updates(JsonArray results)
     {

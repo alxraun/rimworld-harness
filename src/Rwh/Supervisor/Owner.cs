@@ -36,6 +36,7 @@ sealed class Owner(RunState s,Keys keys)
         Processes.Check();
         var state=new RunState {Run=(RunState.Load()?.Run??0)+1,Manifest=m,Args=args,Selection=options.Selection};
         state.GamePipe=OperatingSystem.IsWindows()?Windows.Pipe(state.Group):state.PipeDir+"/game/runtime";
+        state.Step="preparing mods and hooks";
         return state;
     }
 
@@ -162,6 +163,7 @@ sealed class Owner(RunState s,Keys keys)
         if(s.Errors.Count!=0)return;
         ct.ThrowIfCancellationRequested();
         var dest=Path.GetFullPath(Workspace.State+"/Runtime");
+        s.Step="synchronizing mods";s.Save();
         LocalSource.Remove(dest);
         using var zip=typeof(Owner).Assembly.GetManifestResourceStream("Runtime.zip")!;
         ZipFile.ExtractToDirectory(zip,dest);
@@ -183,6 +185,7 @@ sealed class Owner(RunState s,Keys keys)
                     game=Processes.Start(s,keys);
                     s.Launched=DateTime.UtcNow;
                     try {s.Game=Identity.Capture(game);}catch(InvalidOperationException) when(game.HasExited){}
+                    s.Step="starting game";
                     s.Save("starting");
                     s.Log($"Process {game.Id} started");
                 }
@@ -207,6 +210,7 @@ sealed class Owner(RunState s,Keys keys)
             if(s.Launched!=null && !s.Ready)
                 s.Fault("GAME_EXITED_BEFORE_READY","Game exited before confirming readiness");
             s.Reason??=s.Launched==null?"preparationFailed":s.StopAt!=null?"stopped":"exited";
+            s.Step="finalizing";
             s.Save("finalizing");
         }
         try
@@ -228,6 +232,8 @@ sealed class Owner(RunState s,Keys keys)
         var exit=game.WaitForExitAsync();
         var cancellation=Task.Delay(Timeout.Infinite,stop.Token);
         var limit=s.Manifest.Timeouts.Run;
+        // Published by the next Save: no extra fsync inside the readiness window.
+        s.Step="waiting for readiness";
         while(!game.HasExited && !s.Ready && s.State=="starting" && s.Errors.Count==0 && !stop.IsCancellationRequested)
         {
             if(limit>0 && DateTime.UtcNow-s.Launched>=TimeSpan.FromSeconds(limit) &&
@@ -262,7 +268,7 @@ sealed class Owner(RunState s,Keys keys)
         await Task.WhenAny(exit,cancellation);
         if(!game.HasExited)
         {
-            s.StopAt??=DateTime.UtcNow;s.Save("stopping");
+            s.StopAt??=DateTime.UtcNow;s.Step="stopping";s.Save("stopping");
             var deadline=s.StopAt.Value.AddSeconds(s.Manifest.Timeouts.Stop);
             try {await Client.GameCall(s,"shutdown",Math.Min(1000,(int)Math.Max(1,(deadline-DateTime.UtcNow).TotalMilliseconds)),default);}
             catch(Exception e){s.Log("Graceful shutdown: "+e.Message);}

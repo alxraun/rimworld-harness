@@ -2,7 +2,7 @@
 <m-commands>
   <purpose>Parse command lines and dispatch independent client requests.</purpose>
   <statements>
-    <options>Accept --help, --version, --json, -v or --verbose and --config FILE before or after the command before --. With --help and no command, one operand selects a reference topic (cli, configuration, cs-scripting) or a command; any other operand is INVALID_ARGUMENT. --version stands alone and reports the build. Help and --version perform no operation. No sandbox override or network switch.</options>
+    <options>Accept --help, --version, --json, -q or --quiet, -v or --verbose and --config FILE before or after the command before --. --quiet with --verbose is INVALID_ARGUMENT. With --help and no command, one operand selects a reference topic (cli, configuration, cs-scripting) or a command; any other operand is INVALID_ARGUMENT. --version stands alone and reports the build. Help and --version perform no operation. No sandbox override or network switch.</options>
     <init>init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE] [--steam-username NAME] prepares or refreshes game, Skill and declared remote dependencies.</init>
     <run>run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [--steam-username NAME] [-- ARG...] waits for readiness, never for game exit.</run>
     <arguments>Append literal arguments after -- to game.args preserving order without shell expansion. Visible by default. Reject combined -NoWindow and -Headless, -mod=, -NoFileLog and other reserved conflicts before acceptance. Preserve mod arguments.</arguments>
@@ -17,7 +17,7 @@
 * `Rwh.Cli.Parse` -> `Rwh.Cli.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
 * `Rwh.Cli.Parse` -> `--help` => `Rwh.Help.Text` | `--help <topic>` => `Rwh.Help.Topic`
 * `Rwh.Cli.Parse` -> `--version` => `Rwh.Build.Product` + `Rwh.Build.Commit` + `Rwh.Protocol.Wire.Version`
-* `Rwh.Cli.Parse` -> `--json` | `-v` | `--config` -> `Rwh.Cli.Options`
+* `Rwh.Cli.Parse` -> `--json` | `-q` | `-v` | `--config` -> `Rwh.Cli.Options`
 * `Rwh.Cli.Options.Args` -> `Rwh.Configuration.Manifest.Game.Args` + `Rwh.Cli.Options.Args`]]>
   </codemap>
 </m-commands>

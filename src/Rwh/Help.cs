@@ -44,7 +44,7 @@ static class Help
     const string Root = """
     RimWorldHarness {version} — prepare mod projects, run C# against a live RimWorld and inspect the evidence.
 
-    Usage: rwh COMMAND [--json] [-v|--verbose] [--config FILE] [-- ARG...]
+    Usage: rwh COMMAND [--json] [-q|--quiet] [-v|--verbose] [--config FILE] [-- ARG...]
     Common flags go before or after COMMAND. Paths in arguments resolve from the
     invocation directory; the nearest rwh.yaml upwards defines the project.
 
@@ -57,8 +57,9 @@ static class Help
       rwh reset         recreate AppData and the working Mods directory
       rwh clean         remove .rwh/ and the project Skill
 
-    --json prints one UTF-8 object on stdout, including failures. -v sends progress
-    to stderr. --config FILE replaces the whole manifest without moving the root.
+    --json prints one UTF-8 object on stdout, including failures. Plain mode shows
+    key stages on stderr; -q hides them, -v adds per-item detail there. exec is
+    quiet by default. --config FILE replaces the whole manifest without moving the root.
     --help works globally and per command; help never touches the project.
     --version prints the SemVer of this build; --json adds commit and interface.
 

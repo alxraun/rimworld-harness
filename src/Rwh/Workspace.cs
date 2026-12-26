@@ -235,22 +235,29 @@ static class Workspace
         ModManager.Validate(m,null,o.SteamPath);
         CheckPath(Install+"/Mods");CheckPath(Data+"/Temp");CheckPath(".agents/skills/rwh/references");
         List<string> changed=[];
+        string version;
         try
         {
-            if(src.Path!=null) Copy(src.Path,Stage,true,o.Progress,ct);
-            else await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
-            var version=Verify(Stage,m.Game.Version);
+            using(o.Step(src.Path!=null?"Copying game from "+src.Path:"Downloading game with SteamCMD"))
+            {
+                if(src.Path!=null) Copy(src.Path,Stage,true,o.Progress,ct);
+                else await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
+                version=Verify(Stage,m.Game.Version);
+            }
             bool had=Directory.Exists(Install);
             if(!had||!File.Exists(Install+"/Version.txt")||File.ReadAllText(Install+"/Version.txt")!=File.ReadAllText(Stage+"/Version.txt")||Read<Source>(Choice)!=src)
                 changed.Add("game");
-            await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
+            using(o.Step("Preparing dependencies"))
+                await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
             Remove(Stage+"/Mods");
             Directory.CreateDirectory(Data+"/Temp");
             SeedPrefs();
             if(create){ File.WriteAllText("rwh.yaml",yaml);changed.Add("rwh.yaml"); }
             var warnings=new List<string>();
             GitIgnore(changed,warnings);
-            if(Help.Install(o.Progress)) changed.Add("skill");
+            bool skill;
+            using(o.Step("Installing Skill")) skill=Help.Install(o.Progress);
+            if(skill) changed.Add("skill");
             var swap=new Swap(had,src,false);
             Write(Journal,swap);
             if(had) Directory.Move(Install,Old);

@@ -201,7 +201,7 @@ public static partial class ModManager
     }
 
     public static async Task<object[]> Update(Manifest m, string[] ids, bool check, string? steamcmd, string? username,
-        Action<string> log, CancellationToken ct)
+        Action<string> log, Action<string> step, CancellationToken ct)
     {
         var cache = ReadCache();
         var known = m.Mods.Keys.ToDictionary(k => k, IdComparer);
@@ -225,6 +225,7 @@ public static partial class ModManager
                 string current = record.Version;
                 if (spec.Workshop != null && !check)
                 {
+                    step($"downloading {packageId}…");
                     try { await InstallWorkshop(cache, packageId, spec, steamcmd, username, log, ct); }
                     finally { Remove(Stage); }
                     results.Add(new { packageId, status = "updated", current = cache.Packages[packageId].Version });

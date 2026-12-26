@@ -3,7 +3,7 @@
 ```text
 rwh --help
 rwh --version [--json]
-rwh <command> [--help] [--json] [-v | --verbose] [--config FILE] ...
+rwh <command> [--help] [--json] [-q | --quiet] [-v | --verbose] [--config FILE] ...
 rwh init [--game-path DIR | --source steamcmd] [--steamcmd-path FILE] [--steam-username NAME]
 rwh run [--profile NAME] [--with ID]... [--without ID]... [--steamcmd-path FILE] [--steam-username NAME] [-- ARG...]
 rwh stop
@@ -20,7 +20,10 @@ CLI paths       relative to invocation cwd
 common flags    before or after command
 --config FILE   replace entire manifest, keep project root
 --json          one UTF-8 object on stdout, including failures
--v, --verbose   progress on stderr
+-q, --quiet     hide the key stages plain mode prints on stderr
+-v, --verbose   per-item progress on stderr; never together with --quiet
+stages          plain mode only: one stderr line per key stage (init copy, Run
+                phases, stop, downloads); exec prints none without -v
 --help          offline, global or per command
 --version       SemVer of this build, alone with no command; --json adds commit and interface
 ```

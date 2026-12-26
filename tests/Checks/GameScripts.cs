@@ -29,6 +29,11 @@ public static partial class Scenarios
         Cli.Equal("e", (string?)err["stderr"], "stderr without newline is exact");
         var plain = await Cli.Plain("exec", "Console.WriteLine(\"plain\"); Console.Error.Write(\"err\");");
         Cli.Check(plain.Code == 0 && plain.Stdout == "plain" + Stand.Nl && plain.Stderr == "err", "plain mode streams once without JSON", "plain\\n / err", plain);
+        var verbose = await Cli.Plain("-v", "exec", "Console.WriteLine(\"plain\"); Console.Error.Write(\"err\");");
+        // The compiling stage appears only after its 300 ms delay; acceptance detail is unconditional with -v.
+        Cli.Check(verbose.Code == 0 && verbose.Stdout == "plain" + Stand.Nl && verbose.Stderr.Contains("accepted, remainingMs", StringComparison.Ordinal) && verbose.Stderr.EndsWith("err", StringComparison.Ordinal) &&
+                verbose.Stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries).All(l => l.StartsWith("• compiling", StringComparison.Ordinal) || l.StartsWith("exec in ", StringComparison.Ordinal) || l.StartsWith("accepted", StringComparison.Ordinal) || l == "err"),
+            "exec is silent without -v; with -v only verbose detail precedes the script's stderr", "exec in …, accepted …, then err", verbose);
         var unicode = await Cli.Call("exec", "var s = \"Νέα\\nαποικία\";\nConsole.Write(s);");
         Cli.Equal("Νέα\nαποικία", (string?)unicode["stdout"], "multiline argument with Unicode and embedded newline");
         var stdin = await Cli.CallStdin("Console.WriteLine(\"from stdin\");\n", "exec");

@@ -104,6 +104,17 @@ public static partial class Scenarios
         Cli.Check(File.Exists(Stand.At(".rwh/state/run.lock")), "run.lock file persists unlocked");
         var again = await Cli.Call("stop");
         Cli.Equal("\"alreadyIdle\"", again["reason"]?.ToJsonString(), "stop on a free stand reports alreadyIdle");
+
+        // Plain mode names the observed stages on stderr and the log on stdout; --quiet keeps only the result.
+        var plainRun = await Cli.Plain("run", "--", "delay=0");
+        string[] stages = plainRun.Stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Cli.Check(plainRun.Code == 0 && plainRun.Stdout.Contains("✓ Run #2 ready", StringComparison.Ordinal) && plainRun.Stdout.Contains("Player log", StringComparison.Ordinal) && plainRun.Stdout.Contains(".rwh/runs/0002/logs/Player.log", StringComparison.Ordinal),
+            "plain run prints readiness with the Player log path", "✓ Run #2 ready + Player log", plainRun);
+        Cli.Check(stages.Length > 0 && stages.All(l => l.StartsWith("• Run #2 ", StringComparison.Ordinal)) && stages.Any(l => l.Contains("starting game", StringComparison.Ordinal) || l.Contains("waiting for readiness", StringComparison.Ordinal)),
+            "plain run prints one stderr line per observed stage and nothing else", "only '• Run #2 …' lines incl. starting/ready wait", plainRun.Stderr);
+        var quietStop = await Cli.Plain("-q", "stop");
+        Cli.Check(quietStop.Code == 0 && quietStop.Stdout.Contains("✓ Run #2 stopped", StringComparison.Ordinal) && quietStop.Stderr.Length == 0,
+            "plain --quiet stop prints only the result", "empty stderr", quietStop);
     }
 
     // ------------------------------------------------------------------ readiness timeout
