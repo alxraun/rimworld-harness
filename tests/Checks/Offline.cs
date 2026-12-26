@@ -1,4 +1,5 @@
 // parents: @.frostline/graph/p-rwh.xml, @.frostline/graph/s-cli.xml, @.frostline/graph/m-commands.xml, @.frostline/graph/m-output.xml, @.frostline/graph/m-configuration.xml, @.frostline/graph/m-project.xml, @.frostline/graph/m-help.xml, @.frostline/graph/m-run-state.xml
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -325,7 +326,10 @@ public static partial class Scenarios
 // verifies: s-workspace.storage, m-project.creation
     public static async Task InitGitIgnore()
     {
-        if (GitOut(Cli.Project, "git", "--version").Code != 0) { Cli.Skip("git is not available in PATH"); return; }
+        bool git;
+        try { git = GitOut(Cli.Project, "git", "--version").Code == 0; }
+        catch (Exception e) when (e is FileNotFoundException or Win32Exception) { git = false; }
+        if (!git) { Cli.Skip("git is not available in PATH"); return; }
 
         void Reset()
         {

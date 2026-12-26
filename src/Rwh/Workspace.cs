@@ -183,28 +183,33 @@ static class Workspace
     static void Copy(string src,string dest,bool root,Action<string> log,CancellationToken ct)
     {
         Directory.CreateDirectory(dest);
-        foreach(string item in Directory.EnumerateFileSystemEntries(src))
+        // Enumerate with attributes resolved once per entry: per-file FileInfo, LinkTarget and
+        // GetAttributes probes cost minutes on the 70k-file game tree, most of all on Windows.
+        var entries=new DirectoryInfo(src).EnumerateFileSystemInfos().ToArray();
+        foreach(var item in entries)
         {
             ct.ThrowIfCancellationRequested();
-            string name=Path.GetFileName(item);
+            string name=item.Name;
             if(root && name.Equals("Mods",StringComparison.OrdinalIgnoreCase)) continue;
-            if(Path.GetFullPath(item)==Path.GetFullPath(".rwh")) throw new Failure("SOURCE_UNAVAILABLE","Recursive game copy");
+            if(Path.GetFullPath(item.FullName)==Path.GetFullPath(".rwh")) throw new Failure("SOURCE_UNAVAILABLE","Recursive game copy");
             string target=Path.Combine(dest,name);
-            if(Directory.Exists(item))
+            if(item is DirectoryInfo)
             {
-                if(IsLink(item)) throw new Failure("SOURCE_UNAVAILABLE","Linked directory "+item);
-                Copy(item,target,false,log,ct);
+                if(item.LinkTarget!=null || item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new Failure("SOURCE_UNAVAILABLE","Linked directory "+item);
+                Copy(item.FullName,target,false,log,ct);
                 continue;
             }
-            if(IsLink(item) && new FileInfo(item).ResolveLinkTarget(true)?.Exists!=true)
+            if(item.Attributes.HasFlag(FileAttributes.ReparsePoint) && item.ResolveLinkTarget(true)?.Exists!=true)
             {
-                log($"Skipping dangling link {item}");continue;
+                log($"Skipping dangling link {item.Name}");continue;
             }
             log(target);
-            using(var input=File.OpenRead(item))
-            using(var output=File.Create(target)) input.CopyTo(output);
-            if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(target,File.GetUnixFileMode(item));
-            File.SetLastWriteTimeUtc(target,File.GetLastWriteTimeUtc(item));
+            using(var input=File.OpenRead(item.FullName))
+            using(var output=File.Create(target))
+                input.CopyTo(output,1<<20);
+            if(!OperatingSystem.IsWindows()) File.SetUnixFileMode(target,File.GetUnixFileMode(item.FullName));
+            File.SetLastWriteTimeUtc(target,item.LastWriteTimeUtc);
         }
     }
 
