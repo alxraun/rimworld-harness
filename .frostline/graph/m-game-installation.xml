@@ -16,7 +16,9 @@
 * `Rwh.Workspace.Init` -> `Workspace.Choose` -> `GameInstallation.Copy` -> `SafeFile.Source`
 * `Workspace.Init` -> `Rwh.Mods.ModManager.InstallGame`
 * `Rwh.Mods.ModManager.InstallGame` -> `Rwh.Mods.SteamCmd.Run`
-* `Rwh.GameInstallation.Verify` -> `GameInstallation.Executable` + `Version.txt` -> `GAME_VERSION_MISMATCH` | `GAME_NOT_FOUND`
+* `Rwh.GameInstallation.Content` -> `.rwh/game/RimWorld/` | `RimWorld.app`
+* `Rwh.GameInstallation.Verify` -> `GameInstallation.Content` + `GameInstallation.Executable` + `Version.txt` -> `GAME_VERSION_MISMATCH` | `GAME_NOT_FOUND`
+* `Rwh.GameInstallation.Copy` -> `GameInstallation.Content` -> `Mods` => skipped
 * `Workspace.Init` -> `AtomicFile.Write` -> `Directory.Move` -> `Workspace.Recover`]]>
   </codemap>
 </m-game-installation>

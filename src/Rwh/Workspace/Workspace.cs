@@ -66,10 +66,10 @@ static class Workspace
             }
             else if(Directory.Exists(Old))
             {
-                if(!Directory.Exists(Old+"/Mods"))
+                if(!Directory.Exists(Content(Old)+"/Mods"))
                 {
-                    var from=(Directory.Exists(Stage)?Stage:Install)+"/Mods";
-                    if(Directory.Exists(from)) Directory.Move(from,Old+"/Mods");
+                    var from=Content(Directory.Exists(Stage)?Stage:Install)+"/Mods";
+                    if(Directory.Exists(from)) Directory.Move(from,Content(Old)+"/Mods");
                 }
                 Remove(Install);
                 Directory.Move(Old,Install);
@@ -114,7 +114,7 @@ static class Workspace
                 throw new Failure("SOURCE_UNAVAILABLE","Game source overlaps the stand: "+src.Path);
         }
         ModManager.Validate(m,null,o.SteamPath);
-        CheckPath(Install+"/Mods");CheckPath(Data+"/Temp");CheckPath(".agents/skills/rwh/references");
+        CheckPath(Content(Install)+"/Mods");CheckPath(Data+"/Temp");CheckPath(".agents/skills/rwh/references");
         List<string> changed=[];
         string version;
         try
@@ -130,7 +130,7 @@ static class Workspace
                 changed.Add("game");
             using(o.Step("Preparing dependencies"))
                 await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
-            Remove(Stage+"/Mods");
+            Remove(Content(Stage)+"/Mods");
             Directory.CreateDirectory(Data+"/Temp");
             SeedPrefs();
             if(create){ File.WriteAllText("rwh.yaml",yaml);changed.Add("rwh.yaml"); }
@@ -142,11 +142,11 @@ static class Workspace
             var swap=new Swap(had,src,false);
             Write(Journal,swap);
             if(had) Directory.Move(Install,Old);
-            if(Directory.Exists(Old+"/Mods")) Directory.Move(Old+"/Mods",Stage+"/Mods");
-            else Directory.CreateDirectory(Stage+"/Mods");
+            if(Directory.Exists(Content(Old)+"/Mods")) Directory.Move(Content(Old)+"/Mods",Content(Stage)+"/Mods");
+            else Directory.CreateDirectory(Content(Stage)+"/Mods");
             Directory.Move(Stage,Install);
             Write(Journal,swap with {Committed=true});
-            var result=new Dictionary<string,object>{{"source",src.Kind},{"version",version},{"game",Install+"/"},{"mods",Install+"/Mods/"},{"dependencies",".rwh/mods/"},{"skill",".agents/skills/rwh/SKILL.md"},{"changed",changed}};
+            var result=new Dictionary<string,object>{{"source",src.Kind},{"version",version},{"game",Install+"/"},{"mods",Content(Install)+"/Mods/"},{"dependencies",".rwh/mods/"},{"skill",".agents/skills/rwh/SKILL.md"},{"changed",changed}};
             if(warnings.Count>0) result["warnings"]=warnings;
             return result;
         }
@@ -182,9 +182,9 @@ static class Workspace
 
     static bool SameVersionFile()
     {
-        const string previous=Install+"/Version.txt";
+        string previous=Content(Install)+"/Version.txt";
         if (!File.Exists(previous) || HasLink(previous)) return false;
-        try { return SafeFile.ReadText(previous)==SafeFile.ReadText(Stage+"/Version.txt"); }
+        try { return SafeFile.ReadText(previous)==SafeFile.ReadText(Content(Stage)+"/Version.txt"); }
         catch (Failure) { return false; } // init restores a damaged copy
     }
 

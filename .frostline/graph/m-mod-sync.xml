@@ -1,6 +1,6 @@
 <!-- parents: @.frostline/graph/s-mod-manager.xml -->
 <m-mod-sync>
-  <purpose>Prepare the working directory .rwh/game/RimWorld/Mods/ and activate the expected sequence of mods and DLC.</purpose>
+  <purpose>Prepare the working Mods directory of the game content (.rwh/game/RimWorld/Mods/, inside RimWorld.app on macOS) and activate the expected sequence of mods and DLC.</purpose>
   <statements>
     <direct>Before the first write, save an incomplete-work marker. Without a shared backup of Mods, remove dropped managed mods, replace changed remote mods and Runtime, copy local changes and delete vanished files.</direct>
     <identity>Compare identifiers of prepared mods and the last successful synchronization. For RwhRuntime/, compare the bundled kit version and verify that mandatory files exist.</identity>
@@ -10,9 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModSync.Sync` -> `Rwh.Manifest` + `Rwh.Selection` + `Runtime` -> `.rwh/game/RimWorld/Mods/` -> `ExpectedMods`
+* `Rwh.Mods.ModSync.Sync` -> `Rwh.Manifest` + `Rwh.Selection` + `Runtime` -> `ModResolver.Working` -> `ExpectedMods`
+* `Rwh.Mods.ModResolver.Game` -> `Rwh.GameInstallation.Content` -> `.rwh/game/RimWorld/` | `RimWorld.app` -> `ModResolver.Working` + `Version.txt` + `Data`
 * `Rwh.Mods.ModSync.Sync` -> `.rwh/state/mods.json` => `Rwh.Mods.ModStorage.Entry.Matches`
 * `Rwh.Mods.ModSync.Sync` -> `Rwh.Mods.ModSync.WriteConfig` -> `.rwh/game/AppData/Config/`
-* `Rwh.Mods.ModStorage.Reset` -> `Rwh.SafePath.Remove` -> `.rwh/game/RimWorld/Mods/`]]>
+* `Rwh.Mods.ModStorage.Reset` -> `Rwh.SafePath.Remove` -> `Rwh.Mods.ModResolver.Working`]]>
   </codemap>
 </m-mod-sync>

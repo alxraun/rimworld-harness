@@ -115,7 +115,7 @@ static class Cli
     static object Maintain(Options o)
     {
         bool clean=o.Command=="clean";
-        string[] targets=clean?[".rwh/",".agents/skills/rwh/"]:[Workspace.Data+"/",Workspace.Install+"/Mods/"];
+        string[] targets=clean?[".rwh/",".agents/skills/rwh/"]:[Workspace.Data+"/",GameInstallation.Content(Workspace.Install)+"/Mods/"];
         return StandLock.Gate<object>(()=>{
             using var file=Directory.Exists(Workspace.State)?StandLock.TryLock()??throw StandLock.Busy():null;
             if(RunStore.Load()?.Busy==true)throw StandLock.Busy();

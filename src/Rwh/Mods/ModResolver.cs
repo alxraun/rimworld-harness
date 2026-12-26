@@ -7,8 +7,9 @@ namespace Rwh.Mods;
 
 internal static class ModResolver
 {
-    internal const string Game = ".rwh/game/RimWorld";
-    internal const string Working = Game + "/Mods";
+    // Content root of the installation: Data, Mods and Version.txt live under it (the .app bundle on macOS).
+    internal static string Game => GameInstallation.Content(Workspace.Install);
+    internal static string Working => Game + "/Mods";
     internal const string Core = "ludeon.rimworld";
     internal const string Runtime = "rwh.runtime";
     internal const string RuntimeFolder = "RwhRuntime";
@@ -39,7 +40,7 @@ internal static class ModResolver
 
     static Dictionary<string, XElement> OfficialMods()
     {
-        const string data = Game + "/Data";
+        string data = Game + "/Data";
         CheckPath(data);
         var official = new Dictionary<string, XElement>(IdComparer);
         foreach (string dir in Directory.EnumerateDirectories(data))
