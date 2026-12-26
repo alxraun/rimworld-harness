@@ -597,7 +597,7 @@ public static partial class Scenarios
         await Cli.InitStand();
         Stand.Manifest(Stand.Yaml());
         if (OperatingSystem.IsWindows()) { Cli.Skip("sandbox mechanism refusal is not simulated on Windows (AppContainer profile cannot be hidden without admin)"); return; }
-        if (OperatingSystem.IsMacOS()) { Cli.Skip("sandbox mechanism refusal is simulated via setsid PATH on Linux only; the macOS Seatbelt preflight failure is covered by SANDBOX_UNAVAILABLE blocking"); return; }
+        if (OperatingSystem.IsMacOS()) { Cli.Skip("sandbox mechanism refusal is simulated by hiding setsid on PATH (a Linux-only launcher); the macOS mechanism is sandbox-exec at an absolute path and cannot be hidden this way"); return; }
         string? savedPath = Environment.GetEnvironmentVariable("PATH");
         string privateBin = Stand.ScenarioAt("bin");
         Directory.CreateDirectory(privateBin);
