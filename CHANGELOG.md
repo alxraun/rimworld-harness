@@ -5,7 +5,7 @@ Notable changes to RimWorldHarness. The format follows
 [Semantic Versioning](https://semver.org/). `scripts/release.py` publishes the
 section of the released version as the GitHub release notes.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-26
 
 ### Added
 
@@ -45,6 +45,10 @@ section of the released version as the GitHub release notes.
 
 ### Fixed
 
+- macOS: `init` and `run` find the game inside `RimWorld.app` (content sits at
+  the bundle root), the Seatbelt profile covers the game's needs and
+  `Player.log` is read from the 1.7 `Logs` folder. Sandboxed game runs remain
+  unverified on hardware.
 - SteamCMD on Windows: a fresh copy updates itself on its first run; the import
   now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`. A
   session directory left by an interrupted run is cleaned up on the next import.
