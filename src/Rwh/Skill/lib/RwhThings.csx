@@ -1,12 +1,7 @@
-// parents: @.frostline/graph/m-rwh-lib.xml
-// RwhThings: spawn, remove, find, get, inspect on the current map. Load: #load ".agents/skills/rwh/lib/RwhThings.csx"
-
-/// <summary>Things on the current map. Spawn never moves: to relocate, Remove and Spawn again.</summary>
 static class RwhThings
 {
     static Map Map => Current.Game.CurrentMap;
 
-    /// <summary>Compile-safe form for known defs: Things.Spawn(ThingDefOf.Steel, cell, 75).</summary>
     public static Thing Spawn(ThingDef def, IntVec3 cell, int count = 1, ThingDef stuff = null, Rot4? rotation = null)
     {
         ArgumentNullException.ThrowIfNull(def);
@@ -16,7 +11,6 @@ static class RwhThings
         return GenSpawn.Spawn(thing, cell, Map, rotation ?? Rot4.North);
     }
 
-    /// <summary>Def lookup by name with close matches on a miss. Pawn defs are rejected: use RwhPawns.Spawn.</summary>
     public static Thing Spawn(string defName, IntVec3 cell, int count = 1, string stuff = null, Rot4? rotation = null)
     {
         var def = Resolve(defName);
@@ -36,7 +30,6 @@ static class RwhThings
         return def;
     }
 
-    // Levenshtein edit distance, case-insensitive: drives the close-match suggestions.
     static int Distance(string a, string b)
     {
         a = a.ToLowerInvariant(); b = b.ToLowerInvariant();
@@ -55,14 +48,11 @@ static class RwhThings
         return row[b.Length];
     }
 
-    /// <summary>Despawn and destroy.</summary>
     public static void Remove(Thing thing) => thing.Destroy();
 
-    /// <summary>Spawned things on the current map. Null filters are ignored. Find("Steel", cell: c) re-identifies a stack across exec.</summary>
     public static IEnumerable<Thing> Find(string defName = null, IntVec3? cell = null, ThingDef def = null) =>
         Map.listerThings.AllThings.Where(t => (def == null || t.def == def) && (defName == null || t.def.defName == defName) && (cell == null || t.Position == cell));
 
-    /// <summary>By thingIDNumber. Also looks inside pawn inventories, carry slots and building containers, so a hauled stack is still found.</summary>
     public static Thing Get(int thingId)
     {
         var hit = Map.listerThings.AllThings.FirstOrDefault(t => t.thingIDNumber == thingId);
@@ -71,7 +61,6 @@ static class RwhThings
         throw new ArgumentException($"No thing #{thingId} on the current map or in a container.");
     }
 
-    /// <summary>Everything not on the map grid: in pawn inventories, carry slots and building containers.</summary>
     public static IEnumerable<Thing> Held()
     {
         foreach (var pawn in Map.mapPawns.AllPawnsSpawned)
@@ -87,13 +76,11 @@ static class RwhThings
         }
     }
 
-    /// <summary>id, def, stuff, count, position, rotation, spawned, holder, forbidden, reserved by.</summary>
     public static string Info(Thing thing)
     {
         string holder = "-";
         if (!thing.Spawned)
         {
-            // Walk up through trackers (carry, inventory) to the pawn or building that holds the thing.
             IThingHolder h = thing.ParentHolder;
             while (h != null && h is not Thing) h = h.ParentHolder;
             holder = h is Thing t ? t.LabelShort + " #" + t.thingIDNumber : thing.ParentHolder?.ToString() ?? "-";

@@ -1,18 +1,12 @@
-// parents: @.frostline/graph/m-rwh-lib.xml
-// RwhSnapshot: what changed on the map between two moments. Load: #load ".agents/skills/rwh/lib/RwhSnapshot.csx"
-
-/// <summary>Take before, act, Diff after. Typed results; the agent filters in LINQ.</summary>
 static class RwhSnapshot
 {
     public enum ChangeKind { Added, Removed, Moved, Count, Holder, Forbidden, Job, Downed }
 
-    /// <summary>From and To hold the field that changed. IsPawn separates the ambient noise of pawn movement from the rest.</summary>
     public record Change(int Id, string Def, ChangeKind Kind, string From, string To, bool IsPawn)
     {
         public override string ToString() => $"{(IsPawn ? "pawn " : "")}{Def} #{Id} {Kind}: {From} -> {To}";
     }
 
-    /// <summary>Opaque: only pass it to Diff. Valid for this exec.</summary>
     public sealed class Token
     {
         internal Dictionary<int, Entry> Entries = new();
@@ -46,10 +40,8 @@ static class RwhSnapshot
         return state;
     }
 
-    /// <summary>Spawned things, things held by pawns and buildings, and pawns of the current map.</summary>
     public static Token Take() => new() { Entries = Read() };
 
-    /// <summary>Only what changed, start against end, one Change per thing or pawn. Empty list: nothing changed.</summary>
     public static IReadOnlyList<Change> Diff(Token before)
     {
         var after = Read(); var changes = new List<Change>();
@@ -57,8 +49,6 @@ static class RwhSnapshot
         {
             if (!after.TryGetValue(id, out var now)) { changes.Add(new Change(id, was.Def, ChangeKind.Removed, was.Pos, null, was.IsPawn)); continue; }
             ChangeKind? kind = null; string from = null, to = null;
-            // One Change per entry, by priority: Holder before Moved (a hauled stack leaves the grid the moment it changes hands),
-            // the decisive fields before the ambient ones (pawn movement and job switches).
             if (was.Holder != now.Holder) { kind = ChangeKind.Holder; from = was.Holder == 0 ? "map" : "#" + was.Holder; to = now.Holder == 0 ? "map" : "#" + now.Holder; }
             else if (was.Count != now.Count) { kind = ChangeKind.Count; from = was.Count.ToString(); to = now.Count.ToString(); }
             else if (was.Forbidden != now.Forbidden) { kind = ChangeKind.Forbidden; from = was.Forbidden.ToString(); to = now.Forbidden.ToString(); }
