@@ -9,11 +9,16 @@ section of the released version as the GitHub release notes.
 
 ### Added
 
-- SteamCMD import from `RWH_STEAM_CONFIG_FILE` (path to `config.vdf`) on every platform.
+- SteamCMD: import a saved session from `RWH_STEAM_CONFIG_FILE` (a `config.vdf`)
+  on every platform.
+- `--steam-username NAME` / `RWH_STEAM_USERNAME`: the account whose saved
+  SteamCMD session to use for the game download; available on `init`, `run` and
+  `update-mods`.
+- Skill `Lib`: helper `.csx` modules for common scripting needs (snapshots,
+  waiting, pawns and things), loaded with an explicit `#load`.
+- Progress stage lines on stderr for `run`, `status` and `stop`, hidden with
+  `--quiet`; `exec` stays silent without `-v`.
 - `install.ps1 -NoPathUpdate`: install without changing the user PATH.
-- `--steam-username NAME` and `RWH_STEAM_USERNAME`: the Steam account name whose
-  saved SteamCMD session to use for the game download. Available on `init`, `run`
-  and `update-mods`.
 
 ### Changed
 
@@ -21,25 +26,34 @@ section of the released version as the GitHub release notes.
  `Rwh.Protocol`, `RwhRuntime` and `RwhRuntime.Scripting`; the Windows install
   directory is `%LOCALAPPDATA%\Programs\Rwh`. Prose keeps `RWH`, the command is
   `rwh`, environment variables stay `RWH_*`.
-- `RWH_STEAM_CONFIG_BASE64` is refused on Windows with `INVALID_CONFIG`: a Windows
-  environment value cannot carry a real `config.vdf`. Setting both variables is
-  `INVALID_CONFIG` everywhere.
-- Workshop items download anonymously unless `--steam-username` or an imported
-  `config.vdf` is given; the game download requires one of them. RWH no longer reads
-  Steam or SteamCMD configuration files on its own. `STEAM_AUTH_REQUIRED` names the
-  reason (no saved session, Steam Guard, no subscription) and the ways to sign in;
-  an account name together with an imported config is `INVALID_CONFIG`.
+- Steam authorization is now explicit: Workshop downloads are anonymous by
+  default, the game download needs `--steam-username` or an imported
+  `config.vdf`, and RWH never reads Steam configuration on its own.
+  `STEAM_AUTH_REQUIRED` explains what is missing. Combining an account name with
+  an imported config, or using `RWH_STEAM_CONFIG_BASE64` on Windows, is
+  `INVALID_CONFIG`.
+- A flat game directory on macOS is accepted when no `.app` bundle is present.
+- Workspace and mod sync copy files faster.
+- Development is simpler: `dotnet build` is enough before running the checks;
+  E2E fixture dependencies are prepared on demand and runtime packaging lives in
+  MSBuild.
 
 ### Fixed
 
-- A temporary SteamCMD session directory (holding the imported `config.vdf`) left
-  behind by an interrupted run is removed on the next import; directories of
-  running imports are kept.
-- SteamCMD import on Windows: a fresh copy updates itself and exits 7 on its first
-  run; RWH now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`.
-- The supervisor and a `stop` request could write `run.json` at once and share one
-  temporary file; one writer failed and the supervisor exited. Each write now uses
-  its own temporary file before the atomic replace.
+- SteamCMD on Windows: a fresh copy updates itself on its first run; the import
+  now repeats the initialization instead of reporting `SOURCE_UNAVAILABLE`. A
+  session directory left by an interrupted run is cleaned up on the next import.
+- `init` no longer touches `.gitignore` outside a git repository or without
+  `git` on PATH, warns about a tracked `.rwh/`, and no longer breaks consent
+  checking when `git` is missing.
+- The packaged Skill library failed to load on Windows; `INTERNAL_ERROR` now
+  prints the full trace.
+- Concurrent writes of `run.json` by the supervisor and a `stop` request could
+  crash the supervisor; each write now stages its own temporary file.
+- E2E checks were hardened across platforms: sandbox refusals block the affected
+  scenarios instead of failing them, the quick-run readiness margin tolerates load,
+  and known benign vanilla headless log noise no longer fails an otherwise green
+  run.
 
 ## [0.1.0] - 2026-12-22
 

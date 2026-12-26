@@ -7,8 +7,8 @@ RimWorldHarness (RWH) helps coding agents develop and test RimWorld mods with is
 | Platform | Status | Needs |
 |---|---|---|
 | Linux x86-64 (glibc) | supported | [Bubblewrap](https://github.com/containers/bubblewrap) with user namespaces for `rwh run` |
-| macOS x86-64, arm64 | experimental | Seatbelt; the binary is unsigned |
-| Windows x64 | experimental | AppContainer sandbox |
+| Windows x64 | experimental | AppContainer sandbox; the full suite passed headless in a VM, window and input are untested |
+| macOS x86-64, arm64 | experimental | Seatbelt; the binary is unsigned; the offline CLI is verified in a VM, sandboxed game runs are unverified |
 
 You need a licensed installation of RimWorld 1.7 or later. The CLI is self-contained. Building your mod may require additional tools.
 
