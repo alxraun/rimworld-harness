@@ -4,7 +4,7 @@
   <statements>
     <actions>Only init, run, status, stop, exec, update-mods, reset and clean are public. Validate operation-specific inputs and dependencies before changes, collecting detectable errors together.</actions>
     <paths>Resolve CLI paths from invocation directory, manifest paths from project root.</paths>
-    <feedback>Print static command summaries with stable paths, warnings and actionable errors. Color each stream only on a terminal unless NO_COLOR is set or TERM is dumb. Plain mode names each key stage once on stderr after a short delay, from the published Run step or the command itself; exec is silent by default and --quiet hides stages. Add per-item progress on stderr for --verbose or -v, never together with --quiet. Provide equivalent facts with --json, whose stderr stays empty without --verbose.</feedback>
+    <feedback>Print static command summaries with stable paths, warnings and actionable errors. Color each stream only on a terminal unless NO_COLOR is set or TERM is dumb. Plain mode names each key stage once on stderr after a short delay, from the published Run step or the command itself; exec is silent by default and --quiet hides stages. Add per-item progress on stderr for --verbose or -v, never together with --quiet. Provide equivalent facts with --json, whose stderr stays empty without --verbose. The approved message style and examples live in @.frostline/docs/cli-messages.md; the examples illustrate the style, not the current wording.</feedback>
   </statements>
   <codemap>
   <![CDATA[
