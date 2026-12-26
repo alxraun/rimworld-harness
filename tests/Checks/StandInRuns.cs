@@ -799,8 +799,17 @@ public static partial class Scenarios
         if (OperatingSystem.IsWindows()) { Cli.Skip("Ctrl+C checks need a console control event and run on Linux only"); return; }
         using var process = Cli.Interruptible(Stand.Project, "--json", "run", "--", "delay=3000");
         var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-        // Interrupt only an accepted Run: run.json exists from admission on.
-        await Stand.WaitUntil("run.json exists (Run accepted)", () => Stand.Run() != null, 15000, 20);
+        // Interrupt only an accepted Run: run.json exists from admission on. A refusal to run
+        // at all (no sandbox mechanism) blocks the scenario instead of timing out.
+        await Stand.WaitUntil("run.json exists (Run accepted)", () =>
+        {
+            if (process.HasExited && stdout.IsCompleted)
+            {
+                string text = stdout.Result;
+                if (Cli.SandboxUnavailable(new CallResult(process.ExitCode, text, "", null, "run", Stand.Project)) is { } message) throw new BlockedException(message);
+            }
+            return Stand.Run() != null;
+        }, 15000, 20);
         bool exited = false;
         // A heavily loaded host may delay the CLI's signal handler; repeat the signal while it waits.
         for (int attempt = 0; attempt < 20 && !exited; attempt++) { Cli.Signal(process.Id, "INT"); exited = process.WaitForExit(500); }
