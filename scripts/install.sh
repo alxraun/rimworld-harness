@@ -26,7 +26,7 @@ usage: sh install.sh [--version VERSION] [--install-dir DIR] [--repo OWNER/NAME]
   --version VERSION   release tag to install (v0.1.0 or 0.1.0); default: latest stable
   --install-dir DIR   target directory, default \$HOME/.local/bin
   --repo OWNER/NAME   GitHub repository, default \$RWH_REPO or alxraun/rimworld-harness
-  --uninstall         remove the rwh binary and the install directory if empty
+  --uninstall         remove the rwh binary
   --help              this text
 
 Re-running the installer updates RWH; an older --version downgrades.
@@ -53,14 +53,12 @@ while [ $# -gt 0 ]; do
 done
 
 # ---------------------------------------------------------------- uninstall
-# Removes only what the installer created: the binary and, when the directory
-# becomes empty, the directory itself. Projects (.rwh/) and Steam sessions stay.
+# The install directory may be shared with other tools. Keep it even when empty.
 if [ "${UNINSTALL:-false}" = true ]; then
     [ -z "$VERSION" ] || bad "--uninstall takes no --version"
     case "$INSTALL_DIR" in /*) ;; *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;; esac
     if [ -e "$INSTALL_DIR/rwh" ] || [ -e "$INSTALL_DIR/rwh.exe.old" ]; then
         rm -f "$INSTALL_DIR/rwh" "$INSTALL_DIR/rwh.exe.old" || err "cannot remove the binary in $INSTALL_DIR"
-        rmdir "$INSTALL_DIR" 2>/dev/null || true
         printf 'Removed RimWorldHarness from %s\n' "$INSTALL_DIR"
         printf 'Project directories (.rwh/) were left untouched.\n'
     else
