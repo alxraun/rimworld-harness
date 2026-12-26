@@ -347,8 +347,12 @@ public static partial class Scenarios
             foreach (string p in new[] { "rwh.yaml", ".gitignore", ".git", ".rwh" })
             {
                 string full = Stand.At(p);
+                if (!Directory.Exists(full) && !File.Exists(full)) continue;
+                // Git marks its object files read-only; on Windows deletion fails without clearing the attribute.
+                foreach (var item in Directory.Exists(full) ? new DirectoryInfo(full).EnumerateFileSystemInfos("*", SearchOption.AllDirectories) : [])
+                    if (item is FileInfo f && f.IsReadOnly) f.IsReadOnly = false;
                 if (Directory.Exists(full)) Directory.Delete(full, true);
-                else if (File.Exists(full)) File.Delete(full);
+                else File.Delete(full);
             }
         }
         string[] Changed(JsonObject r) => r["changed"]!.AsArray().Select(c => (string?)c).ToArray();
