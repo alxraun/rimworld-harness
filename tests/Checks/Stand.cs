@@ -182,6 +182,7 @@ public static class Stand
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < timeoutMs)
         {
+            if (Cli.Blocked != null) throw new BlockedException(Cli.Blocked);
             if (condition()) { Cli.Check(true, description); return true; }
             await Task.Delay(pollMs);
         }
@@ -200,6 +201,7 @@ public static class Stand
         // The snapshot on disk is polled; one status call then gives the authoritative answer.
         while (sw.ElapsedMilliseconds < timeoutMs && Ready() is null)
         {
+            if (Cli.Blocked != null) throw new BlockedException(Cli.Blocked);
             await Task.Delay(50);
         }
         var last = await Status();

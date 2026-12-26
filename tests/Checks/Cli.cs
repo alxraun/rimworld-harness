@@ -64,6 +64,19 @@ public static class Cli
         SoftFailures.Add(text);
     }
 
+    // The message of a SANDBOX_UNAVAILABLE result, parsed from stdout when the caller built
+    // the CallResult directly (background runs carry Json == null).
+    internal static string? SandboxUnavailable(CallResult r)
+    {
+        var json = r.Json;
+        if (json == null && r.Stdout.Trim().Length > 0)
+        {
+            try { json = JsonNode.Parse(r.Stdout.Trim()) as JsonObject; }
+            catch (System.Text.Json.JsonException) { return null; }
+        }
+        return (string?)json?["error"] == "SANDBOX_UNAVAILABLE" ? (string?)json?["message"] ?? "SANDBOX_UNAVAILABLE" : null;
+    }
+
     // Independent checks: every one is recorded even after a failure; the scenario
     // stops at the end of the block if any of them failed.
     public static async Task Multiple(Func<Task> checks)
@@ -232,7 +245,16 @@ public static class Cli
         var done = new TaskCompletionSource<Task<CallResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = Task.Run(async () =>
         {
-            try { await process.WaitForExitAsync(); done.TrySetResult(Task.FromResult(new CallResult(process.ExitCode, await stdout, await stderr, null, string.Join(" ", args), start.WorkingDirectory))); }
+            try
+            {
+                await process.WaitForExitAsync();
+                var inner = Task.FromResult(new CallResult(process.ExitCode, await stdout, await stderr, null, string.Join(" ", args), start.WorkingDirectory));
+                // A refused background run (no sandbox mechanism) must mark the scenario blocked
+                // before file-polling wait helpers fail on the snapshot that will never appear.
+                string? sandbox = SandboxUnavailable(await inner);
+                if (sandbox != null && Blocked == null) Blocked = sandbox;
+                done.TrySetResult(inner);
+            }
             catch (Exception e) { done.TrySetException(e); }
         });
         return new Background(process, done.Task);
@@ -325,7 +347,8 @@ public sealed class Background(Process process, Task<Task<CallResult>> done)
     {
         var inner = await done.WaitAsync(ct);
         var result = await inner;
-        if ((string?)result.Json?["error"] == "SANDBOX_UNAVAILABLE") { Cli.Blocked = (string?)result.Json?["message"] ?? "SANDBOX_UNAVAILABLE"; throw new BlockedException(Cli.Blocked); }
+        string? sandbox = Cli.SandboxUnavailable(result);
+        if (sandbox != null) { Cli.Blocked = sandbox; throw new BlockedException(sandbox); }
         return result;
     }
     public void Kill()
