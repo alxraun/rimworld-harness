@@ -8,7 +8,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Help.Text` -> root + `Rwh.Help.Pages` per `Rwh.Cli.Options.Command`
+* `Rwh.Help.Text` -> root + `Rwh.Help.Pages` per `Rwh.Options.Command`
 * `Rwh.Help.Topic` -> `Skill.cli.md` + `Skill.configuration.md` + `Skill.cs-scripting.md` | `INVALID_ARGUMENT`
 * `Rwh.Help.Text` -> `{version}` => `RWH version`
 * `Rwh.Help.Install` -> `Legacy` SHA-256 => `File.Delete` unchanged references

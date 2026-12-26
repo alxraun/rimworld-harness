@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-assembly-loading.xml, @.frostline/graph/m-compilation.xml, @.frostline/graph/m-script-execution.xml
+// parents: @.frostline/graph/m-script-sources.xml, @.frostline/graph/m-compilation.xml
 using Microsoft.CodeAnalysis;
 using System.Text;
 

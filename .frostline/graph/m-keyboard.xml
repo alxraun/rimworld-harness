@@ -9,9 +9,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Keyboard.Press` -> `Keyboard.Down` + `Keyboard.Up` -> `RwhRuntime.VirtualInput.Send`
-* `RwhRuntime.Keyboard.Type` -> `TextInput` -> `RwhRuntime.VirtualInput.Send`
-* `RwhRuntime.Keyboard.Down` | `RwhRuntime.Keyboard.Up` -> `KeyControl`
+* `RwhRuntime.Rwh.Keyboard.Press` -> `Keyboard.Down` + `Keyboard.Up` -> `RwhRuntime.VirtualInput.Send`
+* `RwhRuntime.Rwh.Keyboard.Type` -> `TextInput` -> `RwhRuntime.VirtualInput.Send`
+* `RwhRuntime.Rwh.Keyboard.Down` | `RwhRuntime.Rwh.Keyboard.Up` -> `KeyControl`
 * `RwhRuntime.VirtualInput.Release` -> `held keys` == `none`]]>
   </codemap>
 </m-keyboard>

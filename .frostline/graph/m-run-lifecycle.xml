@@ -2,7 +2,6 @@
 <m-run-lifecycle>
   <purpose>Sequence one accepted attempt with zero or one game session.</purpose>
   <statements>
-    <admission>Under exclusive lock check previous state, effective manifest, arguments and necessary dependencies before allocating history. Freeze configuration including all sources, hooks, arguments and timeouts. Record preparing and publish m-run-history.latest.</admission>
     <prepare>Prepare all remote dependencies, run beforeRun, synchronize selected Mods and composition, prepare sandbox and game channel. Failure enters finalizing without afterStop.</prepare>
     <start>Persist launch intent and resource group before process creation. Record identity, starting and deadline on actual start.</start>
     <watch>Start run timeout at process start excluding all preparation. Record RUN_TIMEOUT in rwh.log and stop only CLI wait. Continue waiting in background. Readiness or definitive mismatch enters running, keeping mismatched live game for diagnosis.</watch>
@@ -12,10 +11,14 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.RunCoordinator.Observe` -> `Rwh.Supervisor.RunLifecycle.BeginFinalization`
-* `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Supervisor.HookRunner.Run(beforeRun)` -> `Rwh.Mods.ModSync.Sync` -> `RunState.Intent` == `true`
-* `Rwh.Supervisor.RunCoordinator.Observe` -> `RuntimeClient.GameCall(readiness)` -> `RunState.Ready` == `true` => `watch.TrySetResult`
-* `Rwh.Supervisor.RunCoordinator.Observe` -> `Timeouts.Run` => `RUN_TIMEOUT` -> `watch.TrySetResult`
-* `Rwh.Supervisor.SupervisorClient.Control(run)` -> `Rwh.Supervisor.SupervisorClient.Start` -> `Rwh.Supervisor.SupervisorHost.MainLoop` -> `watch` -> `ready` | `error`]]>
+* `RunCoordinator.Run` -> `RunCoordinator.Prepare` -> `Processes.Start` -> `RunCoordinator.Observe`
+* `RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` -> `HookRunner.Run(beforeRun)` -> `Rwh.Mods.ModSync.Sync`
+* `RunState.Intent` == `true` => `RunLifecycle.Save` -> `Processes.Start`
+* `RunCoordinator.Observe` -> `RuntimeClient.GameCall(readiness)` -> `ReadinessPolicy.Evaluate` -> `Readiness.Waiting` | `Readiness.Ready` | `Readiness.Mismatch`
+* `Timeouts.Run` => `RUN_TIMEOUT` -> `RunCoordinator.Watch`
+* `RunCoordinator.RequestStop` -> `RunLifecycle.RequestStop` -> `CancellationTokenSource.Cancel`
+* `RunCoordinator.Observe` -> `RuntimeClient.GameCall(shutdown)` -> `Process.WaitForExitAsync` | `Processes.Kill`
+* `RunCoordinator.Run` -> `RunLifecycle.BeginFinalization` -> `HookRunner.Run(afterStop)` -> `Processes.Release`
+* `RunLifecycle.Save` -> `RunPhase.Finished` | `RunPhase.Failed`]]>
   </codemap>
 </m-run-lifecycle>

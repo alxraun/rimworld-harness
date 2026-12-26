@@ -9,12 +9,17 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `Rwh.Supervisor.RunAdmission.Admit` -> `Rwh.Supervisor.RunLifecycle.Save` + `Rwh.Supervisor.RunHistory.Publish`
-* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` + `Rwh.Supervisor.HookRunner.Run` + `Rwh.Mods.ModSync.Sync`
-* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Supervisor.RunCoordinator.Observe` -> `Rwh.Supervisor.RuntimeClient.GameCall`
-* `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.RunLifecycle.BeginFinalization` -> `Rwh.Supervisor.HookRunner.Run` + `Rwh.Supervisor.Processes.Release`
-* `Rwh.Supervisor.RunRecovery.Reconcile` -> `Rwh.Supervisor.Processes.Find` -> `Rwh.Supervisor.Identity.Capture`
-* `Rwh.Protocol.Wire.Serve` -> `Rwh.Supervisor.SupervisorServer.Handle` -> `Rwh.Supervisor.RunCoordinator.Watch` + `Rwh.Supervisor.RunResult.Describe` + `Rwh.Supervisor.RunResult.Status`
-* `Rwh.Supervisor.RunState.State` => `preparing` -> `starting` -> `running` -> `stopping` -> `finalizing` -> `finished` | `failed`]]>
+* `SupervisorClient.Control` -> `SupervisorClient.Start` -> `SupervisorHost.MainLoop`
+* `SupervisorHost.MainLoop` -> `RunAdmission.Admit` | `RunRecovery.Reconcile`
+* `SupervisorHost.MainLoop` -> `RunLifecycle.Save` -> `RunHistory.Publish`
+* `SupervisorHost.MainLoop` -> `Rwh.Protocol.Wire.Serve` -> `SupervisorServer.Handle`
+* `SupervisorHost.MainLoop` -> `RunCoordinator.Run` -> `SupervisorServer.Finish`
+* `RunCoordinator.Prepare` -> `Rwh.Mods.ModManager.Prepare` -> `HookRunner.Run` -> `Rwh.Mods.ModSync.Sync`
+* `RunCoordinator.Run` -> `Processes.Start` -> `RunCoordinator.Observe` -> `RuntimeClient.GameCall` -> `ReadinessPolicy.Evaluate`
+* `SupervisorServer.Handle` -> `RunCoordinator.RequestStop` -> `RunLifecycle.RequestStop`
+* `RunCoordinator.Run` -> `RunLifecycle.BeginFinalization` -> `HookRunner.Run` -> `Processes.Release` -> `RunLifecycle.Save`
+* `RunLifecycle.Save` -> `RunStore.Save`
+* `RunHistory.Publish` -> `RunState.Logs` + `RunState.Folder`
+* `RunCoordinator.Observe` -> `ReadinessPolicy.Evaluate` -> `RunLifecycle.Save`]]>
   </codemap>
 </s-supervisor>

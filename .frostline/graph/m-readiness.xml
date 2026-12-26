@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/s-runtime.xml -->
+<!-- parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/s-supervisor.xml -->
 <m-readiness>
   <purpose>Expose the technical facts needed to confirm that an isolated game can be used.</purpose>
   <statements>

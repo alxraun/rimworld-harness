@@ -3,7 +3,6 @@
   <purpose>Define JSON Lines exchanges and terminal responses.</purpose>
   <statements>
     <frame>Each object has integer v=1, numeric run, correlation string id and string type. First hello includes version and channel-specific Run token. Reply hello includes recipient version.</frame>
-    <host>watch ends with ready or launch error. status returns m-output.status in done. stop completes after finalization.</host>
     <game>readiness returns initialized, adapted, capabilities and orderedMods or null while unknown. probe returns responsive and execState. shutdown requests unsaved exit, host confirms. Data replies use done.</game>
     <script>exec supplies entry, sources name to text, links from source and literal to target and timeoutSeconds. Respond EXEC_BUSY or accepted before compilation with remainingMs or null if unlimited. Ordered stdout and stderr frames carry text, then done or error with code, message and optional details.</script>
     <cancel>cancel targets active exec id, repeated or late cancel cannot affect other requests. Disconnection also requests cancellation.</cancel>
@@ -14,6 +13,8 @@
 * `Rwh.Protocol.Wire.Serve` -> `hello` -> `run` + `token` => `Wire.Send` | `ProtocolError`
 * `Rwh.Protocol.Wire.Read` -> `type` + `body` => `JsonObject`
 * `Rwh.Protocol.Wire.Send` -> `type` + `body` -> `JsonObject`
-* `Rwh.Protocol.ProtocolError` -> `VERSION_MISMATCH`]]>
+* `Rwh.Protocol.ProtocolError` -> `VERSION_MISMATCH`
+* `RunState.HostPipe` -> `SupervisorServer.Handle` -> `watch` | `status` | `stop`
+* `RunState.GamePipe` -> `RuntimeServer.Handle` -> `readiness` | `probe` | `exec` | `shutdown`]]>
   </codemap>
 </m-messages>

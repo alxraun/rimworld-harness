@@ -1,0 +1,15 @@
+<!-- parents: @.frostline/graph/s-testing.xml, @.frostline/graph/s-runtime.xml -->
+<m-test-mod>
+  <purpose>Expose observations and controlled behavior in a real game through the test mod.</purpose>
+  <statements>
+    <game-verification>Verify live APIs in real RimWorld 1.7 with a separate test mod providing a window, input observations, color targets, profiling methods, a reproducible error and vanilla settings. Exclude the test mod from distributions.</game-verification>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `tests/Rwh.TestMod/Rwh.TestMod.csproj` -> `TestMod.dll`
+* `GameFixture.Manifest` -> `rwh.test` -> `TestMod.Probe`
+* `TestMod.Probe.Open` -> `TestMod.ProbeWindow`
+* `TestMod.Probe.ReportError` -> `Player.log`
+* `RwhRuntime.Rwh.DPA.Start` -> `TestMod.Probe.Calculate`]]>
+  </codemap>
+</m-test-mod>

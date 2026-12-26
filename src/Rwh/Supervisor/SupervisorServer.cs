@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-run-lifecycle.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/m-game-process.xml, @.frostline/graph/m-run-state.xml
+// parents: @.frostline/graph/m-supervisor-server.xml
 using System.Text.Json.Nodes;
 using Rwh.Protocol;
 

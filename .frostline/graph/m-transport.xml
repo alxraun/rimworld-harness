@@ -10,9 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Protocol.Wire.Serve` -> `PipeStream` -> `PipeDir`
-* `Rwh.Protocol.Wire.Connect` -> `ConnectPool` | `NamedPipeClientStream` -> `HostPipe` | `GamePipe`
-* `Rwh.Protocol.Wire` : `IDisposable`
-* `Rwh.Supervisor.RunCoordinator.Keys` -> `Host` + `Game` -> `.rwh/state/keys.json`]]>
+* `Rwh.Protocol.Wire.Serve` -> `NamedPipeServerStream`
+* `Rwh.Protocol.Wire.Connect` -> `NamedPipeClientStream`
+* `Rwh.Supervisor.RunConnection.Connect` -> `RunState.HostPipe` | `RunState.GamePipe`
+* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `RunState.KeyPath` -> `Keys.Host` + `Keys.Game`
+* `Rwh.Protocol.Wire` : `IDisposable`]]>
   </codemap>
 </m-transport>

@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml, @.frostline/graph/s-protocol.xml -->
+<m-supervisor-server>
+  <purpose>Serve the control channel for the current Run until finalization.</purpose>
+  <statements>
+    <host>watch ends with ready or launch error. status returns m-output.status in done. stop completes after finalization.</host>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `SupervisorClient.Control` -> `RunConnection.Connect` -> `RunState.HostPipe`
+* `SupervisorHost.MainLoop` -> `Rwh.Protocol.Wire.Serve` -> `SupervisorServer.Handle`
+* `watch` -> `RunCoordinator.Watch` -> `RunResult.Describe` -> `ready` | `error`
+* `status` -> `RunStore.Load` -> `RunResult.Status` -> `done`
+* `stop` -> `RunCoordinator.RequestStop` -> `RunLifecycle.RequestStop`
+* `RunCoordinator.Run` -> `SupervisorServer.Finish` => `done`]]>
+  </codemap>
+</m-supervisor-server>

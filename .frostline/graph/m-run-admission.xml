@@ -1,0 +1,15 @@
+<!-- parents: @.frostline/graph/s-supervisor.xml -->
+<m-run-admission>
+  <purpose>Validate and freeze a new Run under the stand lock before starting preparation.</purpose>
+  <statements>
+    <admission>Under exclusive lock check previous state, effective manifest, arguments and necessary dependencies before allocating history. Freeze configuration including all sources, hooks, arguments and timeouts. Record preparing and publish m-run-history.latest.</admission>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `SupervisorHost.MainLoop` -> `Rwh.StandLock.Gate` -> `Rwh.StandLock.TryLock` -> `RunStore.Load`
+* `RunState.Busy` == `true` => `STAND_BUSY`
+* `RunAdmission.Admit` -> `Rwh.Workspace.Recover` -> `Rwh.Configuration.Parse` -> `Rwh.GameInstallation.Verify`
+* `RunAdmission.Admit` -> `Rwh.Mods.ModManager.Validate` -> `Processes.Check` -> `RunState`
+* `SupervisorHost.MainLoop` -> `RunLifecycle.Save` -> `RunHistory.Publish`]]>
+  </codemap>
+</m-run-admission>

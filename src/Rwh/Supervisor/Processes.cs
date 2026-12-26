@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-game-process.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/m-hooks.xml
+// parents: @.frostline/graph/m-game-process.xml, @.frostline/graph/m-recovery.xml
 using System.Diagnostics;
 using Rwh.Sandbox;
 

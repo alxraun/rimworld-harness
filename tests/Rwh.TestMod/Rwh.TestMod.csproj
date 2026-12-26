@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/s-runtime.xml -->
+<!-- parents: @.frostline/graph/m-test-mod.xml -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputPath>Assemblies/</OutputPath>

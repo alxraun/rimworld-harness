@@ -9,10 +9,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.LocalSource.About` | `Rwh.Mods.Workshop.Fetch` | `Rwh.Mods.GithubReleases.Fetch`
-* `Rwh.Mods.ModManager.Update` -> `Rwh.Mods.Workshop.Latest` | `Rwh.Mods.GithubReleases.Latest`
-* `Rwh.Mods.LocalSource.CopyTo` | `Rwh.Mods.Workshop.Archive` | `Rwh.Mods.GithubReleases.Archive` -> `Rwh.Mods.Cache.Publish`
-* `Rwh.Mods.SteamCmd.Run` -> `Rwh.Mods.Workshop.Fetch`
-* `Rwh.Mods.ModManager.PackageId` => `About/About.xml`]]>
+* `Rwh.Mods.ModManager.Prepare` -> `Workshop.InstallWorkshop` | `GithubReleases.Fetch`
+* `ModManager.Update` -> `Workshop.WorkshopRevision` | `GithubReleases.Latest`
+* `GithubReleases.Archive.Find` -> `LocalSource.About` -> `ModResolver.Metadata`
+* `Workshop.InstallWorkshop` -> `SteamCmd.Run` -> `LocalSource.CopyTo` -> `ModStorage.Publish`
+* `ModSync.Sync` -> `LocalSource.CopyTo`]]>
   </codemap>
 </ss-mod-sources>

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-rwh-lib.xml, @.frostline/graph/m-script-sources.xml
+// parents: @.frostline/graph/m-rwh-lib.xml
 using System.Text.Json.Nodes;
 
 using Game = Rwh.E2ETests.GameFixture;

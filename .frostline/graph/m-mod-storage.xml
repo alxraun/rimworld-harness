@@ -11,9 +11,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.Cache` -> `.rwh/mods/<packageId>/` -> `Rwh.Mods.Entry` -> `.rwh/state/mods.json`
-* `Rwh.Mods.Cache.Publish` -> `Rwh.Mods.Publication` -> `backup` -> `rename`
-* `Rwh.Mods.ModStorage.Recover` -> `Rwh.Mods.Cache` => `Rwh.Mods.Cache.Matches`
-* `Rwh.Mods.Entry.Matches` -> `source` + `version` + `sha256` => `reuse`]]>
+* `Rwh.Mods.ModStorage.ReadCache` -> `.rwh/state/mods.json` -> `ModStorage.Cache`
+* `ModStorage.Usable` -> `ModStorage.Entry.Matches` + `ModStorage.Complete`
+* `ModStorage.Publish` -> `ModStorage.Publication` -> `Directory.Move` -> `ModStorage.Write`
+* `ModStorage.Recover` -> `ModStorage.FinishPublication`
+* `ModStorage.Reset` -> `.rwh/game/RimWorld/Mods/`]]>
   </codemap>
 </m-mod-storage>

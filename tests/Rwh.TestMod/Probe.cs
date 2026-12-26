@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/ss-computer-use.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/m-adaptation.xml
+// parents: @.frostline/graph/m-test-mod.xml
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using Verse;

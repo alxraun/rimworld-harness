@@ -19,10 +19,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.DPA.Start` -> `AnalyzerApi.Discover` -> `ProfileController.Start` -> `DPA_BUSY` | `DPA_UNAVAILABLE`
-* `RwhRuntime.DPA.Snapshot` -> `AnalyzerApi.Snapshot` -> `DpaSnapshot` -> `DpaEntry`
-* `RwhRuntime.DPA.Stop` -> `AnalyzerApi.Stop` -> `CleanupBackground` -> `DPA_CLEANUP_FAILED`
-* `RwhRuntime.DPA.Reset` -> `DpaSnapshot` == `empty`
+* `RwhRuntime.Rwh.DPA.Start` -> `AnalyzerApi.Discover` -> `ProfileController.Start` -> `DPA_BUSY` | `DPA_UNAVAILABLE`
+* `RwhRuntime.Rwh.DPA.Snapshot` -> `AnalyzerApi.Snapshot` -> `DpaSnapshot` -> `DpaEntry`
+* `RwhRuntime.Rwh.DPA.Stop` -> `AnalyzerApi.Stop` -> `CleanupBackground` -> `DPA_CLEANUP_FAILED`
+* `RwhRuntime.Rwh.DPA.Reset` -> `DpaSnapshot` == `empty`
 * `RwhRuntime.DpaMode` -> `Update` | `Tick`]]>
   </codemap>
 </m-dpa>

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/p-rwh.xml, @.frostline/graph/s-cli.xml, @.frostline/graph/m-commands.xml, @.frostline/graph/m-output.xml, @.frostline/graph/m-configuration.xml, @.frostline/graph/m-project.xml, @.frostline/graph/m-help.xml, @.frostline/graph/m-run-state.xml
+// parents: @.frostline/graph/s-cli.xml, @.frostline/graph/s-workspace.xml, @.frostline/graph/m-configuration.xml, @.frostline/graph/m-output.xml
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;

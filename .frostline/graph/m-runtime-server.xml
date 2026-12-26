@@ -8,11 +8,11 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.RuntimeServer.Start` -> `Rwh.Protocol.Wire.Serve` -> `Session` -> `RuntimeServer.Handle`
-* `RwhRuntime.RuntimeServer.Handle` -> `request.type` == `readiness` => `RuntimeServer.Handle`
-* `RwhRuntime.RuntimeServer.Handle` -> `request.type` == `exec` -> `ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute`
-* `RwhRuntime.RuntimeServer.Handle` -> `request.type` == `probe` => `GameSynchronizationContext.Pump`
-* `RwhRuntime.RuntimeServer.Handle` -> `request.type` == `cancel` -> `Rwh.CancellationToken` -> `ScriptExecutor.current`
-* `RwhRuntime.RuntimeServer.Handle` -> `request.type` == `shutdown` -> `Game.Shutdown`]]>
+* `RwhRuntime.RuntimeServer.Start` -> `Session.Get` + `Session.Run` -> `Rwh.Protocol.Wire.Serve` -> `RuntimeServer.Handle`
+* `readiness` -> `GameSynchronizationContext.Dispatch` -> `Game.Initialized` + `Game.Adapted` + `Game.OrderedMods` + `Game.Rendering`
+* `probe` -> `GameSynchronizationContext.Dispatch` + `ScriptExecutor.State`
+* `exec` -> `ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute`
+* `cancel` -> `ScriptExecutor.CancelOnLoss` -> `CancellationTokenSource.CancelAsync`
+* `shutdown` -> `GameSynchronizationContext.Dispatch` -> `Game.Shutdown`]]>
   </codemap>
 </m-runtime-server>

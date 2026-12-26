@@ -1,0 +1,14 @@
+<!-- parents: @.frostline/graph/s-testing.xml -->
+<m-test-discovery>
+  <purpose>Discover scenarios from embedded sources and select them by contract.</purpose>
+  <statements>
+    <oracle>Each scenario cites the statements it verifies by FQID in the comment header above its method. The header is the inventory and the runner refuses to start when a cited statement is not in the graph. No scenario registry.</oracle>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Program.Sources` -> `TestDiscovery.Load` -> `Scenario.Method` + `Scenario.Verifies`
+* `TestDiscovery.Statements` -> `.frostline/graph/*.xml`
+* `Program.Parent` -> `AffectedTests.Select` -> `Scenario.Verifies`
+* `Program.Matches` -> `Scenario.Name` | `Scenario.Requires` | `Scenario.Serial`]]>
+  </codemap>
+</m-test-discovery>

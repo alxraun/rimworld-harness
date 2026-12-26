@@ -15,11 +15,13 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.ModStorage.Publish` + `Rwh.Mods.LocalSource` + `Rwh.Mods.Workshop` + `Rwh.Mods.GithubReleases` -> `Rwh.Mods.Cache`
-* `Rwh.Mods.ModSync.Sync` -> `Rwh.Mods.ModResolver` + `Rwh.Mods.ModOrder.Resolve` -> `.rwh/game/RimWorld/Mods/` + `ModsConfig.xml`
-* `Rwh.Mods.ModManager.Update` -> `Rwh.Mods.ModStorage.Publish` -> `results`
-* `Rwh.Mods.ModManager.Validate` -> `Rwh.Mods.ModResolver.Select` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `PACKAGE_ID_MISMATCH`
-* `Rwh.Mods.ModStorage.Reset` -> `Rwh.Mods.ModStorage.Reset`
-* `Rwh.Workspace.Init` -> `Rwh.Mods.ModManager.Prepare` -> `Rwh.Mods.ModManager.InstallGame`]]>
+* `Rwh.Mods.ModManager.Validate` -> `ModResolver.Select` + `ModStorage.ReadCache`
+* `ModManager.Prepare` -> `ModStorage.Usable` | `Workshop.InstallWorkshop` | `GithubReleases.Fetch`
+* `ModManager.Update` -> `Workshop.WorkshopRevision` | `GithubReleases.Latest`
+* `ModStorage.Publish` -> `.rwh/mods/<packageId>/`
+* `ModSync.Sync` -> `ModResolver.Select` -> `LocalSource.CopyTo` -> `ModOrder.Resolve` -> `ModSync.WriteConfig`
+* `Rwh.Workspace.Init` -> `ModManager.InstallGame` -> `SteamCmd.Run`
+* `Rwh.Workspace.Recover` -> `ModStorage.Recover`
+* `Rwh.Cli.Maintain` -> `ModStorage.Reset`]]>
   </codemap>
 </s-mod-manager>

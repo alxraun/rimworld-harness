@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-supervisor.xml, @.frostline/graph/s-sandbox.xml, @.frostline/graph/s-protocol.xml, @.frostline/graph/m-run-lifecycle.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/m-hooks.xml, @.frostline/graph/m-run-history.xml, @.frostline/graph/m-runtime-client.xml, @.frostline/graph/m-script-sources.xml
+// parents: @.frostline/graph/s-supervisor.xml, @.frostline/graph/m-run-admission.xml, @.frostline/graph/m-run-lifecycle.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-sandbox.xml
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -48,7 +48,7 @@ public static class SupervisorTests
     // scenario: run/lifecycle
 // summary: run → status → stop on a ready Run: fields, snapshot, args, logs, latest
 // requires: cli sandbox
-// verifies: m-run-lifecycle.admission, m-run-lifecycle.prepare, m-run-lifecycle.watch, m-output.run, m-output.status, m-run-history.paths, m-game-process.log
+// verifies: m-run-admission.admission, m-run-lifecycle.prepare, m-run-lifecycle.watch, m-output.run, m-output.status, m-run-history.paths, m-game-process.log
     public static async Task RunLifecycle()
     {
         await Cli.InitStand();
@@ -219,7 +219,7 @@ public static class SupervisorTests
     // scenario: run/competing
 // summary: two concurrent runs: one accepted, one STAND_BUSY with activeRun
 // requires: cli sandbox
-// verifies: s-supervisor.exclusion, s-supervisor.race, m-run-lifecycle.admission
+// verifies: s-supervisor.exclusion, s-supervisor.race, m-run-admission.admission
     public static async Task RunCompeting()
     {
         await Cli.InitStand();

@@ -12,9 +12,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Screen.Resolution` -> `UnityEngine.Screen.width` + `UnityEngine.Screen.height`
-* `RwhRuntime.Screen.Screenshot` -> `ScreenCaptureBackend.Current` -> `PNG` -> `.rwh/runs/<run>/screenshots/<0000>.png`
-* `RwhRuntime.Screen.Screenshot(x, y, w, h)` -> `ScreenCaptureBackend.Current` -> `PNG`
-* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Screen.Screenshot` -> `GameScheduler.Wait`]]>
+* `RwhRuntime.Rwh.Screen.Resolution` -> `UnityEngine.Screen.width` + `UnityEngine.Screen.height`
+* `RwhRuntime.Rwh.Screen.Screenshot` -> `ScreenCaptureBackend.Current` -> `PNG` -> `.rwh/runs/<run>/screenshots/<0000>.png`
+* `RwhRuntime.Rwh.Screen.Screenshot(x, y, w, h)` -> `ScreenCaptureBackend.Current` -> `PNG`
+* `RwhRuntime.Game.AfterUpdate` -> `RwhRuntime.Rwh.Screen.Screenshot` -> `GameScheduler.Wait`]]>
   </codemap>
 </m-screen>

@@ -6,14 +6,18 @@
     <api>Expose RwhRuntime.Rwh with Mouse, Keyboard, Screen and DPA groups and WaitFrames, WaitTicks and CancellationToken at the root. Keep direct access to native game and mod APIs.</api>
     <errors>Scripts may catch operation exceptions. Propagate an unhandled RWH operation's error code. Other unhandled script exceptions produce SCRIPT_ERROR.</errors>
     <mod-behavior>Preserve native third-party behavior and diagnostics. Pickle, test mods, DPA and dependencies participate through normal composition. The agent chooses experiments and interprets results.</mod-behavior>
-    <game-verification>Verify live APIs in real RimWorld 1.7 with a separate test mod providing a window, input observations, color targets, profiling methods, a reproducible error and vanilla settings. Exclude the test mod from distributions.</game-verification>
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.RuntimeMod` -> `RwhRuntime.RuntimeTicks` -> `RwhRuntime.Game.OnBoot` -> `RwhRuntime.RuntimeServer.Start`
-* `RwhRuntime.GameSynchronizationContext.Pump` -> `RwhRuntime.GameScheduler.Frame` | `RwhRuntime.GameScheduler.Tick` -> `RwhRuntime.Scripting.Compiler.Execute`
-* `RwhRuntime.Router` -> `Console.Out` | `Console.Error` -> `Rwh.Protocol.Wire.Send`
-* `RwhRuntime.Rwh` -> `RwhRuntime.Screen.Screenshot` + `RwhRuntime.Mouse` + `RwhRuntime.Keyboard` + `RwhRuntime.DPA` + `RwhRuntime.GameScheduler.Wait`
-* `RwhRuntime.VirtualInput` -> `UnityEngine.InputSystem` -> `RwhRuntime.Game.AfterUpdate`]]>
+* `RwhRuntime.RuntimeMod` -> `RuntimeServer.Start` + `Game.OnBoot` + `Game.AfterUpdate`
+* `RuntimeServer.Start` -> `CompilerLoader.Load` + `Rwh.Protocol.Wire.Serve`
+* `RuntimeServer.Handle` -> `GameSynchronizationContext.Dispatch` | `ScriptExecutor.ExecuteAsync`
+* `Game.AfterUpdate` -> `GameScheduler.Frame` -> `GameSynchronizationContext.Pump`
+* `RuntimeTicks.GameComponentTick` -> `GameScheduler.Tick`
+* `ReadinessPolicy.Evaluate` -> `Game.Initialized` + `Game.Adapted` + `Game.Rendering` + `Game.OrderedMods`
+* `RwhRuntime.Rwh` -> `Rwh.Screen` + `Rwh.Mouse` + `Rwh.Keyboard` + `Rwh.DPA` + `Rwh.WaitFrames` + `Rwh.WaitTicks`
+* `VirtualInput.BeforeUpdate` -> `Game.AfterUpdate` -> `VirtualInput.AfterFrame`
+* `TestMod.Probe` -> `TestMod.ProbeWindow`
+* `RwhRuntime.RuntimeMod` -> `Game.OnBoot` -> `Game.Adapted`]]>
   </codemap>
 </s-runtime>

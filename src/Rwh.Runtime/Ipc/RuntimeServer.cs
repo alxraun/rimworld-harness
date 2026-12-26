@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-game-thread.xml, @.frostline/graph/m-runtime-server.xml, @.frostline/graph/m-script-execution.xml, @.frostline/graph/m-assembly-loading.xml
+// parents: @.frostline/graph/m-runtime-server.xml
 using System.Text.Json.Nodes;
 using global::Rwh.Protocol;
 

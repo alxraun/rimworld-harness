@@ -1,0 +1,14 @@
+<!-- parents: @.frostline/graph/s-testing.xml -->
+<m-fake-game>
+  <purpose>Exercise the platform sandbox and supervisor against a controllable game executable.</purpose>
+  <statements>
+    <fixtures>Use a separate installation with a minimal stand-in process controlling timing, exit, arguments, IPC and permissions, without game logic or script execution. Require actual RimWorld 1.7, started -Headless, for game and Runtime checks. Rendering, input and screenshots are verified manually outside tests.</fixtures>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `tests/Rwh.FakeGame/Rwh.FakeGame.csproj` -> `RimWorld`
+* `Install.Build` -> `RimWorld` + `Version.txt` + `Data/Core` + `Assembly-CSharp.dll`
+* `Cli.InitStand` -> `rwh.init` -> `Rwh.GameInstallation.Verify`
+* `Rwh.Supervisor.Processes.Start` -> `RimWorld` -> `Rwh.Protocol.Wire.Serve`]]>
+  </codemap>
+</m-fake-game>

@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/s-runtime.xml -->
+<!-- parents: @.frostline/graph/m-test-mod.xml -->
 <ModMetaData>
   <name>RWH Test Mod</name>
   <author>RimWorldHarness</author>

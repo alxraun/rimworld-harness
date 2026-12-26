@@ -8,7 +8,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Fetch` -> `steamcmd +workshop_download_item 294100 <id>` -> `.rwh/mods/<packageId>/`
-* `Rwh.Mods.ModManager.Latest` -> `PublishedFileDetails` -> `time_updated`]]>
+* `Rwh.Mods.ModManager.Prepare` | `Rwh.Mods.ModManager.Update` -> `Rwh.Mods.Workshop.InstallWorkshop`
+* `Workshop.InstallWorkshop` -> `SteamCmd.Run` -> `+workshop_download_item` -> `294100`
+* `Workshop.InstallWorkshop` -> `LocalSource.CopyTo` -> `ModStorage.Publish`
+* `ModManager.Update` -> `Workshop.WorkshopRevision` -> `GetPublishedFileDetails` -> `time_updated`]]>
   </codemap>
 </m-workshop-source>

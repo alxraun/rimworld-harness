@@ -1,0 +1,21 @@
+<!-- parents: @.frostline/graph/p-rwh.xml -->
+<s-testing>
+  <purpose>Verify user workflows through the public CLI and the files it produces.</purpose>
+  <statements>
+    <testing>Use portable public checks and exploratory checks only. No unit, integration layer, agent evals, coverage or count threshold, and no test switches in the product. Automate specific observations including known log markers, never general log analysis.</testing>
+    <scenario>One scenario is one hypothesis: a named set of checks on one stand, independently runnable in any order with its own setup and cleanup. A failed check stops the scenario; a block of independent checks records all of them before stopping.</scenario>
+    <host>Tests know nothing about the host: no VM, SSH, display server or session setup. They run natively on the OS where they are built.</host>
+    <isolation-tests>We verify the agreed boundaries with safe control files. A minimal process checks permitted and forbidden operations. Through exec we repeat key checks in the real game. Network checks are performed separately. When the sandbox is unavailable, the launch must fail without starting an unprotected game.</isolation-tests>
+    <regressions>Below is the list of checks for selection by the nature of the change. In the permanent set we keep the main user scenarios, critical data-preservation guarantees and reproducible regressions. Rare failure combinations, visual comparisons, physical input and OS-specific diagnostics may be investigated ad hoc.</regressions>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Rwh.E2ETests.Program.Parent` -> `TestDiscovery.Load` + `TestDiscovery.Statements` -> `AffectedTests.Select` | `Program.Matches`
+* `Program.Parent` -> `TestScheduler.Run` -> `Program.RunGroup` -> `Program.Execute` -> `Program.RunChild`
+* `Program.Child` -> `Install.Build` | `GameFixture.Mount` -> `Scenario.Method` -> `Cli.Cleanup`
+* `Install.Build` -> `tests/Rwh.FakeGame` -> `RimWorld`
+* `GameFixture.Run` -> `RwhRuntime.RuntimeMod` + `TestMod.Probe`
+* `TestResult.ToJson` -> `results.json` + `summary.md`
+* `Program.Retain` -> `.work/tests/<session>/`]]>
+  </codemap>
+</s-testing>

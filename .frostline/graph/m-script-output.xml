@@ -7,7 +7,9 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Router` -> `Console.SetOut` + `Console.SetError` -> `Sink` -> `Rwh.Protocol.Wire.Send` -> `stdout` + `stderr`
-* `RwhRuntime.Router.Close` -> `Sink.Flush` -> `response`]]>
+* `RuntimeServer.Start` -> `Console.SetOut` + `Console.SetError`
+* `ScriptExecutor.ExecuteAsync` -> `Router.Output` -> `Router.Sink`
+* `Router.Write` -> `Router.Sink.Write` -> `Rwh.Protocol.Wire.Send` -> `stdout` | `stderr`
+* `ScriptExecutor.ExecuteAsync` -> `Router.Sink.Close`]]>
   </codemap>
 </m-script-output>

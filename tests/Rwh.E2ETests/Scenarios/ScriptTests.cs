@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/p-rwh.xml, @.frostline/graph/m-runtime-client.xml, @.frostline/graph/m-script-sources.xml, @.frostline/graph/m-compilation.xml
+// parents: @.frostline/graph/s-scripting.xml, @.frostline/graph/m-runtime-server.xml, @.frostline/graph/m-runtime-client.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-testing.xml
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -258,7 +258,7 @@ public static class ScriptTests
     // summary: from a script in the real game: control file, project manifest, stand state and the host outside the stand are inaccessible; the stand and redirected temp stay writable
     // requires: cli sandbox game
     // timeout: 300
-    // verifies: m-checks.isolation-tests, s-sandbox.denials
+    // verifies: s-testing.isolation-tests, s-sandbox.denials
     public static async Task GameIsolation()
     {
         await Game.Mount();

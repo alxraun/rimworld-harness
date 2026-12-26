@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/s-workspace.xml -->
+<!-- parents: @.frostline/graph/s-workspace.xml, @.frostline/graph/s-supervisor.xml -->
 <m-run-history>
   <purpose>Retain stable per-attempt evidence and a moving current pointer.</purpose>
   <statements>

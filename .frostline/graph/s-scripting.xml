@@ -9,11 +9,13 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.RuntimeServer.Handle` -> `RwhRuntime.Scripting.Compiler.Execute` -> `RwhRuntime.Router` -> `Rwh.Protocol.Wire.Send`
-* `Rwh.Sources.Gather` -> `Rwh.Protocol.Wire` -> `RwhRuntime.Scripting.Packet`
-* `RwhRuntime.Scripting.Compiler.Execute` -> `RwhRuntime.Scripting.ScriptSourceResolver` -> `RwhRuntime.Session`
-* `RwhRuntime.Rwh.WaitFrames` + `RwhRuntime.Rwh.WaitTicks` -> `RwhRuntime.GameScheduler.Frame` + `RwhRuntime.GameScheduler.Tick`
-* `Rwh.Sources.Gather` -> `#load ".agents/skills/rwh/lib/<Module>.csx"` -> `RwhRuntime.Scripting.Packet.sources`
-* `RwhTime` + `RwhGame` + `RwhPawns` + `RwhThings` + `RwhSnapshot` + `RwhInput` + `RwhScreen` -> `Rwh.WaitFrames` + `Rwh.WaitTicks` + `Rwh.Mouse` + `Rwh.Screen`]]>
+* `Rwh.Supervisor.RuntimeClient.Exec` -> `Rwh.Sources.Gather` -> `Rwh.Protocol.Wire.Send`
+* `RwhRuntime.RuntimeServer.Start` -> `RwhRuntime.CompilerLoader.Load` -> `RwhRuntime.Scripting.dll`
+* `RwhRuntime.RuntimeServer.Handle` -> `RwhRuntime.ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute`
+* `Compiler.Execute` -> `AssemblyReferences.Live` + `ScriptSourceResolver` -> `CSharpScript.Create` -> `ScriptLoadContext`
+* `Compiler.Execute` -> `GameSynchronizationContext.Dispatch` -> `Rwh.WaitFrames` | `Rwh.WaitTicks`
+* `RwhRuntime.Router.Sink.Write` -> `Rwh.Protocol.Wire.Send`
+* `.agents/skills/rwh/lib/*.csx` -> `Rwh.Sources.Gather` -> `Packet.Sources` + `Packet.Links`
+* `RwhRuntime.Rwh.CancellationToken` -> `GameScheduler.Wait`]]>
   </codemap>
 </s-scripting>

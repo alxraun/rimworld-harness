@@ -9,7 +9,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Session` -> `CompilerContext` -> `AppDomain.Assemblies` -> `ScriptOptions` -> `references`
-* `RwhRuntime.Scripting.CompilerContext` -> `Assembly.Load` -> `RwhRuntime.dll` + `Assembly-CSharp.dll` + `0Harmony.dll`]]>
+* `RwhRuntime.CompilerLoader.Load` -> `CompilerContext.Load` -> `Private/RwhRuntime.Scripting.dll`
+* `CompilerContext` : `AssemblyLoadContext`
+* `RwhRuntime.Scripting.AssemblyReferences.Live` -> `AppDomain.CurrentDomain.GetAssemblies`
+* `RwhRuntime.Scripting.Compiler.Execute` -> `ScriptLoadContext.LoadFromStream` -> `ScriptLoadContext.Unload`
+* `ScriptLoadContext` : `AssemblyLoadContext`]]>
   </codemap>
 </m-assembly-loading>

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-assembly-loading.xml, @.frostline/graph/m-compilation.xml, @.frostline/graph/m-script-execution.xml
+// parents: @.frostline/graph/m-assembly-loading.xml
 using System.Reflection;
 using System.Runtime.Loader;
 

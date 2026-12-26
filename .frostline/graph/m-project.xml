@@ -7,7 +7,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Cli.Parse` -> `Rwh.Cli.Options.Command` == `init` -> `Rwh.Workspace.Init`
+* `Rwh.Cli.Parse` -> `Rwh.Options.Command` == `init` -> `Rwh.Workspace.Init`
 * `Rwh.Workspace.Init` -> `File.Exists(rwh.yaml)` => `keep` | `create` -> `About/About.xml` -> `mods` + `profiles.default`
 * `Rwh.Workspace.Init` -> `Rwh.Workspace.GitIgnore` -> `git check-ignore` + `git ls-files` -> `.gitignore` | `warnings`]]>
   </codemap>

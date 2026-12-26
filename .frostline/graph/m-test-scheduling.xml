@@ -1,0 +1,13 @@
+<!-- parents: @.frostline/graph/s-testing.xml -->
+<m-test-scheduling>
+  <purpose>Schedule eligible scenarios within the available process and game budgets.</purpose>
+  <statements>
+    <requires>Each scenario declares what the machine must provide: cli (the rwh binary), sandbox (the product sandbox and the stand-in process), game (a licensed RimWorld through --game-path) and network (GitHub Releases and SteamCMD with authorization). A requirement selects every scenario whose most demanding requirement it is; the default selection is cli sandbox. An unmet requirement is blocked, never skipped silently.</requires>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Program.Parent` -> `TestScheduler.Run` -> `SemaphoreSlim.WaitAsync` -> `Program.RunGroup` -> `SemaphoreSlim.Release`
+* `Scenario.Serial` == `true` => `Task.WhenAll` -> `Program.RunGroup`
+* `Program.RunGroup` -> `Program.Execute` -> `Program.RunChild` -> `Scenario.TimeoutMs`]]>
+  </codemap>
+</m-test-scheduling>

@@ -8,10 +8,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Protocol.Wire.Serve` -> `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.Wire.Send`
-* `Rwh.Protocol.Wire.Connect` -> `Rwh.Protocol.Wire.Send` -> `Rwh.Protocol.Wire.Read`
-* `Rwh.Supervisor.RunConnection.Connect` -> `Rwh.Protocol.Wire.Connect` -> `HostPipe` | `GamePipe`
-* `Rwh.Protocol.Wire.Read` -> `Rwh.Protocol.ProtocolError` => `VERSION_MISMATCH`
-* `Rwh.Protocol.Wire` : `IDisposable`]]>
+* `Rwh.Supervisor.RunConnection.Connect` -> `Rwh.Protocol.Wire.Connect` -> `Rwh.Protocol.Wire.Send` -> `Rwh.Protocol.Wire.Read`
+* `Rwh.Protocol.Wire.Serve` -> `Rwh.Supervisor.SupervisorServer.Handle` | `RwhRuntime.RuntimeServer.Handle`
+* `Rwh.Supervisor.SupervisorClient.Control` -> `RunState.HostPipe`
+* `Rwh.Supervisor.RuntimeClient.Exec` | `Rwh.Supervisor.RuntimeClient.GameCall` -> `RunState.GamePipe`
+* `Rwh.Protocol.ProtocolError` -> `VERSION_MISMATCH`]]>
   </codemap>
 </s-protocol>

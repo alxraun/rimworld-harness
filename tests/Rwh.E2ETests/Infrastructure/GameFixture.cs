@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/m-adaptation.xml, @.frostline/graph/m-readiness.xml, @.frostline/graph/m-hooks.xml, @.frostline/graph/m-development.xml
+// parents: @.frostline/graph/m-test-fixtures.xml, @.frostline/graph/m-test-mod.xml
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;

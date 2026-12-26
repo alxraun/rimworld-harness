@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-local-source.xml
+// parents: @.frostline/graph/m-local-source.xml, @.frostline/graph/m-mod-sync.xml
 
 namespace Rwh;
 

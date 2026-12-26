@@ -11,12 +11,15 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Supervisor.RunStore.Load` -> `.rwh/state/run.json` -> `RunState` | `IO_ERROR`
-* `Rwh.Supervisor.RunLifecycle.Save` -> `.rwh/state/run.json.tmp` -> `File.Move` -> `RunState.State`
-* `Rwh.Supervisor.RunLifecycle.Fault` -> `RunState.Errors` -> `Issue`
-* `Rwh.StandLock.TryLock` -> `.rwh/state/run.lock` -> `STAND_BUSY`
-* `Rwh.Supervisor.Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule` -> `Identity`
-* `RunState.Busy` => `State` != `finished` && `State` != `failed`
-* `Rwh.Supervisor.RunState.Step` -> `Rwh.Supervisor.SupervisorClient.Tracker` -> `Rwh.PlainOutput.StepLine`]]>
+* `RunStore.Load` -> `.rwh/state/run.json` -> `RunState` | `IO_ERROR`
+* `RunLifecycle.Save` -> `RunStore.Save` -> `Rwh.AtomicFile.Write` -> `File.Move`
+* `RunLifecycle.RequestStop` -> `RunStore.Load` -> `RunState.StopAt` -> `RunStore.Save`
+* `RunLifecycle.BeginFinalization` -> `RunPhase.Finalizing`
+* `RunLifecycle.Fault` -> `RunState.Errors` + `RunState.Log` -> `RunLifecycle.Save`
+* `Rwh.StandLock.TryLock` -> `.rwh/state/run.lock`
+* `Identity.Capture` -> `Process.Id` + `Process.StartTime` + `Process.MainModule`
+* `RunState.State` == `finished` | `failed` => `RunState.Busy` == `false`
+* `RunState.Step` -> `SupervisorClient.Tracker.Poll` -> `Rwh.PlainOutput.StepLine`
+* `RunStore.Save` -> `AtomicFile.Write` -> `.rwh/state/run.json`]]>
   </codemap>
 </m-run-state>

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/p-rwh.xml, @.frostline/graph/ss-mod-sources.xml
+// parents: @.frostline/graph/ss-mod-sources.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-github-source.xml, @.frostline/graph/m-steamcmd.xml
 namespace Rwh.E2ETests;
 
 public static class NetworkTests

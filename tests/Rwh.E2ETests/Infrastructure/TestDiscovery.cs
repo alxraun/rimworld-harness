@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/p-rwh.xml
+// parents: @.frostline/graph/m-test-discovery.xml
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -13,7 +13,7 @@ namespace Rwh.E2ETests;
 //   // requires: sandbox
     //   // timeout: 300            (optional, seconds; default 180)
     //   // serial: timing windows  (optional; the scenario runs alone when --jobs > 1)
-    //   // verifies: m-run-lifecycle.admission, m-run-lifecycle.prepare
+    //   // verifies: m-run-admission.admission, m-run-lifecycle.prepare
 //   public static async Task RunLifecycle() { ... }
 //
 // `requires` names what the machine must provide: cli (the rwh binary only), sandbox (the

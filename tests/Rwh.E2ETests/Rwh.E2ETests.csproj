@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/p-rwh.xml -->
+<!-- parents: @.frostline/graph/s-testing.xml -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

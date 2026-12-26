@@ -1,0 +1,17 @@
+<!-- parents: @.frostline/graph/s-testing.xml -->
+<m-test-evidence>
+  <purpose>Preserve scenario results and diagnostic artifacts and compute the suite exit code.</purpose>
+  <statements>
+    <verdict>One suite, one verdict. passed requires at least one executed check. failed, timeout, skipped and blocked inside the selection are failures and their statements are unverified. Exit 0 all passed, 1 any failure or skip, 3 only blocked, 2 usage or inventory error.</verdict>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Cli.Check` -> `CheckException` | `Cli.Failures`
+* `Program.Child` -> `E2E-Result` -> `Program.RunChild` -> `TestResult`
+* `Cli.CommandTimings` -> `commandMs`
+* `TestResult.ToJson` -> `scenario.json` + `results.json`
+* `Program.Summary` -> `summary.md`
+* `Program.Retain` -> `Program.Prune` | `Directory.Delete`
+* `Program.Rotate` -> `.work/tests/`]]>
+  </codemap>
+</m-test-evidence>

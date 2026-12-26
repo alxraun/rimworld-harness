@@ -1,4 +1,4 @@
-<!-- parents: @.frostline/graph/m-checks.xml -->
+<!-- parents: @.frostline/graph/s-testing.xml -->
 # RimWorldHarness E2E tests
 
 Public CLI and disk only. Contracts: the Frostline graph; each scenario cites the statements it verifies by FQID in the header above its method (`--list` prints them, `results.json` carries them). Report deviations with expected and actual values. Never count unexecuted checks as passes.

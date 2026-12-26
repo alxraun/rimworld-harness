@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-project.xml, @.frostline/graph/m-game-installation.xml, @.frostline/graph/m-run-state.xml
+// parents: @.frostline/graph/m-run-state.xml, @.frostline/graph/m-game-installation.xml
 using System.Text.Json;
 using Rwh.Protocol;
 

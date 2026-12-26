@@ -11,7 +11,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.ModManager.Validate` -> `Rwh.Mods.ModResolver.Select` -> `Rwh.Configuration.Selection` + `Rwh.Configuration.Manifest.Profiles` -> `Plan`
+* `Rwh.Mods.ModManager.Validate` -> `Rwh.Mods.ModResolver.Select` -> `Rwh.Selection` + `Rwh.Manifest.Profiles` -> `Plan`
 * `Rwh.Mods.ModResolver.Select` -> `OfficialMods` + `Dlc` + `Users` -> `PROFILE_NOT_FOUND` | `MOD_NOT_FOUND` | `INVALID_ARGUMENT`]]>
   </codemap>
 </m-mod-resolution>

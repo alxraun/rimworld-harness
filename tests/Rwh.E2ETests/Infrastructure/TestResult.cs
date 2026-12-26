@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/p-rwh.xml, @.frostline/graph/s-supervisor.xml, @.frostline/graph/s-sandbox.xml, @.frostline/graph/s-protocol.xml
+// parents: @.frostline/graph/m-test-evidence.xml
 using System.Text.Json.Nodes;
 
 namespace Rwh.E2ETests;

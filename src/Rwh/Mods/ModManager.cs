@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-mod-manager.xml, @.frostline/graph/m-mod-storage.xml
+// parents: @.frostline/graph/m-mod-resolution.xml, @.frostline/graph/m-mod-storage.xml, @.frostline/graph/m-steamcmd.xml
 using static Rwh.Mods.ModStorage;
 using static Rwh.Mods.ModResolver;
 using static Rwh.Mods.Workshop;

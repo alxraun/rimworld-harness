@@ -14,10 +14,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Cli.Parse` -> `Rwh.Cli.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
+* `Rwh.Cli.Parse` -> `Rwh.Options` -> `Command` == `init` | `run` | `status` | `stop` | `exec` | `update-mods` | `reset` | `clean`
 * `Rwh.Cli.Parse` -> `--help` => `Rwh.Help.Text` | `--help <topic>` => `Rwh.Help.Topic`
 * `Rwh.Cli.Parse` -> `--version` => `Rwh.Build.Product` + `Rwh.Build.Commit` + `Rwh.Protocol.Wire.Version`
-* `Rwh.Cli.Parse` -> `--json` | `-q` | `-v` | `--config` -> `Rwh.Cli.Options`
-* `Rwh.Cli.Options.Args` -> `Rwh.Configuration.Manifest.Game.Args` + `Rwh.Cli.Options.Args`]]>
+* `Rwh.Cli.Parse` -> `--json` | `-q` | `-v` | `--config` -> `Rwh.Options`
+* `Rwh.Options.Args` -> `Rwh.Manifest.Game.Args` + `Rwh.Options.Args`]]>
   </codemap>
 </m-commands>

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/m-adaptation.xml, @.frostline/graph/m-readiness.xml, @.frostline/graph/m-hooks.xml, @.frostline/graph/m-development.xml
+// parents: @.frostline/graph/s-runtime.xml, @.frostline/graph/m-test-mod.xml, @.frostline/graph/m-readiness.xml, @.frostline/graph/m-dpa.xml, @.frostline/graph/s-scripting.xml
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
@@ -78,7 +78,7 @@ public static class GameTests
 // requires: cli sandbox game
 // serial: real game timing windows
 // timeout: 900
-// verifies: s-runtime.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope
+// verifies: m-test-mod.game-verification, m-game-thread.context, m-compilation.references, m-assembly-loading.coexistence, m-script-execution.token-scope
     public static async Task GameRuntime()
     {
         await Game.Mount();

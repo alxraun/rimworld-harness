@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-checks.xml
+// parents: @.frostline/graph/m-test-scheduling.xml
 namespace Rwh.E2ETests;
 
 static class TestScheduler

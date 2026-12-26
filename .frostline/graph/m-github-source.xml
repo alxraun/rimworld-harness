@@ -12,9 +12,8 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Mods.GithubReleases.Fetch` -> `https://api.github.com/repos/<owner>/<repo>/releases/tags/<tag>` -> `Rwh.Mods.GithubReleases.Archive`
-* `Rwh.Mods.GithubReleases.Find` -> `asset` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND`
-* `Rwh.Mods.GithubReleases.Latest` -> `releases/latest` -> `tag_name`
-* `Rwh.Mods.GithubReleases.Archive` -> `sha256` => `CHECKSUM_MISMATCH`]]>
+* `Rwh.Mods.GithubReleases.Fetch` -> `GithubReleases.Archive` -> `GithubReleases.Archive.Find`
+* `GithubReleases.Fetch` -> `ASSET_AMBIGUOUS` | `ASSET_NOT_FOUND` | `CHECKSUM_MISMATCH`
+* `GithubReleases.Latest` -> `releases/latest` -> `tag_name`]]>
   </codemap>
 </m-github-source>

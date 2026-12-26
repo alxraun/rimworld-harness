@@ -1,0 +1,16 @@
+<!-- parents: @.frostline/graph/s-testing.xml -->
+<m-test-fixtures>
+  <purpose>Prepare independent stands and coordinate reuse of compatible game sessions.</purpose>
+  <statements>
+    <stands>Initialize stands through the public CLI. Compatible scenarios may share a project and game after verified cleanup. Keep independent results and start a fresh stand after a failed scenario.</stands>
+  </statements>
+  <codemap>
+  <![CDATA[
+* `Program.RunGroup` -> `Program.RunChild` -> `Program.Child` -> `Cli.Configure`
+* `Cli.InitStand` | `GameFixture.Mount` -> `rwh.init`
+* `LibraryTests.StartMapSession` -> `GameFixture.Mount` + `GameFixture.Run` | `Cli.Call(status)`
+* `LibraryTests.EndMapSession` -> `RwhGame.ExitToMenu` | `Cli.Call(stop)`
+* `LibraryTests.EndMapSession` -> `GameFixture.Audit`
+* `Program.Child` -> `Cli.Cleanup`]]>
+  </codemap>
+</m-test-fixtures>

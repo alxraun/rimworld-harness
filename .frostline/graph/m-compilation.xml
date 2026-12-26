@@ -10,8 +10,10 @@
   </statements>
   <codemap>
   <![CDATA[
-* `RwhRuntime.Scripting.Compiler.Execute` -> `Packet` -> `CSharpScript` -> `ScriptOptions` -> `Sources` -> `ScriptLoadContext`
-* `RwhRuntime.Scripting.ScriptSourceResolver` -> `Packet.sources` -> `OpenRead` -> `ResolveReference`
-* `RwhRuntime.Scripting.Link` -> `from` + `literal` + `target`]]>
+* `RwhRuntime.Scripting.Compiler.Execute` -> `Packet` -> `ScriptOptions`
+* `AssemblyReferences.Live` -> `AssemblyReferences.Reference` -> `ScriptOptions.WithReferences`
+* `ScriptOptions.WithSourceResolver` -> `ScriptSourceResolver.ResolveReference` -> `ScriptSourceResolver.OpenRead`
+* `CSharpScript.Create` -> `GetCompilation` -> `Emit` -> `ScriptLoadContext.LoadFromStream`
+* `DiagnosticSeverity.Error` => `COMPILE_ERROR`]]>
   </codemap>
 </m-compilation>

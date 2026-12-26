@@ -24,11 +24,14 @@
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Cli.Main` -> `Rwh.Cli.Parse` -> `Rwh.Workspace.Locate` -> `Rwh.Workspace.Init` | `Rwh.Supervisor.SupervisorClient.Control` | `Rwh.Supervisor.RuntimeClient.Exec` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
-* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `Rwh.Supervisor.RunAdmission.Admit` -> `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch` -> `RwhRuntime.RuntimeMod`
-* `RwhRuntime.RuntimeServer.Start` -> `Rwh.Protocol.Wire.Serve` -> `Rwh.Protocol.Wire.Connect` -> `Rwh.Supervisor.RuntimeClient.GameCall` | `Rwh.Supervisor.RuntimeClient.Exec`
-* `RwhRuntime.Rwh` -> `RwhRuntime.Screen` + `RwhRuntime.Mouse` + `RwhRuntime.Keyboard` + `RwhRuntime.DPA` + `RwhRuntime.GameScheduler.Wait`
-* `Rwh.Mods.ModManager` -> `Rwh.Mods.ModSync.Sync` + `Rwh.Mods.ModStorage` + `Rwh.Mods.ModOrder.Resolve` + `Rwh.Mods.ModResolver` + `Rwh.Mods.SteamCmd` + `Rwh.Mods.Workshop` + `Rwh.Mods.GithubReleases` + `Rwh.Mods.LocalSource`
-* `src/Rwh/Rwh.csproj` -> `Rwh.Protocol` + `RwhRuntime.Scripting` + `Runtime.zip`]]>
+* `RimWorldHarness.slnx` -> `src/Rwh` + `src/Rwh.Protocol` + `src/Rwh.Runtime` + `src/Rwh.Runtime.Scripting`
+* `Rwh.Cli.Main` -> `Rwh.Workspace.Locate` -> `Rwh.Workspace.Init` | `Rwh.Supervisor.SupervisorClient.Control` | `Rwh.Supervisor.RuntimeClient.Exec` | `Rwh.Mods.ModManager.Update` | `Rwh.Cli.Maintain`
+* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `Rwh.Supervisor.RunCoordinator.Run` -> `Rwh.Supervisor.Processes.Start`
+* `Rwh.Supervisor.Processes.Start` -> `Rwh.Sandbox.Linux.Launch` | `Rwh.Sandbox.Mac.Launch` | `Rwh.Sandbox.Windows.Launch`
+* `RwhRuntime.RuntimeMod` -> `RwhRuntime.RuntimeServer.Start` -> `Rwh.Protocol.Wire.Serve`
+* `RwhRuntime.ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute` -> `RwhRuntime.GameSynchronizationContext.Dispatch`
+* `src/Rwh/Rwh.csproj` -> `Runtime.zip` -> `rwh`
+* `Rwh.E2ETests.Program.Main` -> `rwh` + `Rwh.FakeGame` | `Rwh.TestMod`
+* `scripts/release.py` -> `rwh`]]>
   </codemap>
 </p-rwh>

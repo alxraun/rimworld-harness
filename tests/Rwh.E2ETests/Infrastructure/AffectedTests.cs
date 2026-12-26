@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-checks.xml
+// parents: @.frostline/graph/m-test-discovery.xml
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 

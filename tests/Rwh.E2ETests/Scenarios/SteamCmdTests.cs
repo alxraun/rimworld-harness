@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-steamcmd.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-commands.xml, @.frostline/graph/p-rwh.xml
+// parents: @.frostline/graph/m-steamcmd.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-commands.xml
 using System.Text;
 
 namespace Rwh.E2ETests;
