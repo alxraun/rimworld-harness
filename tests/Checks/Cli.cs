@@ -204,9 +204,10 @@ public static class Cli
         int exit = code == "INVALID_ARGUMENT" ? 2 : code == "INTERRUPTED" ? 130 : 1;
         var result = await Raw(true, stdin, cwd, args);
         string? actual = (string?)result.Json?["error"];
+        // Before Check: a sandbox-less host must block the scenario, not record a failure.
+        if (actual == "SANDBOX_UNAVAILABLE") { Blocked = result.Json?["message"]?.ToString() ?? "SANDBOX_UNAVAILABLE"; throw new BlockedException(Blocked); }
         bool ok = actual == code && result.Code == exit;
         Check(ok, $"rwh {result.Command} is refused with {code}", $"{code}, exit {exit}", result);
-        if (actual == "SANDBOX_UNAVAILABLE") { Blocked = result.Json?["message"]?.ToString() ?? "SANDBOX_UNAVAILABLE"; throw new BlockedException(Blocked); }
         if (!ok) throw new CheckException($"rwh {result.Command}: expected {code}");
         return result.Json!;
     }
@@ -323,7 +324,9 @@ public sealed class Background(Process process, Task<Task<CallResult>> done)
     public async Task<CallResult> Result(CancellationToken ct = default)
     {
         var inner = await done.WaitAsync(ct);
-        return await inner;
+        var result = await inner;
+        if ((string?)result.Json?["error"] == "SANDBOX_UNAVAILABLE") { Cli.Blocked = (string?)result.Json?["message"] ?? "SANDBOX_UNAVAILABLE"; throw new BlockedException(Cli.Blocked); }
+        return result;
     }
     public void Kill()
     {
