@@ -128,9 +128,15 @@ sealed class RunCoordinator(RunState s,Keys keys)
         {
             s.Step="stopping";s.Lifecycle.Save(RunPhase.Stopping);
             var deadline=s.StopAt!.Value.AddSeconds(s.Manifest.Timeouts.Stop);
-            try {await RuntimeClient.GameCall(s,"shutdown",Math.Min(1000,(int)Math.Max(1,(deadline-DateTime.UtcNow).TotalMilliseconds)),default);}
-            catch(Exception e){s.Log("Graceful shutdown: "+e.Message);}
-            if(deadline>DateTime.UtcNow) await Task.WhenAny(exit,Task.Delay(TimeSpan.FromMilliseconds(Math.Max(0,(deadline-DateTime.UtcNow).TotalMilliseconds))));
+            // The runtime server may not be listening yet when a stop arrives
+            // during starting; retry the graceful shutdown until the deadline.
+            while(!game.HasExited && deadline>DateTime.UtcNow)
+            {
+                try {await RuntimeClient.GameCall(s,"shutdown",Math.Min(1000,(int)Math.Max(1,(deadline-DateTime.UtcNow).TotalMilliseconds)),default);}
+                catch(Exception e){s.Log("Graceful shutdown: "+e.Message);}
+                if(game.HasExited) break;
+                await Task.WhenAny(exit,Task.Delay(TimeSpan.FromMilliseconds(Math.Min(1000,Math.Max(1,(deadline-DateTime.UtcNow).TotalMilliseconds)))));
+            }
             if(!game.HasExited)
             {
                 s.Forced=true;s.Lifecycle.Save();
