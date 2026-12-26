@@ -157,15 +157,7 @@ public static class Program
         bool needGame = game != null && chosen.Any(s => Has(s, "game"));
         try
         {
-            var artifacts = new TestArtifacts(repository);
-            if (needFake || needGame) binary ??= await artifacts.Host();
-            if (binary != null && !File.Exists(binary)) throw new IOException($"rwh binary not found: {binary}");
-            if (needFake)
-            {
-                standIn ??= await artifacts.FakeGame();
-                if (!File.Exists(standIn)) throw new IOException($"FakeGame binary not found: {standIn}");
-            }
-            if (needGame) await artifacts.TestMod();
+            (binary, standIn) = await TestArtifacts.Prepare(repository, binary, standIn, needFake, needGame);
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {

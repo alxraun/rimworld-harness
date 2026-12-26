@@ -12,7 +12,7 @@
   <codemap>
   <![CDATA[
 * `dotnet publish src/Rwh/Rwh.csproj` -> `-r linux-x64` => `rwh-linux-x64` | `-r win-x64` => `rwh-win-x64.exe` | `-r osx-x64` => `rwh-osx-x64` | `-r osx-arm64` => `rwh-osx-arm64`
-* `src/Rwh/Rwh.csproj` -> `Target Bundle` -> `Runtime.zip` -> `RwhRuntime.dll` + `Rwh.Protocol.dll` + `Private/*.dll` + `About/About.xml`
+* `src/Rwh/Rwh.csproj` -> `MSBuild/Rwh.Runtime.targets` -> `Runtime.zip` -> `RwhRuntime.dll` + `Rwh.Protocol.dll` + `Private/*.dll` + `About/About.xml`
 * `scripts/release.py` -> `dotnet publish -p:Version` -> `artifacts/<version>/` -> `hashlib.sha256` -> `checksums.txt` -> `git tag -a` -> `gh release create --draft` -> `gh release upload` -> `gh release view --json assets` -> `gh release edit --draft=false`
 * `scripts/release.py` -> `--dry-run` => `artifacts/` | `--resume` => `gh release upload --clobber` | `prerelease` => `--prerelease`
 * `scripts/install.sh` | `scripts/install.ps1` -> `releases/latest` | `--version` => `releases/download/<tag>/rwh-<platform>` + `checksums.txt` -> `sha256 == checksums.txt` => `mv` -> `~/.local/bin/rwh` | `%LOCALAPPDATA%/Programs/Rwh/rwh.exe`

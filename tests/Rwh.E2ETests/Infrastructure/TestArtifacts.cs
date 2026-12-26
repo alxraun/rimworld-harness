@@ -4,46 +4,56 @@ using System.Reflection;
 
 namespace Rwh.E2ETests;
 
-internal sealed class TestArtifacts(string repository)
+internal static class TestArtifacts
 {
-    readonly string configuration = typeof(TestArtifacts).Assembly
-        .GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
-
-    async Task<string> Dotnet(string command, string project, params string[] options)
+    public static async Task<(string? Host, string? FakeGame)> Prepare(
+        string repository, string? host, string? fakeGame, bool needFake, bool needGame)
     {
-        Console.WriteLine($"Preparing {project} ({configuration})");
+        if (host != null && !File.Exists(host)) throw new IOException($"rwh binary not found: {host}");
+        if (needFake && fakeGame != null && !File.Exists(fakeGame))
+            throw new IOException($"FakeGame binary not found: {fakeGame}");
+
+        bool buildHost = host == null && (needFake || needGame);
+        bool buildFake = fakeGame == null && needFake;
+        if (!buildHost && !buildFake && !needGame) return (host, fakeGame);
+
+        var configuration = typeof(TestArtifacts).Assembly
+            .GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+        var manifest = Path.Combine(repository, ".work", "tests", $"artifacts-{Guid.NewGuid():N}.txt");
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = repository,
             UseShellExecute = false,
-            RedirectStandardOutput = true,
-            ArgumentList = { command, project, "-c", configuration, "-m:1", "--disable-build-servers" }
+            ArgumentList =
+            {
+                "msbuild", "-restore", "MSBuild/Rwh.TestArtifacts.proj", "-nologo", "-v:quiet", "-m:1", "-nr:false",
+                $"-p:Configuration={configuration}", $"-p:ManifestPath={manifest}",
+                $"-p:NeedHost={buildHost}", $"-p:NeedFakeGame={buildFake}", $"-p:NeedTestMod={needGame}"
+            }
         };
-        foreach (string option in options) start.ArgumentList.Add(option);
-        using var process = Process.Start(start)!;
-        var output = await process.StandardOutput.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        if (process.ExitCode != 0)
-            throw new IOException($"dotnet {command} {project} failed ({process.ExitCode})\n{output}");
-        return output;
-    }
 
-    public async Task<string> Host()
-    {
-        // Request Build explicitly. Without a target MSBuild only evaluates properties.
-        var output = await Dotnet("build", "src/Rwh", "-t:Build", "-getProperty:TargetDir");
-        string directory = output.TrimEnd().Split('\n')[^1];
-        if (!Path.IsPathFullyQualified(directory))
-            throw new IOException($"MSBuild did not return an absolute host output path.\n{output}");
-        return Path.Combine(directory, OperatingSystem.IsWindows() ? "rwh.exe" : "rwh");
-    }
+        Console.WriteLine($"Preparing test artifacts ({configuration})");
+        try
+        {
+            using var process = Process.Start(start)!;
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0) throw new IOException($"MSBuild failed ({process.ExitCode})");
 
-    public async Task<string> FakeGame()
-    {
-        string directory = Path.Combine(repository, ".work", "tests", "pub", configuration);
-        await Dotnet("publish", "tests/Rwh.FakeGame", "-p:PublishSingleFile=false", "-o", directory);
-        return Path.Combine(directory, Install.Executable);
-    }
+            var lines = await File.ReadAllLinesAsync(manifest);
+            string Artifact(string name)
+            {
+                var line = lines.FirstOrDefault(l => l.StartsWith(name + "=", StringComparison.Ordinal));
+                var path = line?[(name.Length + 1)..];
+                if (!File.Exists(path)) throw new IOException($"Missing {name} artifact: {path}");
+                return path;
+            }
 
-    public Task TestMod() => Dotnet("build", "tests/Rwh.TestMod");
+            if (needGame) Artifact("TestMod");
+            return (buildHost ? Artifact("Host") : host, buildFake ? Artifact("FakeGame") : fakeGame);
+        }
+        finally
+        {
+            File.Delete(manifest);
+        }
+    }
 }

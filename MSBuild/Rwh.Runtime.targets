@@ -1,0 +1,40 @@
+<!-- parents: @.frostline/graph/m-distribution.xml -->
+<Project>
+  <ItemGroup>
+    <EmbeddedResource Include="$(IntermediateOutputPath)Runtime.zip" LogicalName="Runtime.zip"/>
+  </ItemGroup>
+
+  <Target Name="RuntimeInputs" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <Stage>$(IntermediateOutputPath)Bundle</Stage>
+      <BundleInputs>$(IntermediateOutputPath)Runtime.inputs</BundleInputs>
+    </PropertyGroup>
+    <!-- Project references build the game libraries without the host's publish RID. -->
+    <MSBuild Projects="../Rwh.Runtime/Rwh.Runtime.csproj;../Rwh.Protocol/Rwh.Protocol.csproj"
+             Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained">
+      <Output TaskParameter="TargetOutputs" ItemName="RuntimeDll"/>
+    </MSBuild>
+    <MSBuild Projects="../Rwh.Runtime.Scripting/Rwh.Runtime.Scripting.csproj"
+             Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained">
+      <Output TaskParameter="TargetOutputs" ItemName="ScriptingDll"/>
+    </MSBuild>
+    <ItemGroup>
+      <RuntimeAbout Include="../Rwh.Runtime/About/About.xml"/>
+      <PrivateDll Include="%(ScriptingDll.RootDir)%(ScriptingDll.Directory)*.dll"/>
+    </ItemGroup>
+    <Error Condition="!Exists('%(ScriptingDll.Identity)')" Text="Missing %(ScriptingDll.Identity)"/>
+    <!-- A removed dependency cannot invalidate the archive through timestamps alone. -->
+    <WriteLinesToFile File="$(BundleInputs)" Lines="@(RuntimeAbout);@(RuntimeDll);@(PrivateDll)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true"/>
+  </Target>
+
+  <Target Name="Bundle" BeforeTargets="PrepareResources" DependsOnTargets="RuntimeInputs"
+          Inputs="$(MSBuildProjectFullPath);$(MSBuildThisFileFullPath);$(BundleInputs);@(RuntimeAbout);@(RuntimeDll);@(PrivateDll)"
+          Outputs="$(IntermediateOutputPath)Runtime.zip">
+    <RemoveDir Directories="$(Stage)"/>
+    <Copy SourceFiles="@(RuntimeAbout)" DestinationFolder="$(Stage)/About"/>
+    <Copy SourceFiles="@(RuntimeDll)" DestinationFolder="$(Stage)/Assemblies"/>
+    <Copy SourceFiles="@(PrivateDll)" DestinationFolder="$(Stage)/Private"/>
+    <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="$(IntermediateOutputPath)Runtime.zip" Overwrite="true"/>
+  </Target>
+</Project>

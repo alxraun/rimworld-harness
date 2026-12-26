@@ -1,0 +1,51 @@
+<!-- parents: @.frostline/graph/m-test-fixtures.xml -->
+<Project DefaultTargets="PrepareTestArtifacts">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <NeedHost Condition="'$(NeedHost)' == ''">true</NeedHost>
+    <Scratch>$(MSBuildThisFileDirectory)../.work/tests/</Scratch>
+    <ManifestPath Condition="'$(ManifestPath)' == ''">$(Scratch)test-artifacts.manifest</ManifestPath>
+    <PublishDir>$([MSBuild]::NormalizeDirectory('$(Scratch)', 'pub', '$(Configuration)'))</PublishDir>
+    <ExeExtension Condition="'$(OS)' == 'Windows_NT'">.exe</ExeExtension>
+  </PropertyGroup>
+  <ItemGroup>
+    <Host Include="../src/Rwh/Rwh.csproj" Condition="'$(NeedHost)' == 'true'"/>
+    <Fake Include="../tests/Rwh.FakeGame/Rwh.FakeGame.csproj" Condition="'$(NeedFakeGame)' == 'true'">
+      <AdditionalProperties>PublishSingleFile=false;PublishDir=$(PublishDir)</AdditionalProperties>
+    </Fake>
+    <Mod Include="../tests/Rwh.TestMod/Rwh.TestMod.csproj" Condition="'$(NeedTestMod)' == 'true'"/>
+  </ItemGroup>
+
+  <!-- dotnet msbuild -restore evaluates the projects again after NuGet creates imports. -->
+  <Target Name="Restore">
+    <MSBuild Projects="@(Host);@(Fake);@(Mod)" Targets="Restore" Properties="Configuration=$(Configuration)"/>
+  </Target>
+  <Target Name="PrepareHost" Condition="'@(Host)' != ''">
+    <MSBuild Projects="@(Host)" Targets="Build" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="HostDll"/>
+    </MSBuild>
+    <ItemGroup>
+      <Artifact Include="Host=%(HostDll.RootDir)%(HostDll.Directory)%(HostDll.Filename)$(ExeExtension)"/>
+    </ItemGroup>
+  </Target>
+  <Target Name="PrepareFakeGame" Condition="'@(Fake)' != ''">
+    <MSBuild Projects="@(Fake)" Targets="Publish;GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="FakeDll"/>
+    </MSBuild>
+    <ItemGroup>
+      <Artifact Include="FakeGame=$(PublishDir)%(FakeDll.Filename)$(ExeExtension)"/>
+    </ItemGroup>
+  </Target>
+  <Target Name="PrepareTestMod" Condition="'@(Mod)' != ''">
+    <MSBuild Projects="@(Mod)" Targets="Build" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="ModDll"/>
+    </MSBuild>
+    <ItemGroup>
+      <Artifact Include="TestMod=%(ModDll.FullPath)"/>
+    </ItemGroup>
+  </Target>
+  <Target Name="PrepareTestArtifacts" DependsOnTargets="PrepareHost;PrepareFakeGame;PrepareTestMod">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(ManifestPath)'))"/>
+    <WriteLinesToFile File="$(ManifestPath)" Lines="@(Artifact)" Overwrite="true" Encoding="UTF-8"/>
+  </Target>
+</Project>

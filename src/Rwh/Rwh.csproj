@@ -24,26 +24,6 @@
     <EmbeddedResource Include="Skill/**/*.md" LogicalName="Skill.%(Filename).md"/>
     <!-- RecursiveDir carries OS-specific separators; all csx live directly under Skill/lib, so the name is flat and portable. -->
     <EmbeddedResource Include="Skill/**/*.csx" LogicalName="Skill.lib/%(Filename)%(Extension)"/>
-    <EmbeddedResource Include="$(IntermediateOutputPath)Runtime.zip" LogicalName="Runtime.zip"/>
   </ItemGroup>
-  <!-- Gather outputs after building the runtime, including on a clean checkout. -->
-  <Target Name="RuntimeInputs" DependsOnTargets="ResolveProjectReferences">
-    <PropertyGroup>
-      <Stage>$(IntermediateOutputPath)Bundle</Stage>
-    </PropertyGroup>
-    <ItemGroup>
-      <RuntimeAbout Include="../Rwh.Runtime/About/About.xml"/>
-      <RuntimeDll Include="../Rwh.Runtime/bin/$(Configuration)/$(TargetFramework)/RwhRuntime.dll;../Rwh.Runtime/bin/$(Configuration)/$(TargetFramework)/Rwh.Protocol.dll"/>
-      <PrivateDll Include="../Rwh.Runtime.Scripting/bin/$(Configuration)/$(TargetFramework)/*.dll"/>
-    </ItemGroup>
-  </Target>
-  <Target Name="Bundle" BeforeTargets="PrepareResources" DependsOnTargets="RuntimeInputs"
-          Inputs="$(MSBuildProjectFullPath);@(RuntimeAbout);@(RuntimeDll);@(PrivateDll)"
-          Outputs="$(IntermediateOutputPath)Runtime.zip">
-    <RemoveDir Directories="$(Stage)" />
-    <Copy SourceFiles="@(RuntimeAbout)" DestinationFolder="$(Stage)/About"/>
-    <Copy SourceFiles="@(RuntimeDll)" DestinationFolder="$(Stage)/Assemblies"/>
-    <Copy SourceFiles="@(PrivateDll)" DestinationFolder="$(Stage)/Private"/>
-    <ZipDirectory SourceDirectory="$(Stage)" DestinationFile="$(IntermediateOutputPath)Runtime.zip" Overwrite="true"/>
-  </Target>
+  <Import Project="$(MSBuildDir)Rwh.Runtime.targets"/>
 </Project>
