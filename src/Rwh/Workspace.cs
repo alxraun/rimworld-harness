@@ -159,22 +159,37 @@ static class Workspace
         string exe=OperatingSystem.IsWindows()?"RimWorldWin64.exe":"RimWorld";
         if(OperatingSystem.IsMacOS())
         {
-            var bundle=Directory.GetDirectories(path,"*.app").FirstOrDefault()??throw new Failure("GAME_NOT_FOUND","Missing game bundle");
-            return Directory.GetFiles(Path.Combine(bundle,"Contents/MacOS"),"RimWorld*").First();
+            if(Directory.GetDirectories(path,"*.app").FirstOrDefault() is { } bundle)
+                return Directory.GetFiles(Path.Combine(bundle,"Contents/MacOS"),"RimWorld*").First();
+            // Experimental/stand-in layout: a flat directory like on Linux. The real Steam
+            // installation always ships a .app bundle, so a missing flat fallback is an error.
+            string flat=Path.GetFullPath(Path.Combine(path,exe));
+            if(!File.Exists(flat)) throw new Failure("GAME_NOT_FOUND","Missing game bundle");
+            return flat;
         }
         if(OperatingSystem.IsWindows()&&!File.Exists(Path.Combine(path,exe))) exe="RimWorld.exe";
         return Path.GetFullPath(Path.Combine(path,exe));
+    }
+
+    // macOS keeps game content inside the .app bundle; flat (Linux-like) layouts keep it at the root.
+    static string MacContent(string path,string rel)
+    {
+        string p=path;
+        if(OperatingSystem.IsMacOS()&&Directory.GetDirectories(path,"*.app").FirstOrDefault() is { } bundle)
+            p=Path.Combine(bundle,"Contents","Resources");
+        return Path.Combine(p,rel);
     }
 
     public static string Verify(string path,string? expected)
     {
         CheckPath(path);
         var exe=Executable(path);
-        if(!File.Exists(exe)||!File.Exists(path+"/Data/Core/About/About.xml")||!File.Exists(path+"/Version.txt")||
+        string about=MacContent(path,"Data/Core/About/About.xml"), versionFile=MacContent(path,"Version.txt");
+        if(!File.Exists(exe)||!File.Exists(about)||!File.Exists(versionFile)||
            !(OperatingSystem.IsMacOS()?Directory.EnumerateFiles(path,"Assembly-CSharp.dll",SearchOption.AllDirectories).Any():File.Exists(path+"/Assembly-CSharp.dll")) ||
            (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(exe)&(UnixFileMode.UserExecute|UnixFileMode.GroupExecute|UnixFileMode.OtherExecute))==0))
             throw new Failure("GAME_NOT_FOUND","Incomplete RimWorld installation in "+path);
-        string version=Regex.Match(File.ReadAllText(path+"/Version.txt"),@"\d+\.\d+(?:\.\d+)*").Value;
+        string version=Regex.Match(File.ReadAllText(versionFile),@"\d+\.\d+(?:\.\d+)*").Value;
         if(!Version.TryParse(version,out var v)||v<new Version(1,7)||expected!=null && version!=expected && !version.StartsWith(expected+".",StringComparison.Ordinal))
             throw new Failure("GAME_VERSION_MISMATCH",$"Found {version}, require {expected??"1.7+"}.");
         return version;
