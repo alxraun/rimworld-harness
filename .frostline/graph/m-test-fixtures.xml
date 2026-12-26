@@ -6,6 +6,10 @@
   </statements>
   <codemap>
   <![CDATA[
+* `Program.Parent` -> `TestArtifacts.Host` | `--rwh`
+* `TestArtifacts.Host` -> `src/Rwh/Rwh.csproj` -> `TargetDir`
+* `Program.Parent` -> `TestArtifacts.FakeGame` | `--fake-game`
+* `Program.Parent` -> `TestArtifacts.TestMod` -> `tests/Rwh.TestMod/Assemblies/TestMod.dll`
 * `Program.RunGroup` -> `Program.RunChild` -> `Program.Child` -> `Cli.Configure`
 * `Cli.InitStand` | `GameFixture.Mount` -> `rwh.init`
 * `LibraryTests.StartMapSession` -> `GameFixture.Mount` + `GameFixture.Run` | `Cli.Call(status)`

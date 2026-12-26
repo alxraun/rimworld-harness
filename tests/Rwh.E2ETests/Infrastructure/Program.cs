@@ -32,7 +32,7 @@ public static class Program
     static void Usage()
     {
         Console.WriteLine("""
-            Rwh.E2ETests <rwh-binary> <fake-game-binary> [selection...] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
+            Rwh.E2ETests [selection...] [--rwh FILE] [--fake-game FILE] [--game-path DIR] [--session DIR] [--keep] [--keep-sessions N] [--jobs N] [--list]
 
             selection: quick (smoke tests), affected (local Git changes), scenario name, name prefix (run/), a requirement (cli, sandbox, game, network) or all.
                        A requirement selects every scenario whose most demanding requirement it is.
@@ -41,10 +41,12 @@ public static class Program
                        sandbox  the product sandbox and the stand-in process (includes cli)
                        game     a licensed RimWorld (needs --game-path), always -Headless (includes sandbox)
                        network  GitHub Releases and SteamCMD with their authorization
-            --game-path DIR        installation for scenarios that require game
+            --rwh FILE             use an existing host instead of building from source
+            --fake-game FILE       use an existing FakeGame publish directory via its executable
+            --game-path DIR        licensed installation for game scenarios (default: RWH_GAME_PATH)
             --session DIR          reuse DIR; default .work/tests/<timestamp>/
             --keep                 retain everything, including passing scenarios and copied installs
-            --keep-sessions N      keep the N newest sessions in .work/checks (default 5, 0 keeps all)
+            --keep-sessions N      keep the N newest sessions in .work/tests (default 5, 0 keeps all)
             --jobs N               run up to N scenarios at once (default: processor count / 4, at most 4; 1 is one after another).
                                    A scenario with a `serial:` header always runs alone, after the others.
             --list                 inventory with requirements and verified statements
@@ -55,19 +57,38 @@ public static class Program
     // ------------------------------------------------------------------ parent
     static async Task<int> Parent(string[] args)
     {
-        Root = Directory.GetCurrentDirectory();
-        if (args.Length < 2 || args.Contains("--help") || args.Contains("-h")) { Usage(); return args.Length < 2 ? 2 : 0; }
-        string binary = Path.GetFullPath(args[0]), standIn = Path.GetFullPath(args[1]);
-        string? game = null, session = null;
+        if (args.Contains("--help") || args.Contains("-h")) { Usage(); return 0; }
+        string? repository = TestDiscovery.RepositoryRoot(Directory.GetCurrentDirectory())
+            ?? TestDiscovery.RepositoryRoot(AppContext.BaseDirectory);
+        if (repository == null) { Console.Error.WriteLine("Cannot locate the repository (.frostline/graph)."); return 2; }
+        Root = repository;
+        string? binary = null, standIn = null, game = null, session = null;
+        // Keep the original two-path invocation for existing scripts.
+        int first = 0;
+        if (args.Length >= 2 && !args[0].StartsWith('-') && !args[1].StartsWith('-') &&
+            (File.Exists(args[0]) || Path.IsPathFullyQualified(args[0])))
+        {
+            binary = Path.GetFullPath(args[0]);
+            standIn = Path.GetFullPath(args[1]);
+            first = 2;
+        }
         string? sessionParent = null, sessionPrefix = null;
         bool keep = false, list = false;
         int keepSessions = DefaultKeepSessions;
         int jobs = -1;
         var selection = new List<string>();
-        for (int i = 2; i < args.Length; i++)
+        for (int i = first; i < args.Length; i++)
         {
+            if (args[i] is "--rwh" or "--fake-game" or "--game-path" or "--session" &&
+                (i + 1 == args.Length || string.IsNullOrWhiteSpace(args[i + 1]) || args[i + 1].StartsWith("--")))
+            {
+                Console.Error.WriteLine($"{args[i]} needs a path");
+                return 2;
+            }
             switch (args[i])
             {
+                case "--rwh": binary = Path.GetFullPath(args[++i]); break;
+                case "--fake-game": standIn = Path.GetFullPath(args[++i]); break;
                 case "--game-path": game = Path.GetFullPath(args[++i]); break;
                 case "--session": session = Path.GetFullPath(args[++i]); break;
                 case "--keep": keep = true; break;
@@ -83,11 +104,9 @@ public static class Program
                 default: selection.Add(args[i]); break;
             }
         }
-        if (game != null && !Directory.Exists(game)) { Console.WriteLine($"game path not found: {game}"); return 2; }
-        if (!File.Exists(binary)) { Console.WriteLine($"rwh binary not found: {binary}"); return 2; }
-        if (!File.Exists(standIn)) { Console.WriteLine($"stand-in binary not found: {standIn}"); return 2; }
-        string? repository = TestDiscovery.RepositoryRoot(Root);
-        if (repository == null) { Console.WriteLine($"no .frostline/graph found above {Root}"); return 2; }
+        if (game == null && Environment.GetEnvironmentVariable("RWH_GAME_PATH") is { Length: > 0 } path &&
+            Directory.Exists(path)) game = Path.GetFullPath(path);
+        if (game != null && !Directory.Exists(game)) { Console.Error.WriteLine($"game path not found: {game}"); return 2; }
 
         List<Scenario> all;
         try { all = TestDiscovery.Load(Sources()); }
@@ -117,6 +136,9 @@ public static class Program
             (sel.Equals("serial", StringComparison.OrdinalIgnoreCase) && s.Serial) ||
             s.Requires.Contains(sel, StringComparer.OrdinalIgnoreCase) && s.Requires.All(r => Rank(r) <= Rank(sel));
 
+        var unknown = selection.Where(sel => !all.Any(s => Matches(s, sel))).ToArray();
+        if (unknown.Length > 0) { Console.WriteLine("No scenario matches: " + string.Join(", ", unknown)); Usage(); return 2; }
+
         if (list)
         {
             var shown = selection.Count == 0 ? all : all.Where(s => selection.Any(sel => Matches(s, sel))).ToList();
@@ -131,15 +153,32 @@ public static class Program
 
         if (selection.Count == 0) selection.AddRange(["cli", "sandbox"]);
         var chosen = all.Where(s => selection.Any(sel => Matches(s, sel))).ToArray();
-        var unknown = selection.Where(sel => !all.Any(s => Matches(s, sel))).ToArray();
-        if (unknown.Length > 0) { Console.WriteLine("No scenario matches: " + string.Join(", ", unknown)); Usage(); return 2; }
+        bool needFake = chosen.Any(s => !Has(s, "game"));
+        bool needGame = game != null && chosen.Any(s => Has(s, "game"));
+        try
+        {
+            var artifacts = new TestArtifacts(repository);
+            if (needFake || needGame) binary ??= await artifacts.Host();
+            if (binary != null && !File.Exists(binary)) throw new IOException($"rwh binary not found: {binary}");
+            if (needFake)
+            {
+                standIn ??= await artifacts.FakeGame();
+                if (!File.Exists(standIn)) throw new IOException($"FakeGame binary not found: {standIn}");
+            }
+            if (needGame) await artifacts.TestMod();
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 2;
+        }
 
         session ??= SessionDirectory(Root, out sessionParent, out sessionPrefix);
         Directory.CreateDirectory(session);
-        string version = Version(binary);
+        string version = binary == null ? "unavailable" : Version(binary);
         Console.WriteLine($"E2E session {session}");
         Console.WriteLine($"rwh {binary} ({version})");
-        Console.WriteLine($"stand-in {standIn}");
+        if (standIn != null) Console.WriteLine($"FakeGame {standIn}");
         Console.WriteLine($"game {game ?? "(none)"} (-Headless)");
         Console.WriteLine($"OS {Environment.OSVersion} {RuntimeInformation.OSArchitecture}, {RuntimeInformation.FrameworkDescription}");
         Console.WriteLine($"scenarios: {chosen.Length} ({string.Join(", ", chosen.Select(s => s.Name))})");
@@ -165,7 +204,7 @@ public static class Program
                 result = !Available(scenario)
                     ? new TestResult(scenario.Name, scenario.Stand, "blocked", 0, [],
                         "requires game: pass --game-path DIR with a licensed RimWorld installation", "no game installation on this host (--game-path DIR)", 0, [])
-                    : await RunChild(binary, standIn, scenario, dir, game, shared, more);
+                    : await RunChild(binary!, standIn ?? "", scenario, dir, game, shared, more);
             }
             catch (Exception e) when (e is not OutOfMemoryException) { result = new TestResult(scenario.Name, scenario.Stand, "failed", 0, [], e.ToString(), null, 0, []); }
             results[i] = result;
@@ -377,7 +416,7 @@ public static class Program
             null, sw.ElapsedMilliseconds, lines.ToArray());
     }
 
-    static string Summary(List<TestResult> results, string session, string binary, string version, string? game)
+    static string Summary(List<TestResult> results, string session, string? binary, string version, string? game)
     {
         var text = new StringBuilder();
         text.AppendLine("# E2E summary");

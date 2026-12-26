@@ -210,11 +210,8 @@ def smoke_test(binary: Path, version: str) -> None:
 
 def run_tests(binary: Path) -> None:
     with step("Checks (cli sandbox)"):
-        run("dotnet", "build", "tests/Rwh.E2ETests", "-m:1", "--disable-build-servers")
-        run("dotnet", "publish", "tests/Rwh.FakeGame", "-m:1", "--disable-build-servers", "-p:PublishSingleFile=false", "-o", ".work/tests/pub/standin")
-        runner = ROOT / "tests" / "Rwh.E2ETests" / "bin" / "Debug" / "net10.0" / "Rwh.E2ETests"
-        stand_in = ROOT / ".work" / "tests" / "pub" / "standin" / "RimWorld"
-        result = run(runner, binary, stand_in, "cli", "sandbox", check=False)
+        result = run("dotnet", "run", "--project", "tests/Rwh.E2ETests", "--",
+                     "--rwh", binary, "cli", "sandbox", check=False)
         if result.returncode != 0:
             raise ReleaseError(f"checks (cli sandbox) exited {result.returncode}; see the session directory in the output above")
 
