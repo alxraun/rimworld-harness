@@ -3,7 +3,7 @@
   <purpose>Confine native Linux with system Bubblewrap.</purpose>
   <statements>
     <preflight>Find executable bwrap and setsid in absolute PATH entries, never install or bundle. Verify user and PID namespaces and mounts under current user before acceptance.</preflight>
-    <mounts>Minimal filesystem, shared network, selected devices, GPU, display, audio, locale, driver settings and only necessary XDG runtime sockets and display authorization for DISPLAY or WAYLAND_DISPLAY. Omit display credentials, display and audio sockets and GPU devices in headless launches.</mounts>
+    <mounts>Bind the game queue at /run/rwh/ipc. Minimal filesystem, shared network, selected devices, GPU, display, audio, locale, driver settings and only necessary XDG runtime sockets and display authorization for DISPLAY or WAYLAND_DISPLAY. Omit display credentials, display and audio sockets and GPU devices in headless launches.</mounts>
     <boundaries>On Linux x64, verify the system bwrap, the separate cases of missing bwrap and disabled user namespaces. On a test copy, allow writing to the game, Mods, AppData and current artifacts. Verify denial of access to dependency storage and state. A file in Temp survives run and init and disappears after reset and clean. A unique test secret from ENV must not reach the game or its descendants.</boundaries>
   </statements>
   <codemap>

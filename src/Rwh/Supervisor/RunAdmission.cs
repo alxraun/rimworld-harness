@@ -1,6 +1,5 @@
 // parents: @.frostline/graph/m-run-admission.xml
 using Rwh.Mods;
-using Rwh.Sandbox;
 
 namespace Rwh.Supervisor;
 
@@ -31,7 +30,6 @@ static class RunAdmission
         ModManager.Validate(m,options.Selection,options.SteamPath);
         Processes.Check();
         var state=new RunState {Run=(RunStore.Load()?.Run??0)+1,Manifest=m,Graphics=graphics,Args=args,Selection=options.Selection};
-        state.GamePipe=OperatingSystem.IsWindows()?Windows.Pipe(state.Group):state.PipeDir+"/game/runtime";
         state.Step="preparing mods and hooks";
         return state;
     }

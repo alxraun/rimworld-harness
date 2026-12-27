@@ -295,7 +295,7 @@ static class Help
           Without --yes: warn about saved games, list the targets and return
           CONFIRMATION_REQUIRED with exit 1. Never prompts, with or without a TTY.
           With --yes: removes .rwh/ (including history) and .agents/skills/rwh/ plus
-          project sandbox resources such as /tmp/rwh-<group>. The manifest, other
+          project sandbox resources. The manifest, other
           Skills, user files and the original game installation are kept.
 
         Returns removed with the removed resource list and warnings.

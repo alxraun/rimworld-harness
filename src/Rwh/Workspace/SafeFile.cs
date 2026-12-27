@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-game-process.xml, @.frostline/graph/m-game-installation.xml, @.frostline/graph/m-local-source.xml
+// parents: @.frostline/graph/m-run-state.xml, @.frostline/graph/m-game-process.xml, @.frostline/graph/m-game-installation.xml, @.frostline/graph/m-local-source.xml
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -49,6 +49,15 @@ static class SafeFile
     [DllImport("libc", SetLastError=true)] static extern int fstat(SafeFileHandle file, out Stat stat);
     [DllImport("libc", EntryPoint="fstat$INODE64", SetLastError=true)]
     static extern int DarwinStat(SafeFileHandle file, out Stat stat);
+
+    public static bool IsSingleLink(SafeFileHandle file)
+    {
+        bool mac=OperatingSystem.IsMacOS();
+        int rc=mac && RuntimeInformation.ProcessArchitecture==Architecture.X64
+            ? DarwinStat(file,out var stat) : fstat(file,out stat);
+        if(rc!=0) throw Error();
+        return (mac ? stat.DarwinLinks : stat.LinuxLinks)==1;
+    }
 
     static IOException Error() => new(new Win32Exception(Marshal.GetLastPInvokeError()).Message);
 

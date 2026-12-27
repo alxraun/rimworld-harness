@@ -1,20 +1,22 @@
 <!-- parents: @.frostline/graph/s-protocol.xml -->
 <m-transport>
-  <purpose>Authenticate and frame local Named Pipes.</purpose>
+  <purpose>Exchange authenticated local messages through project files.</purpose>
   <statements>
-    <encoding>One UTF-8 JSON object per LF, embedded newlines JSON escaped. Preserve partial reads and multiple frames per read. Reject oversized or malformed frames and bound stalled writes.</encoding>
-    <authentication>Separate random channel tokens per Run, protected reconnect data outside logs and CLI. Close malformed, wrong Run or wrong token before execution. Incompatibility returns VERSION_MISMATCH with localVersion and remoteVersion and terminates request.</authentication>
-    <endpoints>Use short owner-only Unix socket paths, expose only game endpoint to sandbox. Windows named pipes cross the AppContainer boundary with same-user checks at both ends. Never replay after channel loss.</endpoints>
-    <crossing>On Linux verify the Unix socket path when /tmp is separate. On Windows verify the connection across the AppContainer boundary. Seatbelt testing is deferred. Past HTTP tests do not confirm that Named Pipes work.</crossing>
-    <framing>Exercise v1 exchange through both sides of Rwh.Protocol. Verify a partially read line, multiple frames per read, a wrong token and Run number, an incompatible version, a disconnect before and after accepted, a late cancel and concurrent status and stop. Verify that a disconnect does not cause re-execution and that the game channel does not accept host control.</framing>
+    <encoding>Publish each frame by renaming a closed sibling without replacing an existing destination. Prefix one UTF-8 JSON line with its 32-byte HMAC-SHA256 tag. Limit JSON to 16 MiB and outstanding frames to 16 per direction. Serialize admission and publication across producers. Cap each endpoint at 64 MiB and 512 directory entries including subdirectories, in-flight frames and leases. Bound stalled writes.</encoding>
+    <authentication>Use separate random channel keys per Run. Authenticate the connection ID, direction, sequence and payload. Bind the request to a fresh server challenge. Reject malformed, unauthenticated or stale requests before dispatch. Return VERSION_MISMATCH with both versions for incompatible clients.</authentication>
+    <endpoints>Keep host and game queues under .rwh/state/ipc/{group}/. Expose only game/ to the game. Atomically claim each pending hello once. Pin queue directories and refuse linked or non-regular files. Detect peer exit with OS locks. Remove consumed and invalid frames, sweep abandoned exchanges without expiring live clients and retire finished queues. Recover the host queue independently of live game exchanges.</endpoints>
+    <crossing>Verify a deep Unicode project with different temporary directories between commands. Verify the game queue across native sandbox boundaries without sharing host control data.</crossing>
+    <framing>Exercise v1 exchange through both sides of Rwh.Protocol. Verify queue limits, recovery after capacity is freed, linked requests, unpublished temporary files, multiple ordered frames, a wrong token and Run number, an incompatible version, a disconnect before and after accepted, a late cancel and concurrent status and stop. Verify that a disconnect does not cause re-execution and that the game channel does not accept host control.</framing>
   </statements>
   <codemap>
   <![CDATA[
-* `Rwh.Protocol.Wire.Serve` -> `NamedPipeServerStream`
-* `Rwh.Protocol.Wire.Connect` -> `NamedPipeClientStream` + `PipeOptions.CurrentUserOnly`
-* `Rwh.Supervisor.RunConnection.Connect` -> `RunState.HostPipe` | `RunState.GamePipe`
-* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `RunState.KeyPath` -> `Keys.Host` + `Keys.Game`
-* `Wire.Read` -> `JsonLineReader.Read` -> `JsonNode.Parse`
+* `Rwh.Protocol.Wire.Serve` -> `QueueDirectory.Move` -> `FileChannel.Read`
+* `Rwh.Protocol.Wire.Connect` -> `FileChannel.Write` -> `QueueDirectory.Move`
+* `Rwh.Supervisor.RunConnection.Connect` -> `RunState.HostChannel` | `RunState.GameChannel`
+* `Rwh.Supervisor.SupervisorHost.MainLoop` -> `RunState.KeyPath` -> `IpcState.Read` -> `Keys.Host` + `Keys.Game`
+* `QueueDirectory.Reserve` -> `QueueDirectory.Create` | `QueueDirectory.Lease`
+* `Wire.Serve` -> `QueueDirectory.Sweep` -> `QueueDirectory.Alive`
+* `Wire.Read` -> `FileChannel.Read` -> `JsonNode.Parse`
 * `Rwh.Protocol.Wire` : `IDisposable`]]>
   </codemap>
 </m-transport>

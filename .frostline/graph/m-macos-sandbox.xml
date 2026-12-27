@@ -2,7 +2,7 @@
 <m-macos-sandbox>
   <purpose>Apply Seatbelt before native macOS game execution.</purpose>
   <statements>
-    <policy>Generate a profile using canonical paths including required startup environment and socket access, enforce on descendants. Custom SBPL stability is unconfirmed. Verify on future macOS stand.</policy>
+    <policy>Generate a profile using canonical paths including required startup environment and access to the game queue, enforce on descendants. Custom SBPL stability is unconfirmed. Verify on future macOS stand.</policy>
   </statements>
   <codemap>
   <![CDATA[

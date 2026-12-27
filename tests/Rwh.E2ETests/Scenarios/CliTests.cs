@@ -689,7 +689,7 @@ public static class CliTests
     static JsonObject BusySnapshot(long run) => new()
     {
         ["schema"] = 1, ["run"] = run, ["state"] = "running", ["startedAt"] = "2026-12-22T00:00:00Z",
-        ["group"] = "0123456789abcdef0123456789abcdef", ["gamePipe"] = "", ["owner"] = 0, ["intent"] = true,
+        ["group"] = "0123456789abcdef0123456789abcdef", ["owner"] = 0, ["intent"] = true,
         ["afterIndex"] = 0, ["hookResults"] = new JsonArray(), ["ready"] = true, ["args"] = new JsonArray(), ["expectedMods"] = new JsonArray(),
         ["errors"] = new JsonArray(), ["warnings"] = new JsonArray(),
         ["manifest"] = new JsonObject { ["game"] = new JsonObject { ["branch"] = "public" }, ["mods"] = new JsonObject(), ["profiles"] = new JsonObject(),
@@ -771,23 +771,15 @@ public static class CliTests
         var resetFree = await Cli.Call("reset", "--yes");
         Cli.Check(resetFree["reset"] != null, "reset works once the lock is released and the stand idle", resetFree["reset"], resetFree);
 
-        // B13: a Run that ended without removing its Unix socket directory is cleaned by clean.
-        if (!OperatingSystem.IsWindows())
-        {
-            var finished = BusySnapshot(9);
-            finished["state"] = "finished";
-            string group = (string)finished["group"]!;
-            string pipeDir = "/tmp/rwh-" + group;
-            Directory.CreateDirectory(pipeDir);
-            File.WriteAllText(Path.Combine(pipeDir, "host"), "");
-            Stand.Write(".rwh/state/run.json", finished.ToJsonString());
-            var cleaned = await Cli.Call("clean", "--yes");
-            Cli.Check(!Directory.Exists(pipeDir), "clean removes the socket directory /tmp/rwh-<group> of the last Run (B13)",
-                "absent", Stand.SnapshotDirectory(pipeDir));
-            Cli.Check(!Stand.Exists(".rwh") && cleaned["removed"]!.AsArray().Any(t => (string?)t == ".rwh/"),
-                "clean still removes .rwh and reports the removed resources", ".rwh/", cleaned);
-        }
-        else Cli.Note("Unix socket directory cleanup by clean is verified on Linux only");
+        // An interrupted owner may leave both endpoint names behind.
+        var finished = BusySnapshot(9);
+        finished["state"] = "finished";
+        Stand.Write(".rwh/state/ipc/old/host/message.pending", "");
+        Stand.Write(".rwh/state/ipc/old/game/message.s1", "");
+        Stand.Write(".rwh/state/run.json", finished.ToJsonString());
+        var cleaned = await Cli.Call("clean", "--yes");
+        Cli.Check(!Stand.Exists(".rwh") && cleaned["removed"]!.AsArray().Any(t => (string?)t == ".rwh/"),
+            "clean removes the lock and stale endpoints with the stand", ".rwh/", cleaned);
     }
 
     // -------------------------------------------------------------------------------- run.json snapshot integrity

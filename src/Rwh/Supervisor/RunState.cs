@@ -42,7 +42,7 @@ sealed class RunState
     public int? ExitCode {get;set;}
     public string? Reason {get;set;}
     public string Group {get;set;}=Guid.NewGuid().ToString("N");
-    public string GamePipe {get;set;}="";
+
     public int Owner {get;set;}
     public Identity? Game {get;set;}
     public Identity? Hook {get;set;}
@@ -62,8 +62,10 @@ sealed class RunState
     [JsonIgnore] public string Folder=>$".rwh/runs/{Run:D4}";
     [JsonIgnore] public string Logs=>Folder+"/logs";
     [JsonIgnore] public string? LogPath=>File.Exists(Logs+"/Player.log")?Logs+"/Player.log":File.Exists(Logs+"/rwh.log")?Logs+"/rwh.log":null;
-    [JsonIgnore] public string PipeDir=>"/tmp/rwh-"+Group;
-    [JsonIgnore] public string HostPipe=>OperatingSystem.IsWindows()?"rwh-"+Group:PipeDir+"/host";
+    public const string IpcRoot=Workspace.State+"/ipc";
+    [JsonIgnore] public string ChannelRoot=>IpcRoot+"/"+Group;
+    [JsonIgnore] public string HostChannel=>ChannelRoot+"/host";
+    [JsonIgnore] public string GameChannel=>ChannelRoot+"/game";
     [JsonIgnore] public string KeyPath=>Workspace.State+"/"+Group+".keys";
 
     public RunState() => Lifecycle = new(this);

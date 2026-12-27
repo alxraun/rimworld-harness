@@ -9,6 +9,7 @@ static class RunHistory
     public static void Publish(RunState s)
     {
         SafePath.CheckPath(s.Logs);
+        SafePath.CheckPath(s.Folder+"/screenshots");
         Directory.CreateDirectory(s.Logs);
         // Create before exposing this Run to the game. Recovery only opens existing files.
         if (!s.Intent && !File.Exists(s.Logs+"/rwh.log"))

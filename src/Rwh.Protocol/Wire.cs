@@ -1,6 +1,5 @@
 // parents: @.frostline/graph/m-transport.xml, @.frostline/graph/m-messages.xml
-using System.IO.Pipes;
-using System.Security.Principal;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,26 +15,21 @@ public sealed class Wire : IDisposable
 {
     public static string Version => typeof(Wire).Assembly.GetName().Version!.ToString(3);
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    readonly PipeStream pipe;
-    readonly JsonLineReader reader;
+    readonly FileChannel channel;
     readonly SemaphoreSlim writing = new(1);
     readonly long run;
-    readonly bool ownsPipe;
-    string? id;
+    readonly string id;
+    string? challenge;
 
-    Wire(PipeStream pipe, long run, string? id, bool ownsPipe = true)
+    Wire(FileChannel channel,long run,string id)
     {
-        this.pipe = pipe;
-        this.run = run;
-        this.id = id;
-        this.ownsPipe = ownsPipe;
-        reader = new(pipe);
+        this.channel=channel;
+        this.run=run;
+        this.id=id;
     }
 
-    public void Dispose()
-    {
-        if (ownsPipe) pipe.Dispose();
-    }
+    public void Dispose()=>channel.Dispose();
+
     public async Task Send(string type, object? fields = null, CancellationToken ct = default)
     {
         var frame = fields == null ? new JsonObject() : JsonSerializer.SerializeToNode(fields, Json)!.AsObject();
@@ -43,14 +37,15 @@ public sealed class Wire : IDisposable
         frame["run"] = run;
         frame["v"] = 1;
         frame["id"] = id;
+        if(challenge!=null) frame["challenge"]=challenge;
         byte[] bytes = Encoding.UTF8.GetBytes(frame.ToJsonString() + "\n");
-        if (bytes.Length - 1 > JsonLineReader.MaxBytes) throw new IOException("IPC frame exceeds 16 MiB");
+        if (bytes.Length - 1 > FileChannel.MaxBytes) throw new IOException("IPC frame exceeds 16 MiB");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(10));
         try
         {
             await writing.WaitAsync(deadline.Token).ConfigureAwait(false);
-            try { await pipe.WriteAsync(bytes,deadline.Token).ConfigureAwait(false); }
+            try { await channel.Write(bytes,deadline.Token).ConfigureAwait(false); }
             finally { writing.Release(); }
         }
         catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
@@ -63,12 +58,16 @@ public sealed class Wire : IDisposable
     {
         try
         {
-            var obj = await reader.Read(ct).ConfigureAwait(false);
+            var data=await channel.Read(ct).ConfigureAwait(false);
+            var obj=JsonNode.Parse(data) as JsonObject??throw new IOException("Expected IPC object");
             string? received = (string?)obj["id"], type = (string?)obj["type"];
-            if ((long?)obj["run"] != run || string.IsNullOrEmpty(received) || id != null && received != id ||
+            if ((long?)obj["run"] != run || string.IsNullOrEmpty(received) || received != id ||
                 string.IsNullOrEmpty(type) || (int?)obj["v"] is not int v || v != 1 && type != "hello")
                 throw new IOException("Invalid IPC envelope");
-            id ??= received;
+            if(challenge!=null && (string?)obj["challenge"]!=challenge)
+                throw new IOException("Stale IPC frame");
+            if(type=="hello" && challenge==null) challenge=(string?)obj["challenge"];
+            obj.Remove("challenge");
             switch (type)
             {
                 case "hello":
@@ -103,48 +102,18 @@ public sealed class Wire : IDisposable
 
     public static async Task<Wire> Connect(string name,long run,string token,CancellationToken ct)
     {
-        NamedPipeClientStream stream;
-        if (OperatingSystem.IsWindows())
-        {
-            stream = await ConnectPool(name,ct).ConfigureAwait(false);
-        }
-        else
-        {
-            stream = new NamedPipeClientStream(".",name,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Anonymous);
-            await stream.ConnectAsync(ct).ConfigureAwait(false);
-        }
-        var wire = new Wire(stream,run,Guid.NewGuid().ToString("N"));
+        string id=Guid.NewGuid().ToString("N");
+        var wire=new Wire(new FileChannel(name,id,token),run,id);
         try
         {
-            await wire.Send("hello",new {version=Version,token},ct).ConfigureAwait(false);
-            var reply = await wire.Read(ct).ConfigureAwait(false);
-            if ((string?)reply["type"]!="hello" || (int?)reply["v"]!=1 || (string?)reply["version"]!=Version)
+            await wire.Send("hello",new {version=Version},ct).ConfigureAwait(false);
+            var reply=await wire.Read(ct).ConfigureAwait(false);
+            if((string?)reply["type"]!="hello" || (string?)reply["version"]!=Version)
                 throw new ProtocolError(Mismatch((string?)reply["version"]));
+            if(string.IsNullOrEmpty(wire.challenge)) throw new IOException("Missing IPC challenge");
             return wire;
         }
-        catch { stream.Dispose(); throw; }
-    }
-
-    // An AppContainer game process cannot create a second instance of its pipe, so the
-    // Windows server spreads its parallel slots over suffixed names (base name first).
-    static async Task<NamedPipeClientStream> ConnectPool(string name,CancellationToken ct)
-    {
-        var names = new List<string>(16){name};
-        for (int i=1;i<16;i++) names.Add(name+"-"+i);
-        while (true)
-        {
-            foreach (string candidate in names)
-            {
-                ct.ThrowIfCancellationRequested();
-                var stream = new NamedPipeClientStream(".",candidate,PipeDirection.InOut,PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,TokenImpersonationLevel.Anonymous);
-                using var slice = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                slice.CancelAfter(150);
-                try { await stream.ConnectAsync(slice.Token).ConfigureAwait(false); return stream; }
-                catch (OperationCanceledException) { stream.Dispose(); if (ct.IsCancellationRequested) throw; }
-                catch (IOException) { stream.Dispose(); }
-                catch { stream.Dispose(); throw; }
-            }
-        }
+        catch { wire.Dispose();throw; }
     }
 
     static JsonObject Mismatch(string? remote) => new()
@@ -156,50 +125,59 @@ public sealed class Wire : IDisposable
     public static async Task Serve(string name,long run,string token,Func<Wire,JsonObject,Task> handle,
                                    Action<string> log,CancellationToken ct)
     {
-        // One pipe instance serves one client at a time. All instances are created before
-        // the first connection: an AppContainer game process is denied when creating an
-        // additional instance of a pipe that already exists.
-        const int Instances=16;
-        var servers=new List<NamedPipeServerStream>();
-        for(int i=0;i<Instances;i++)
+        using var queue=new QueueDirectory(name);
+        var active=new Dictionary<string,Task>();
+        long nextSweep=long.MinValue;
+        bool warned=false;
+        int delay=4;
+        try
         {
-            // Windows AppContainer: a second instance of the same pipe is denied, so each
-            // slot is its own pipe name (the base name stays available for older clients).
-            string slot = OperatingSystem.IsWindows() && i>0 ? name+"-"+i : name;
-            int max = OperatingSystem.IsWindows() ? 1 : Instances;
-            try { servers.Add(new NamedPipeServerStream(slot,PipeDirection.InOut,max,PipeTransmissionMode.Byte,PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly)); }
-            catch(Exception e) when(e is not OperationCanceledException)
+            while(!ct.IsCancellationRequested)
             {
-                if(servers.Count==0) { log("IPC serve failed: "+e.GetType().Name+": "+e.Message); throw; }
-                log("IPC instances limited to "+servers.Count+": "+e.GetType().Name+": "+e.Message);
-                break;
-            }
-        }
-        await Task.WhenAll(servers.Select(Accept)).ConfigureAwait(false);
-
-        async Task Accept(NamedPipeServerStream server)
-        {
-            try
-            {
-                while(!ct.IsCancellationRequested)
+                foreach(var item in active.Where(p=>p.Value.IsCompleted).ToArray()) active.Remove(item.Key);
+                if(Environment.TickCount64>=nextSweep)
                 {
-                    await server.WaitForConnectionAsync(ct).ConfigureAwait(false);
-                    try { await Handle(server); }
-                    finally { try { server.Disconnect(); } catch(IOException) { } }
+                    try
+                    {
+                        queue.Sweep(active.Keys.ToHashSet());
+                        warned=false;
+                    }
+                    catch(Exception e) when(e is IOException or UnauthorizedAccessException)
+                    {
+                        if(!warned) log("IPC cleanup failed: "+e.Message);
+                        warned=true;
+                    }
+                    nextSweep=Environment.TickCount64+1000;
                 }
+                foreach(var entry in queue.Entries())
+                {
+                    if(active.Count>=16 || ct.IsCancellationRequested) break;
+                    if(!entry.Name.EndsWith(".pending",StringComparison.Ordinal)) continue;
+                    string id=Path.GetFileNameWithoutExtension(entry.Name);
+                    if(!Guid.TryParseExact(id,"N",out _) || active.ContainsKey(id)) continue;
+                    try { queue.Move(entry.Name,id+".claimed"); }
+                    catch(IOException) { continue; }
+                    active.Add(id,Handle(id));
+                    delay=4;
+                }
+                await Task.Delay(delay,ct).ConfigureAwait(false);
+                delay=Math.Min(delay*2,50);
             }
-            catch(OperationCanceledException) { }
-            finally { server.Dispose(); }
         }
+        catch(OperationCanceledException) when(ct.IsCancellationRequested) { }
+        finally { await Task.WhenAll(active.Values); }
 
-        async Task Handle(NamedPipeServerStream server)
+        async Task Handle(string id)
         {
-            var wire=new Wire(server,run,null,ownsPipe:false);
             try
             {
-                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                var hello = await wire.Read(deadline.Token);
-                if ((string?)hello["type"]!="hello" || (string?)hello["token"]!=token) return;
+                using var channel=new FileChannel(name,id,token,queue);
+                var wire=new Wire(channel,run,id);
+                using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(TimeSpan.FromSeconds(10));
+                var hello=await wire.Read(deadline.Token);
+                if ((string?)hello["type"]!="hello") return;
+                wire.challenge=Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
                 if ((int?)hello["v"]!=1 || (string?)hello["version"]!=Version)
                 {
                     await wire.Send("error",Mismatch((string?)hello["version"]));
@@ -208,10 +186,10 @@ public sealed class Wire : IDisposable
                 await wire.Send("hello",new {version=Version});
                 var request = await wire.Read(deadline.Token);
                 await handle(wire,request);
+                await channel.Drain();
             }
             catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
             catch (Exception e) { log("IPC request failed: "+e.GetType().Name); }
-            finally { wire.Dispose(); }
         }
     }
 }

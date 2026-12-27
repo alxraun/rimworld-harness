@@ -10,28 +10,59 @@ static class SupervisorClient
 {
     static async Task Start(Options o,bool resume,CancellationToken ct)
     {
-        var p=new ProcessStartInfo(Environment.ProcessPath!)
-        {RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
-        if(OperatingSystem.IsLinux()) {p.ArgumentList.Add(p.FileName);p.FileName=Sandbox.Linux.Tool("setsid");}
-        if(OperatingSystem.IsWindows()) Rwh.Sandbox.Windows.DetachStandardHandles();
+        var p=new ProcessStartInfo(Environment.ProcessPath!);
         p.ArgumentList.Add(resume?"__rwh_resume":"__rwh_owner");
-        Process child;
-        try { child=Process.Start(p)!; }
-        catch(System.ComponentModel.Win32Exception e){throw new Failure("SANDBOX_UNAVAILABLE","Linux Bubblewrap: "+e.Message+". Install util-linux (setsid) or fix PATH.");}
-        using var _=child;
-        await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(o,Wire.Json));
-        child.StandardInput.Close();
-        var line=await child.StandardOutput.ReadLineAsync(ct);
-        if(line==null) throw new Failure("GAME_START_FAILED","Supervisor failed: "+await child.StandardError.ReadToEndAsync(ct));
-        var result=JsonNode.Parse(line)!;
+        string request=JsonSerializer.Serialize(o,Wire.Json);
+        JsonNode result;
+        if(OperatingSystem.IsWindows())
+        {
+            // Redirected Windows stdio also needs pipe access. Hand the options only
+            // to this child, and read its one-shot receipt from private stand state.
+            Sandbox.Windows.ProtectState(Workspace.State);
+            Sandbox.Windows.DetachStandardHandles();
+            string id=Guid.NewGuid().ToString("N");
+            string receipt=Workspace.State+"/"+id+".receipt";
+            p.ArgumentList.Add(id);
+            p.Environment["RWH_START_REQUEST"]=request;
+            // Redirect and drain the owner's streams: without redirection the owner
+            // inherits this process's std handles and, outliving the CLI, keeps the
+            // caller's output pipes open after rwh exits.
+            p.RedirectStandardInput=p.RedirectStandardOutput=p.RedirectStandardError=true;
+            using var child=Process.Start(p)!;
+            _=child.StandardOutput.ReadToEndAsync();
+            _=child.StandardError.ReadToEndAsync();
+            try
+            {
+                while(!File.Exists(receipt) && !child.HasExited) await Task.Delay(20,ct);
+                result=IpcState.Read<JsonObject>(receipt)??throw new Failure("GAME_START_FAILED","Supervisor exited before startup.");
+            }
+            finally { IpcState.Delete(receipt); }
+        }
+        else
+        {
+            p.RedirectStandardInput=p.RedirectStandardOutput=p.RedirectStandardError=true;
+            if(OperatingSystem.IsLinux()) {p.ArgumentList.Insert(0,p.FileName);p.FileName=Sandbox.Linux.Tool("setsid");}
+            Process child;
+            try { child=Process.Start(p)!; }
+            catch(System.ComponentModel.Win32Exception e){throw new Failure("SANDBOX_UNAVAILABLE","Cannot start supervisor: "+e.Message);}
+            using var _=child;
+            await child.StandardInput.WriteLineAsync(request);
+            child.StandardInput.Close();
+            var line=await child.StandardOutput.ReadLineAsync(ct);
+            if(line==null) throw new Failure("GAME_START_FAILED","Supervisor failed: "+await child.StandardError.ReadToEndAsync(ct));
+            result=JsonNode.Parse(line)!;
+        }
         if((string?)result["error"] is {} code) throw new Failure(code,(string)result["message"]!,result["details"]);
     }
 
     public static async Task<RunState?> Current(Options o,CancellationToken ct)
     {
         var s=RunStore.Load();
-        if(s?.Busy==true && StandLock.Gate(()=>{using var file=StandLock.TryLock();return file!=null;}))
+        if(s?.Busy==true)
         {
+            var probe=StandLock.TryLock();
+            if(probe==null) return s;
+            probe.Dispose();
             try {await Start(o,true,ct);}
             catch(Failure e) when(e.Code=="STAND_BUSY"){}
             s=RunStore.Load();

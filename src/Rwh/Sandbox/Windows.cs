@@ -56,17 +56,6 @@ internal static unsafe partial class Windows
         }
     }
 
-    public static string Pipe(string group)
-    {
-        Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(Profile, out var sid));
-        try
-        {
-            using var current = Process.GetCurrentProcess();
-            return $@"Sessions\{current.SessionId}\AppContainerNamedObjects\{new SecurityIdentifier(sid).Value}\RWH-{group}";
-        }
-        finally { FreeSid(sid); }
-    }
-
     static Failure Unavailable(Exception error) => new("SANDBOX_UNAVAILABLE",
         $"Windows AppContainer: {error.Message} Check Windows support and local folder permissions.");
 
@@ -127,6 +116,8 @@ internal static unsafe partial class Windows
         try
         {
             if (Directory.Exists(run)) Grant(run, new SecurityIdentifier(sid), false);
+            if (Directory.Exists(Supervisor.RunState.IpcRoot+"/"+group+"/game"))
+                Grant(Supervisor.RunState.IpcRoot+"/"+group+"/game", new SecurityIdentifier(sid), false);
             File.Delete(receipt);
         }
         finally { FreeSid(sid); }
@@ -176,7 +167,7 @@ internal static unsafe partial class Windows
             Junction(Path.Combine(Folder(start.WorkingDirectory, ".rwh", "runs"), "latest"), run.FullName);
 
             var env = start.Environment;
-            env["RWH_PIPE"] = @"LOCAL\RWH-" + group;
+            Grant(Path.GetFullPath(Supervisor.RunState.IpcRoot+"/"+group+"/game"), account, true);
             env["SystemRoot"] = env["windir"] = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             env["PATH"] = Environment.SystemDirectory;
             env["COMSPEC"] = Path.Combine(Environment.SystemDirectory, "cmd.exe");

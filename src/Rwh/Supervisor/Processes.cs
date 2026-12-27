@@ -44,7 +44,7 @@ static class Processes
         SafePath.CheckPath(Workspace.Install+"/.rwh/runs");
         var start=new ProcessStartInfo(GameInstallation.Executable()){WorkingDirectory=Path.GetFullPath(Workspace.Install)};
         start.Environment.Clear();
-        start.Environment["RWH_PIPE"]=s.GamePipe;
+        start.Environment["RWH_CHANNEL"]=Path.GetFullPath(s.GameChannel);
         start.Environment["RWH_TOKEN"]=keys.Game;
         start.Environment["RWH_RUN"]=s.Run.ToString();
         start.Environment["RWH_DIRECTORY"]=Path.GetFullPath(s.Folder);

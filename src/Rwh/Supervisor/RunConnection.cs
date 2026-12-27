@@ -9,7 +9,9 @@ static class RunConnection
     {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(ms);
-        var keys=AtomicFile.Read<Keys>(s.KeyPath)??throw new Failure("RUNTIME_UNAVAILABLE","Run has ended.");
-        return await Wire.Connect(host?s.HostPipe:s.GamePipe,s.Run,host?keys.Host:keys.Game,deadline.Token);
+        var keys=IpcState.Read<Keys>(s.KeyPath)??throw new Failure("RUNTIME_UNAVAILABLE","Run has ended.");
+        string path=host?s.HostChannel:s.GameChannel;
+        SafePath.CheckPath(path);
+        return await Wire.Connect(path,s.Run,host?keys.Host:keys.Game,deadline.Token);
     }
 }

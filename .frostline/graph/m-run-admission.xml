@@ -6,7 +6,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `SupervisorHost.MainLoop` -> `Rwh.StandLock.Gate` -> `Rwh.StandLock.TryLock` -> `RunStore.Load`
+* `SupervisorHost.MainLoop` -> `Rwh.StandLock.TryLock` -> `RunStore.Load`
 * `RunState.Busy` == `true` => `STAND_BUSY`
 * `RunAdmission.Admit` -> `Rwh.Workspace.Recover` -> `Rwh.Configuration.Parse` -> `RunAdmission.ValidateArguments` -> `Rwh.GameInstallation.Verify`
 * `RunAdmission.Admit` -> `Rwh.Mods.ModManager.Validate` -> `Processes.Check` -> `RunState`

@@ -116,29 +116,25 @@ static class Cli
     {
         bool clean=o.Command=="clean";
         string[] targets=clean?[".rwh/",".agents/skills/rwh/"]:[Workspace.Data+"/",GameInstallation.Content(Workspace.Install)+"/Mods/"];
-        return StandLock.Gate<object>(()=>{
-            using var file=Directory.Exists(Workspace.State)?StandLock.TryLock()??throw StandLock.Busy():null;
-            if(RunStore.Load()?.Busy==true)throw StandLock.Busy();
-            string warning=o.Command+" deletes saved games.";
-            if(!o.Yes)return new {error="CONFIRMATION_REQUIRED",message=warning+" Pass --yes to confirm.",targets};
-            SafePath.CheckPath(".agents/skills");
-            if(clean)
-            {
-                if(OperatingSystem.IsWindows())Windows.Clean();
-                string? lastGroup=RunStore.Load()?.Group;
-                file?.Dispose();
-                if(!OperatingSystem.IsWindows()&&lastGroup!=null) SafePath.Remove("/tmp/rwh-"+lastGroup);
-                SafePath.Remove(".rwh");SafePath.Remove(".agents/skills/rwh");
-                return new {removed=targets,warnings=new[]{warning}};
-            }
-            Workspace.Recover();
-            GameInstallation.Verify(Workspace.Install,null);
-            ModStorage.Reset();
-            foreach(var target in targets){SafePath.Remove(target.TrimEnd('/'));Directory.CreateDirectory(target);}
-            Directory.CreateDirectory(Workspace.Data+"/Temp");
-            Workspace.SeedPrefs();
-            return new {reset=targets,warnings=new[]{warning}};
-        });
+        using var file=o.Yes || Directory.Exists(Workspace.State) ? StandLock.TryLock()??throw StandLock.Busy() : null;
+        if(RunStore.Load()?.Busy==true)throw StandLock.Busy();
+        string warning=o.Command+" deletes saved games.";
+        if(!o.Yes)return new {error="CONFIRMATION_REQUIRED",message=warning+" Pass --yes to confirm.",targets};
+        SafePath.CheckPath(".agents/skills");
+        if(clean)
+        {
+            if(OperatingSystem.IsWindows())Windows.Clean();
+            SafePath.Remove(".agents/skills/rwh");
+            StandLock.Clean(file!);
+            return new {removed=targets,warnings=new[]{warning}};
+        }
+        Workspace.Recover();
+        GameInstallation.Verify(Workspace.Install,null);
+        ModStorage.Reset();
+        foreach(var target in targets){SafePath.Remove(target.TrimEnd('/'));Directory.CreateDirectory(target);}
+        Directory.CreateDirectory(Workspace.Data+"/Temp");
+        Workspace.SeedPrefs();
+        return new {reset=targets,warnings=new[]{warning}};
     }
 
     static async Task<object> Dispatch(Options o,CancellationToken ct)
@@ -172,6 +168,8 @@ static class Cli
 
     public static async Task<int> Main(string[] args)
     {
+        if(OperatingSystem.IsWindows() && args is ["__rwh_owner" or "__rwh_resume",var id] && Guid.TryParseExact(id,"N",out _))
+            return await SupervisorHost.MainLoop(args[0]=="__rwh_resume",Workspace.State+"/"+id+".receipt");
         if(args is ["__rwh_owner"] or ["__rwh_resume"])return await SupervisorHost.MainLoop(args[0]=="__rwh_resume");
         if(OperatingSystem.IsMacOS()&&args.FirstOrDefault()=="__rwh_group")return Mac.Group(args);
         using var cancel=new CancellationTokenSource();

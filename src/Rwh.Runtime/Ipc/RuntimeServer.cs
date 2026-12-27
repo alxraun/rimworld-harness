@@ -17,7 +17,7 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
             try
             {
                 Session.Log($"Starting {Wire.Version}");
-                await Wire.Serve(Session.Get("PIPE"),Session.Run,Session.Get("TOKEN"),server.Handle,Session.Log,default);
+                await Wire.Serve(Session.Get("CHANNEL"),Session.Run,Session.Get("TOKEN"),server.Handle,Session.Log,default);
             }
             catch(Exception e) { Session.Log(e.ToString()); }
         });

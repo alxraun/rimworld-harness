@@ -130,8 +130,9 @@ static class Linux
                 ??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".Xauthority");
             if(Path.IsPathFullyQualified(auth) && File.Exists(auth)) { Mount(auth,"/run/rwh/Xauthority");env["XAUTHORITY"]="/run/rwh/Xauthority"; }
         }
-        string ipcDir=Path.GetDirectoryName(env["RWH_PIPE"]!)!;
-        Add(p,"--bind",ipcDir,ipcDir,"--bind",Path.GetFullPath(".rwh/game"),"/game",
+        string ipcDir=env["RWH_CHANNEL"]!;
+        env["RWH_CHANNEL"]="/run/rwh/ipc";
+        Add(p,"--bind",ipcDir,"/run/rwh/ipc","--bind",Path.GetFullPath(".rwh/game"),"/game",
             "--bind",Directory.GetParent(logs)!.FullName,"/artifacts",
             "--bind",logs,home+"/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Logs",
             "--bind",Directory.GetParent(logs)!.FullName,"/game/RimWorld/.rwh/runs/latest",

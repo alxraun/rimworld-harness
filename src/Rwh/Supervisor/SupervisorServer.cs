@@ -37,6 +37,8 @@ sealed class SupervisorServer(RunState s, RunCoordinator owner)
                     await wire.Send("done",RunResult.Describe(s,"stop"));break;
                 case "status":
                     await wire.Send("done",await RunResult.Status(RunStore.Load()));break;
+                default:
+                    await wire.Send("error",new {code="IPC_ERROR",message="Unexpected host request."});break;
             }
         }
         finally {reply.TrySetResult();lock(clients)clients.Remove(reply);}

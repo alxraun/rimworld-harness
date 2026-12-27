@@ -92,12 +92,11 @@ static class Mac
         (allow file-read-data file-write-data file-ioctl (literal "/dev/dtracehelper"))
         (allow file-write* (literal "/dev/null"))
         (allow file-read* file-write* file-map-executable
-            (subpath (param "GAME")) (subpath (param "RUN")) (subpath (param "PIPE")))
-        ; Ordinary outbound internet, the system resolver and log sockets, and this Run's game channel.
+            (subpath (param "GAME")) (subpath (param "RUN")) (subpath (param "CHANNEL")))
+        ; Ordinary outbound internet, the system resolver and log sockets.
         (allow network-outbound (remote ip "*:*"))
         (allow network-outbound (literal "/private/var/run/mDNSResponder") (literal "/private/var/run/syslog")
-            (literal "/private/var/run/asl_input") (literal (param "SOCKET")))
-        (allow network* (local unix-socket (subpath (param "PIPE"))))
+            (literal "/private/var/run/asl_input"))
         """;
     // Appended only when confstr reports the per-user cache directory: Metal compiles shaders in a helper that
     // caches under com.apple.metal*, and the font server keeps its registry there. No other user cache is exposed.
@@ -139,11 +138,11 @@ static class Mac
         finally { free(resolved); }
     }
 
-    static void Policy(ProcessStartInfo p,string run,string pipe,string socket)
+    static void Policy(ProcessStartInfo p,string run,string channel)
     {
         string? cache=Cache();
         foreach(string item in new[]{"-D","GAME="+Canonical(".rwh/game"),"-D","RUN="+Canonical(run),
-            "-D","PIPE="+Canonical(pipe),"-D","SOCKET="+Canonical(socket),"-D","CACHE="+(cache??""),"-p",
+            "-D","CHANNEL="+Canonical(channel),"-D","CACHE="+(cache??""),"-p",
             cache==null?Profile:Profile+CacheProfile}) p.ArgumentList.Add(item);
     }
     internal static void Check()
@@ -151,7 +150,7 @@ static class Mac
         if(File.Exists(Tool))
         {
             var p=new ProcessStartInfo(Tool){RedirectStandardError=true};
-            Policy(p,Path.GetFullPath(".rwh/runs"),"/tmp/rwh-check","/tmp/rwh-check/game/runtime");
+            Policy(p,Path.GetFullPath(".rwh/runs"),Supervisor.RunState.IpcRoot);
             p.ArgumentList.Add("/usr/bin/true");
             using var proc=Process.Start(p)!;
             proc.WaitForExit();
@@ -182,7 +181,7 @@ static class Mac
         Bind(Workspace.Data+"/Library/Logs/Ludeon Studios/RimWorld by Ludeon Studios/Logs",logs);
         var args=p.ArgumentList.ToArray();
         p.ArgumentList.Clear();
-        Policy(p,run,Path.GetDirectoryName(env["RWH_PIPE"]!)!,env["RWH_PIPE"]!);
+        Policy(p,run,env["RWH_CHANNEL"]!);
         p.ArgumentList.Add(p.FileName);
         foreach(var arg in args)p.ArgumentList.Add(arg);
         p.FileName=Tool;

@@ -20,10 +20,16 @@ Your coding agent, the CLI and build tools operate outside the game sandbox.
 - `rwh exec` reads `--file` and nested `#load` sources with your permissions, even outside the project, and sends them to the game.
 - RWH ignores `.gitignore` when copying local mods. With `path: .`, use [`include`](src/Rwh/Skill/references/configuration.md#local-mods) to select game files explicitly. Otherwise private files such as `.env` can reach the game.
 
+RWH limits each queue to 64 MiB and 512 files. These limits govern RWH writes.
+Other programs with directory access can consume space independently. While the
+server runs it periodically removes abandoned messages. After a crash, remaining
+messages may stay on disk until the next Run or `rwh clean --yes`.
+
 ### In the game
 
 RWH requires an OS sandbox to launch RimWorld. Mods, scripts and child processes share the game's permissions.
 
+- **Session control.** Treat write access to the project as control of the stand. The private `.rwh/state/` directory holds channel keys and temporary messages, including script sources and output. RWH authenticates messages and stores their contents in plaintext. The game can access its own queue under `.rwh/state/ipc/`. Keep this directory out of backups shared with others.
 - **Writable files.** The game can modify `.rwh/game/` and the current run's artifacts, including logs. Changes to the game copy, working mods and saves can persist across runs and profiles.
 - **Protected files.** The game should have no direct access to original project files, cached dependencies, other runs, unrelated user files or `.rwh/state/`, which holds session keys.
 - **Network.** Outbound connections are allowed.

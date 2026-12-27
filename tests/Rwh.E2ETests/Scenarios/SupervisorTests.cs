@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-supervisor.xml, @.frostline/graph/m-run-admission.xml, @.frostline/graph/m-run-lifecycle.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-sandbox.xml
+// parents: @.frostline/graph/m-transport.xml, @.frostline/graph/s-supervisor.xml, @.frostline/graph/m-run-admission.xml, @.frostline/graph/m-run-lifecycle.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-sandbox.xml
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -44,6 +44,102 @@ public static class SupervisorTests
         return last.Json!;
     }
 
+    // scenario: run/queue-limits
+// summary: reject excess queue files and bytes, reclaim orphan frames, preserve independent host control
+// requires: cli sandbox
+// verifies: m-transport.encoding, m-transport.endpoints, s-sandbox.denials
+    public static async Task QueueLimits()
+    {
+        await Cli.InitStand();
+        Stand.Manifest(Stand.Yaml());
+        await Cli.Call("run","--","delay=0");
+        string root=".rwh/state/ipc/"+Stand.Run()!["group"];
+        string game=root+"/game/";
+        string stale=game+Guid.NewGuid().ToString("N");
+        string[] remnants=[".c.lock",".s.lock",".c1.new",".claimed",".s2",".pending.new"];
+        foreach(string suffix in remnants) Stand.Write(stale+suffix,"orphan");
+        Stand.Write(game+"unrelated","keep");
+        await Stand.WaitUntil("idle server removes abandoned files",
+            ()=>remnants.All(s=>!Stand.Exists(stale+s)),5000);
+        Cli.Equal("keep",Stand.Text(game+"unrelated"),"sweeper leaves unrelated names alone");
+
+        if(!OperatingSystem.IsWindows())
+        {
+            string sentinel=Stand.ScenarioAt(Stand.WriteScenario("sentinel","untouched"));
+            string fake=game+Guid.NewGuid().ToString("N");
+            File.CreateSymbolicLink(Stand.At(fake+".pending"),sentinel);
+            await Stand.WaitUntil("linked request discarded",()=>!Stand.Exists(fake+".pending") &&
+                !Stand.Exists(fake+".claimed"),5000);
+            string key=Stand.At(".rwh/state/"+Stand.Run()!["group"]+".keys");
+            File.Move(key,key+".saved");
+            try
+            {
+                File.CreateSymbolicLink(key,key+".saved");
+                await Cli.Fail("IPC_ERROR","exec","1");
+            }
+            finally { File.Delete(key); File.Move(key+".saved",key); }
+            Cli.Equal("untouched",File.ReadAllText(sentinel),"external file preserved");
+        }
+
+        string large=Stand.At(game+"large");
+        using(var f=File.Create(large)) f.SetLength(64L*1024*1024);
+        var full=await Cli.Fail("IPC_ERROR","exec","1");
+        Cli.Check(full["message"]!.ToString().Contains("byte limit"),"byte budget enforced");
+        var status=await Cli.Call("status");
+        Cli.Equal("running",status["state"]?.ToString(),"host control survives game queue saturation");
+        File.Delete(large);
+        for(int n=0;n<32;n++) Directory.CreateDirectory(Stand.At(game+"dir"+n));
+        for(int n=0;n<480;n++) Stand.Write(game+"extra"+n,"");
+        full=await Cli.Fail("IPC_ERROR","exec","1");
+        Cli.Check(full["message"]!.ToString().Contains("file limit"),"file budget enforced");
+        for(int n=0;n<32;n++) Directory.Delete(Stand.At(game+"dir"+n));
+        for(int n=0;n<480;n++) File.Delete(Stand.At(game+"extra"+n));
+        Cli.Equal("true",(await Cli.Call("status"))["responsive"]?.ToJsonString(),"queue recovers after space is freed");
+        await Cli.Call("stop");
+    }
+
+    // scenario: run/file-channel
+// summary: two temporary roots, concurrent status, authenticated frames, output ordering and client loss
+// requires: cli sandbox
+// verifies: m-transport.crossing, m-transport.endpoints, m-transport.authentication, m-script-output.delivery
+    public static async Task FileChannel()
+    {
+        // The runner isolates each scenario in a separate process.
+        Cli.Project=Directory.CreateDirectory(Stand.At(new string('я',56))).FullName;
+        string temp=OperatingSystem.IsWindows()?"TMP":"TMPDIR";
+        string? previous=Environment.GetEnvironmentVariable(temp);
+        try
+        {
+            Environment.SetEnvironmentVariable(temp,Directory.CreateDirectory(Stand.ScenarioAt("first")).FullName);
+            await Cli.InitStand();
+            Stand.Manifest(Stand.Yaml());
+            Stand.Write(".rwh/state/ipc/obsolete/game/stale.pending","invalid");
+            await Cli.Call("run","--","frames");
+            Cli.Check(!Stand.Exists(".rwh/state/ipc/obsolete"),"stale queues removed at admission");
+            Environment.SetEnvironmentVariable(temp,Directory.CreateDirectory(Stand.ScenarioAt("second")).FullName);
+            string root=".rwh/state/ipc/"+Stand.Run()!["group"];
+            string bad=root+"/host/"+Guid.NewGuid().ToString("N")+".pending";
+            Stand.Write(bad,new string('x',100));
+            await Stand.WaitUntil("unauthenticated frame discarded",()=>!Stand.Exists(bad),3000);
+            var output=await Cli.Call("exec","1");
+            foreach(int side in new[]{0,1})
+                Cli.Equal(string.Concat(Enumerable.Range(0,32).Select(i=>$"рядок {2*i+side}\n")),
+                    (string?)output[side==0?"stdout":"stderr"],"ordered Unicode output across multiple windows");
+            var client=await Cli.Background("exec","2");
+            try
+            {
+                await Stand.WaitUntil("second request accepted",()=>Stand.Exists(".rwh/runs/0001/connected"),5000);
+                var status=await Cli.Call("status");
+                Cli.Equal("true",status["responsive"]?.ToJsonString(),"control and game channels remain responsive");
+            }
+            finally { if(!client.Exited) client.Process.Kill(); await client.Result(); }
+            await Stand.WaitUntil("Runtime detects killed client",()=>Stand.Exists(".rwh/runs/0001/disconnected"),5000);
+            await Cli.Call("stop");
+            await Stand.WaitUntil("queues removed after stop",()=>!Stand.Exists(root),3000);
+        }
+        finally { Environment.SetEnvironmentVariable(temp,previous); }
+    }
+
     // ------------------------------------------------------------------ lifecycle
     // scenario: run/lifecycle
 // summary: run → status → stop on a ready Run: fields, snapshot, args, logs, latest
@@ -71,8 +167,8 @@ public static class SupervisorTests
         Cli.Equal(string.Join("|", GameArgs) + "|delay=0", string.Join("|", args["args"]!.AsArray().Select(a => (string?)a)), "game receives -savedatafolder=../AppData first, then the literal arguments");
         string[] env = args["env"]!.AsArray().Select(e => (string)e!).ToArray();
         string[] platformEnv = OperatingSystem.IsWindows()
-            ? ["RWH_PIPE", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "USERPROFILE", "TEMP", "TMP", "PATH", "SystemRoot", "COMSPEC"]
-            : ["RWH_PIPE", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "HOME", "TMPDIR", "PATH"];
+            ? ["RWH_CHANNEL", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "USERPROFILE", "TEMP", "TMP", "PATH", "SystemRoot", "COMSPEC"]
+            : ["RWH_CHANNEL", "RWH_TOKEN", "RWH_RUN", "RWH_DIRECTORY", "HOME", "TMPDIR", "PATH"];
         Cli.Check(platformEnv.All(env.Contains), "game environment carries the protocol and platform variables", string.Join(",", platformEnv), env);
         Cli.Check(!env.Contains("RWH_STEAM_CONFIG_BASE64") && !env.Contains("RWH_STEAM_CONFIG_FILE") && !env.Contains("RWH_TEST_MARKER"), "host variables are not passed to the game", env);
         Cli.Check(snapshot["game"]!["pid"]!.GetValue<int>() > 0 && args["pid"]!.GetValue<int>() > 0, "args.json and run.json record process ids", "both > 0", $"{args["pid"]} / {snapshot["game"]!["pid"]}");
@@ -545,14 +641,14 @@ public static class SupervisorTests
         if (OperatingSystem.IsLinux())
         {
             string group = (string)Stand.Run()!["group"]!;
-            string pipeDir = "/tmp/rwh-" + group;
-            Cli.Equal("700", Convert.ToString((int)File.GetUnixFileMode(pipeDir), 8),
-                "/tmp/rwh-<group> is created owner-only (0700) during the Run (A4; 08 IPC)");
-            if (Directory.Exists(pipeDir + "/game"))
-                Cli.Equal("700", Convert.ToString((int)File.GetUnixFileMode(pipeDir + "/game"), 8),
-                    "the game socket directory is owner-only (0700)");
+            foreach(string endpoint in new[]{"host","game"})
+            {
+                string path=Stand.At(".rwh/state/ipc/"+group+"/"+endpoint);
+                Cli.Equal("700", Convert.ToString((int)File.GetUnixFileMode(path), 8),
+                    endpoint+" channel is owner-only");
+            }
         }
-        else Cli.Note("owner-only socket directory permissions are checked on Linux only");
+        else Cli.Note("owner-only channel directory permissions are checked on Linux only");
         await Cli.Call("stop");
         var access = Stand.Access()!;
         Cli.Check(access["control"]!["readable"]!.GetValue<bool>() == false && access["control"]!["writable"]!.GetValue<bool>() == false, "control file outside the stand is neither readable nor writable", access["control"]);

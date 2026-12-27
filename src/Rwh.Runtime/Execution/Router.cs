@@ -7,7 +7,7 @@ namespace RwhRuntime;
 
 internal sealed class Router(TextWriter original,string channel) : TextWriter
 {
-    // Never wait for a pipe on the game thread. One reader preserves ordering across
+    // Never wait for a client on the game thread. One reader preserves ordering across
     // both streams. Refuse overflow explicitly instead of reporting truncated success.
     internal sealed class Sink
     {

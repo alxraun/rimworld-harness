@@ -6,7 +6,7 @@
   </statements>
   <codemap>
   <![CDATA[
-* `SupervisorClient.Control` -> `RunConnection.Connect` -> `RunState.HostPipe`
+* `SupervisorClient.Control` -> `RunConnection.Connect` -> `RunState.HostChannel`
 * `SupervisorHost.MainLoop` -> `Rwh.Protocol.Wire.Serve` -> `SupervisorServer.Handle`
 * `watch` -> `RunCoordinator.Watch` -> `RunResult.Describe` -> `ready` | `error`
 * `status` -> `RunStore.Load` -> `RunResult.Status` -> `done`

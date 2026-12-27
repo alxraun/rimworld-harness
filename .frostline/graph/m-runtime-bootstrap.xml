@@ -10,6 +10,7 @@
   <![CDATA[
 * `RwhRuntime.RuntimeMod` : `Verse.Mod`
 * `RuntimeMod` -> `LongEventHandler.ExecuteWhenFinished` -> `RuntimeServer.Start`
+* `Session.Log` -> `Rwh.Protocol.QueueDirectory.Append` -> `logs/rwh.log`
 * `BootCompleted` -> `Game.OnBoot`
 * `RuntimeTicks` : `Verse.GameComponent`
 * `src/Rwh.Runtime/Rwh.Runtime.csproj` -> `RwhRuntime.dll` -> `Runtime.zip`

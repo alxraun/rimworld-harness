@@ -17,6 +17,7 @@ using Rwh.Protocol;
 //   mismatch        report the mod list in reverse order
 //   ignore          ignore shutdown requests
 //   unresponsive    answer probe later than the client deadline
+//   frames         stream synthetic protocol frames, then monitor a second client disconnect
 //   badprobe        answer a probe with an incomplete error frame (no message)
 //   control=PATH    file outside the stand to read and write (reported, never changed)
 //   project=PATH    project root (reported: whether the game process can see it)
@@ -78,7 +79,8 @@ int delay=Value("delay");
 var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 if(delay>0)_=Task.Delay(delay).ContinueWith(_=>ready.TrySetResult());else ready.TrySetResult();
 var exit=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-var serve=Wire.Serve(Get("PIPE"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,message)=>
+int exchanges=0;
+var serve=Wire.Serve(Get("CHANNEL"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,message)=>
 {
     switch((string?)message["type"])
     {
@@ -98,6 +100,21 @@ var serve=Wire.Serve(Get("PIPE"),long.Parse(Get("RUN")),Get("TOKEN"),async(wire,
             var ping=Task.Run(async()=>{if(args.Contains("unresponsive"))await Task.Delay(1500);});
             await Task.WhenAny(ping,Task.Delay(500));
             await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=ping.IsCompletedSuccessfully?"idle":null});
+            break;
+        case "exec" when args.Contains("frames"):
+            // Transport fixture only. Never interpret or execute the supplied code.
+            await wire.Send("accepted",new {remainingMs=15000});
+            if(Interlocked.Increment(ref exchanges)==1)
+            {
+                for(int i=0;i<64;i++) await wire.Send(i%2==0?"stdout":"stderr",new {text=$"рядок {i}\n"});
+                await wire.Send("done");
+            }
+            else
+            {
+                File.WriteAllText(Path.Combine(root,"connected"),"");
+                try { await wire.Read(); }
+                catch(EndOfStreamException) { File.WriteAllText(Path.Combine(root,"disconnected"),""); }
+            }
             break;
         case "shutdown":
             if(!args.Contains("ignore")){await wire.Send("done");exit.TrySetResult();}

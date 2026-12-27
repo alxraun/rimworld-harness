@@ -1,2 +1,7 @@
 <!-- parents: @.frostline/graph/m-messages.xml, @.frostline/graph/m-transport.xml -->
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="rwh" />
+    <InternalsVisibleTo Include="RwhRuntime" />
+  </ItemGroup>
+</Project>
