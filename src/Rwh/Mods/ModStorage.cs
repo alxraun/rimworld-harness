@@ -87,7 +87,7 @@ internal static class ModStorage
             {
                 foreach (string child in Directory.EnumerateFileSystemEntries(path)) Walk(child);
             }
-            else files.Add(Path.GetRelativePath(root, path), new FileInfo(path).Length);
+            else files.Add(Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/'), new FileInfo(path).Length);
         }
     }
 
