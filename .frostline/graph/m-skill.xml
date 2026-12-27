@@ -2,7 +2,7 @@
 <m-skill>
   <purpose>Install project-local guidance for agents under m-help.shared.</purpose>
   <statements>
-    <files>Idempotently refresh only owned files under .agents/skills/rwh/ on init. Compact SKILL.md maps purpose, entry points, logs and references/cli.md, configuration.md, and cs-scripting.md; lib/*.csx is the helper library of m-rwh-lib. Consolidate all C# examples, input, screenshots and DPA there. Retire unchanged legacy references only. Allow version control.</files>
+    <files>Idempotently refresh only owned files under .agents/skills/rwh/ on init. Compact SKILL.md maps purpose, entry points, logs and references/cli.md, configuration.md, and cs-scripting.md; lib/*.csx is the helper library of m-rwh-lib. Consolidate all C# examples, input, screenshots and DPA there. Retire unchanged legacy references only. Allow version control. Follow the Skill authoring conventions in @.frostline/docs/skill.md.</files>
   </statements>
   <codemap>
   <![CDATA[
