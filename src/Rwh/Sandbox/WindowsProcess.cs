@@ -79,6 +79,7 @@ internal static unsafe partial class Windows
         InitializeProcThreadAttributeList(null, count, 0, &size);
         var list = stackalloc byte[checked((int)size)];
         CheckWin32(InitializeProcThreadAttributeList(list, count, 0, &size));
+        SafeFileHandle? nul = null;
         try
         {
             nint jobHandle = job.DangerousGetHandle();
@@ -98,8 +99,19 @@ internal static unsafe partial class Windows
             }
             else
             {
-                nint lifetimeHandle = lifetime.DangerousGetHandle();
-                Attribute(list, ProcThreadHandleList, &lifetimeHandle, sizeof(nint));
+                // Without STARTF_USESTDHANDLES and a handle list the game inherits every
+                // inheritable handle of its ancestors, including the standard output pipe
+                // of the process that started RWHS; a game surviving its Run would then
+                // keep that pipe open past the end of a test scenario. Point stdio at the
+                // NUL device and inherit only the keep-alive job handle and NUL itself.
+                nul = OpenNulDevice();
+                nint std = nul.DangerousGetHandle();
+                info.Flags = 0x100; // STARTF_USESTDHANDLES
+                info.Input = std;
+                info.Output = std;
+                info.Error = std;
+                var inherited = stackalloc nint[] { lifetime.DangerousGetHandle(), std };
+                Attribute(list, ProcThreadHandleList, inherited, sizeof(nint) * 2);
                 Attribute(list, ProcThreadSecurityCapabilities, &security, sizeof(Capabilities));
             }
             // Create suspended so even a short-lived process has a pinned process
@@ -121,6 +133,7 @@ internal static unsafe partial class Windows
         finally
         {
             DeleteProcThreadAttributeList(list);
+            nul?.Dispose();
             GC.KeepAlive(job);
         }
     }
@@ -266,4 +279,24 @@ internal static unsafe partial class Windows
         bool inherit, uint flags, string environment, string directory, StartupInfo* startup, out ProcessInfo created);
     [DllImport(Kernel, SetLastError = true)]
     static extern uint ResumeThread(SafeWaitHandle thread);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct SecurityAttributes
+    {
+        public int Length;
+        public nint Descriptor;
+        public bool Inherit;
+    }
+    [DllImport(Kernel, SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern SafeFileHandle CreateFileW(string name, uint access, uint share,
+        SecurityAttributes* security, uint disposition, uint flags, nint template);
+
+    // A stdio sink that holds no ancestor handles: the game writes its own logs.
+    static SafeFileHandle OpenNulDevice()
+    {
+        var security = new SecurityAttributes { Length = sizeof(SecurityAttributes), Inherit = true };
+        SafeFileHandle handle = CreateFileW(@"\\.\NUL", 0xC0000000u, 3, &security, 3, 0, 0); // read|write, share all, open existing
+        CheckWin32(!handle.IsInvalid);
+        return handle;
+    }
 }
