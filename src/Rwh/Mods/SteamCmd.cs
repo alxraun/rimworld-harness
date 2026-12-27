@@ -136,27 +136,36 @@ internal static class SteamCmd
 
             log(workshop == null ? "Downloading RimWorld via SteamCMD" : $"Downloading Workshop item {workshop}");
             Directory.CreateDirectory(destination);
-            List<string> args = ["+@ShutdownOnFailedCommand", "1", "+@NoPromptForPassword", "1",
-                "+force_install_dir", Path.GetFullPath(destination), "+login", account];
-            if (workshop != null) args.AddRange(["+workshop_download_item", App, workshop.Value.ToString()]);
-            else
+            string[] options = ["+@ShutdownOnFailedCommand", "1", "+@NoPromptForPassword", "1"];
+            if (workshop != null)
             {
-                // The shared validator rejects empty names, control characters and whitespace and
-                // leading '-' or '+' that SteamCMD would parse as a flag.
-                if (branch == null || !ManifestValidation.Branch(branch))
-                    throw new Failure("INVALID_CONFIG", "Invalid Steam branch.");
-                args.AddRange(["+app_update", App, "-beta", branch]);
+                await RunChecked([.. options, "+force_install_dir", Path.GetFullPath(destination), "+login", account,
+                    "+workshop_download_item", App, workshop.Value.ToString(), "validate", "+quit"]);
+                return;
             }
-            args.AddRange(["validate", "+quit"]);
-            int code = await Invoke(executable, home, args, ct);
-            if (code != 0)
-                throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {code}). Check the SteamCMD session and network.");
+
+            if (branch == null || !ManifestValidation.Branch(branch)) throw Invalid("Invalid Steam branch.");
+            await SteamDepots.Install(App, branch, Path.GetFullPath(destination), Query, log);
+
+            async Task<string> Query(List<string> commands)
+            {
+                var output = new StringBuilder();
+                await RunChecked([.. options, "+login", account, .. commands, "+quit"], output);
+                return output.ToString();
+            }
+
+            async Task RunChecked(List<string> args, StringBuilder? output = null)
+            {
+                int code = await Invoke(executable, home, args, ct, output);
+                if (code != 0)
+                    throw new Failure("SOURCE_UNAVAILABLE", $"SteamCMD failed (exit {code}). Check the SteamCMD session and network.");
+            }
         }
         finally { session?.Dispose(); if (home != null) Remove(home.FullName); }
     }
 
     // Exit code 0 means the command succeeded; never echoes raw SteamCMD diagnostics.
-    static async Task<int> Invoke(string executable, DirectoryInfo? home, List<string> args, CancellationToken ct)
+    static async Task<int> Invoke(string executable, DirectoryInfo? home, List<string> args, CancellationToken ct, StringBuilder? output = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -186,6 +195,8 @@ internal static class SteamCmd
         {
             while (await reader.ReadLineAsync() is string line)
             {
+                if (output != null && reader == process.StandardOutput)
+                    output.AppendLine(Regex.Replace(line, @"\x1b\[[0-9;]*m", ""));
                 if (line.Contains("Success!", StringComparison.OrdinalIgnoreCase) ||
                     line.Contains("Downloaded item", StringComparison.OrdinalIgnoreCase)) success = true;
                 if (line.Contains("Steam Guard", StringComparison.OrdinalIgnoreCase)) guard = true;
@@ -202,12 +213,12 @@ internal static class SteamCmd
         }
         await Task.WhenAll(process.WaitForExitAsync(), Drain(process.StandardOutput), Drain(process.StandardError));
         ct.ThrowIfCancellationRequested();
-        if (process.ExitCode == 0 && (args.Count == 1 || success)) return 0;
+        if (process.ExitCode == 0 && (args.Count == 1 || success || (output != null && !auth))) return 0;
         if (credentials) reason = "no saved session for this account";
         else if (guard) reason = "Steam Guard";
         else if (subscription) reason = "this account has no subscription for the item";
         if (auth) throw Auth(reason);
         // Exit 7 after a success line: the bootstrapper restarted and the relaunched SteamCMD completed the command.
-        return success && process.ExitCode == 7 ? 0 : process.ExitCode;
+        return (success || output != null) && process.ExitCode == 7 ? 0 : process.ExitCode;
     }
 }

@@ -5,6 +5,14 @@ Notable changes to RimWorldHarness. The format follows
 [Semantic Versioning](https://semver.org/). `scripts/release.py` publishes the
 section of the released version as the GitHub release notes.
 
+## [Unreleased] - 2026-12-27
+
+### Changed
+
+- Game installation skips the root `steamapps` directory. SteamCMD downloads
+  native game depots and licensed DLC for the selected branch without syncing
+  Workshop subscriptions. `game.dlc` still controls activation at launch.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

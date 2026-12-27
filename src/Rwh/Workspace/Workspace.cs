@@ -13,7 +13,12 @@ static class Workspace
 {
     public const string State=".rwh/state", Install=".rwh/game/RimWorld", Data=".rwh/game/AppData";
     const string Stage=".rwh/game/Incoming", Old=".rwh/game/Previous", Journal=State+"/install.json", Choice=State+"/source.json";
-    record Source(string Kind,string? Path);
+    // download_depot writes state_*.patch beside its destination. Keep those
+    // files inside Incoming so recovery discards them even after interruption.
+    record Source(string Kind,string? Path)
+    {
+        public string StagingPath() => Path == null ? Stage+"/depots" : Stage;
+    }
     record Swap(bool HadGame,Source Source,bool Committed);
 
     // The agent needs Dev Mode, background running and a windowed game in the isolated
@@ -68,7 +73,11 @@ static class Workspace
             {
                 if(!Directory.Exists(Content(Old)+"/Mods"))
                 {
-                    var from=Content(Directory.Exists(Stage)?Stage:Install)+"/Mods";
+                    string staged=swap.Source.StagingPath();
+                    CheckPath(staged);
+                    // Older SteamCMD installations staged Mods directly under Incoming.
+                    var from=Content(Directory.Exists(staged)?staged:Install)+"/Mods";
+                    if(staged!=Stage && !Directory.Exists(from)) from=Content(Stage)+"/Mods";
                     if(Directory.Exists(from)) Directory.Move(from,Content(Old)+"/Mods");
                 }
                 Remove(Install);
@@ -106,6 +115,7 @@ static class Workspace
         string yaml=create ? "mods: {}\nprofiles:\n  default: []\n" : File.ReadAllText(o.Config??"rwh.yaml");
         Manifest m=Configuration.Parse(yaml);
         Source src=Choose(o);
+        string staged=src.StagingPath();
         if(src.Path!=null)
         {
             string full=Path.GetFullPath(src.Path),stand=Path.GetFullPath(".rwh");
@@ -121,22 +131,22 @@ static class Workspace
         {
             using(o.Step(src.Path!=null?"Copying game from "+src.Path:"Downloading game with SteamCMD"))
             {
-                if(src.Path!=null) Copy(src.Path,Stage,true,o.Progress,ct);
+                if(src.Path!=null) Copy(src.Path,staged,true,o.Progress,ct);
                 else
                 {
-                    await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
+                    await ModManager.InstallGame(Path.GetFullPath(staged),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
                     // SteamCMD may place subscribed Workshop items inside its installation directory.
-                    CheckPath(Stage);
-                    Remove(Path.Combine(Stage,"steamapps"));
+                    CheckPath(staged);
+                    Remove(Path.Combine(staged,"steamapps"));
                 }
-                version=Verify(Stage,m.Game.Version);
+                version=Verify(staged,m.Game.Version);
             }
             bool had=Directory.Exists(Install);
-            if(!had||!SameVersionFile()||Read<Source>(Choice)!=src)
+            if(!had||!SameVersionFile(staged)||Read<Source>(Choice)!=src)
                 changed.Add("game");
             using(o.Step("Preparing dependencies"))
                 await ModManager.Prepare(m,o.SteamPath,o.SteamUser,o.Progress,ct);
-            Remove(Content(Stage)+"/Mods");
+            Remove(Content(staged)+"/Mods");
             Directory.CreateDirectory(Data+"/Temp");
             SeedPrefs();
             if(create){ File.WriteAllText("rwh.yaml",yaml);changed.Add("rwh.yaml"); }
@@ -148,9 +158,9 @@ static class Workspace
             var swap=new Swap(had,src,false);
             Write(Journal,swap);
             if(had) Directory.Move(Install,Old);
-            if(Directory.Exists(Content(Old)+"/Mods")) Directory.Move(Content(Old)+"/Mods",Content(Stage)+"/Mods");
-            else Directory.CreateDirectory(Content(Stage)+"/Mods");
-            Directory.Move(Stage,Install);
+            if(Directory.Exists(Content(Old)+"/Mods")) Directory.Move(Content(Old)+"/Mods",Content(staged)+"/Mods");
+            else Directory.CreateDirectory(Content(staged)+"/Mods");
+            Directory.Move(staged,Install);
             Write(Journal,swap with {Committed=true});
             var result=new Dictionary<string,object>{{"source",src.Kind},{"version",version},{"game",Install+"/"},{"mods",Content(Install)+"/Mods/"},{"dependencies",".rwh/mods/"},{"skill",".agents/skills/rwh/SKILL.md"},{"changed",changed}};
             if(warnings.Count>0) result["warnings"]=warnings;
@@ -186,11 +196,11 @@ static class Workspace
         if(tracked) warnings.Add(".rwh/ is tracked by git. Remove it from the index: git rm -r --cached .rwh");
     }
 
-    static bool SameVersionFile()
+    static bool SameVersionFile(string staged)
     {
         string previous=Content(Install)+"/Version.txt";
         if (!File.Exists(previous) || HasLink(previous)) return false;
-        try { return SafeFile.ReadText(previous)==SafeFile.ReadText(Content(Stage)+"/Version.txt"); }
+        try { return SafeFile.ReadText(previous)==SafeFile.ReadText(Content(staged)+"/Version.txt"); }
         catch (Failure) { return false; } // init restores a damaged copy
     }
 

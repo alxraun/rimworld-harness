@@ -364,6 +364,7 @@ public static class External
         JsonObject again = Call("init", "--steam-username", username);
         Cli.Check((string?)again["source"] == "steamcmd" && again["changed"] is JsonArray { Count: 0 } && GameVersion() == downloaded,
             $"saved SteamCMD source is reused without --source: {again}");
+        Cli.Check(!Directory.Exists(At(".rwh/game/RimWorld/steamapps")), "refresh also excludes Workshop subscriptions");
         NoSecret(Opt("RWH_STEAM_CONFIG_BASE64"), Opt("RWH_STEAM_CONFIG_FILE"));
         Console.WriteLine($"PASS steam {downloaded}");
     }

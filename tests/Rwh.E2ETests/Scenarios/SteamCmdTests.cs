@@ -34,11 +34,56 @@ public static class SteamCmdTests
               env | cut -d= -f1 | grep -E '^(RWH_|HOME$)' | sort | sed 's/^/  env /'
             } >> "$log"
             case "$RWH_FAKE_MODE" in
-              game)
-                [ -n "$dir" ] && [ -n "$RWH_FAKE_GAME" ] || exit 99
-                cp -R "$RWH_FAKE_GAME/." "$dir/" || exit 99
-                mkdir -p "$dir/steamapps/workshop/content/294100/123" || exit 99
-                echo "Success! App '294100' fully installed."
+              game|partial|unknown|unlicensed)
+                while [ "$#" -gt 0 ]; do
+                  case "$1" in
+                    +app_update|+workshop_download_item) exit 98 ;;
+                    +app_info_print)
+                      cat <<'VDF'
+            "294100"
+            {
+              "depots"
+              {
+                "workshopdepot" "294100"
+                "101" { "config" { "oslist" "linux,macos" "osarch" "64" }
+                        "manifests" { "public" { "gid" "1000" } "beta" { "gid" "1001" } "base-only" { "gid" "1009" } } }
+                "102" { "config" { "oslist" "windows" } "manifests" { "beta" { "gid" "1002" } } }
+                "103" { "config" { "oscpu" "arm64" "oslist" "linux" } "manifests" { "beta" { "gid" "1003" } } }
+                "104" { "config" { "osarch" "32" } "manifests" { "beta" { "gid" "1004" } } }
+                "105" { "dlcappid" "501" "manifests" { "beta" { "gid" "18446744073709551614" } } }
+                "106" { "dlcappid" "502" "manifests" { "beta" { "gid" "1006" } } }
+                "107" { "dlcappid" "503" }
+                "108" { "dlcappid" "504" "manifests" { "public" { "gid" "1008" } } }
+              }
+            }
+            VDF
+                      ;;
+                    +licenses_for_app)
+                      case "$2" in
+                        501) echo " - Apps : 500, 501, (2 in total)" ;;
+                        502) [ "$RWH_FAKE_MODE" = unknown ] || echo "No active license found for appID 502." ;;
+                        *) exit 98 ;;
+                      esac ;;
+                    +download_depot)
+                      [ "$2" = 294100 ] && [ "$5" = 0 ] && [ -n "$6" ] || exit 99
+                      case "$3/$4" in
+                        101/1001|101/1009)
+                                  if [ "$RWH_FAKE_MODE" = unlicensed ]; then
+                                    echo "ERROR! Depot download failed (No subscription)."
+                                    exit 8
+                                  fi
+                                  echo state > "$6/../state_294100_101.patch" || exit 99
+                                  cp -R "$RWH_FAKE_GAME/." "$6/" || exit 99
+                                  mkdir -p "$6/steamapps/workshop/content/294100/123" || exit 99 ;;
+                        105/18446744073709551614)
+                          [ "$RWH_FAKE_MODE" = partial ] && exit 0
+                          echo installed > "$6/dlc-marker" || exit 99 ;;
+                        *) exit 98 ;;
+                      esac
+                      echo "Depot download complete : $6 (manifest $4)" ;;
+                  esac
+                  shift
+                done
                 exit 0 ;;
               ok|exit7)
                 mod="$dir/steamapps/workshop/content/294100/$item"
@@ -89,18 +134,45 @@ public static class SteamCmdTests
     }
 
     // scenario: steamcmd/game
-    // summary: exclude SteamCMD Workshop downloads from the published game
+    // summary: native branch depots, licensed DLC, Workshop exclusion and rollback on incomplete replies
     // requires: cli
-    // verifies: m-game-installation.copy
+    // verifies: m-game-installation.copy, m-game-installation.rollback, m-game-installation.source, m-steamcmd.session
     public static async Task SteamGame()
     {
-        if (SteamStandIn("game") == "") return;
+        string log = SteamStandIn("game");
+        if (log == "") return;
+        Stand.Manifest("game:\n  branch: beta\n  dlc: []\nprofiles:\n  default: []\n");
         Environment.SetEnvironmentVariable("RWH_FAKE_GAME", Cli.Install);
         Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
         Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
         await Cli.Call("init", "--source", "steamcmd", "--steam-username", "alice");
         Cli.Check(Stand.Exists(".rwh/game/RimWorld/Version.txt") && !Directory.Exists(Stand.At(".rwh/game/RimWorld/steamapps")),
             "SteamCMD publishes the game without its Workshop cache");
+        Cli.Check(!Stand.Exists(".rwh/game/state_294100_101.patch") && !Directory.Exists(Stand.At(".rwh/game/Incoming")),
+            "SteamCMD patch files stay inside staging and are discarded");
+        Cli.Check(Stand.Exists(".rwh/game/RimWorld/dlc-marker"), "licensed DLC downloads even with an empty activation list");
+        Cli.Check(!File.ReadAllText(log).Contains("+app_update"), "the game download avoids Workshop synchronization");
+        Stand.Write(".rwh/game/RimWorld/Mods/keep", "managed");
+        var refresh = await Cli.Call("init", "--steam-username", "alice");
+        Cli.Check(refresh["changed"] is System.Text.Json.Nodes.JsonArray { Count: 0 } &&
+            Stand.Text(".rwh/game/RimWorld/Mods/keep") == "managed", "depot refresh preserves working Mods and the source choice");
+        Stand.Write(".rwh/game/RimWorld/previous", "preserve");
+        foreach (var mode in new[] { "partial", "unknown", "unlicensed" })
+        {
+            Environment.SetEnvironmentVariable("RWH_FAKE_MODE", mode);
+            await Cli.Fail(mode == "unlicensed" ? "STEAM_AUTH_REQUIRED" : "SOURCE_UNAVAILABLE", "init", "--steam-username", "alice");
+            Cli.Check(Stand.Exists(".rwh/game/RimWorld/previous") && !Directory.Exists(Stand.At(".rwh/game/Incoming")),
+                $"a {mode} response preserves the old game and removes staging");
+        }
+        Environment.SetEnvironmentVariable("RWH_FAKE_MODE", "game");
+        File.WriteAllText(log, "");
+        Stand.Manifest("game:\n  branch: base-only\nprofiles:\n  default: []\n");
+        await Cli.Call("init", "--steam-username", "alice");
+        var calls = SteamCalls(log);
+        Cli.Check(calls.Length == 2 && calls[0].Contains("+app_info_print") && calls[1].Contains("+download_depot") &&
+            calls.All(c => !c.Contains("+licenses_for_app")), "without matching DLC only metadata and download calls are needed");
+        Stand.Manifest("game:\n  branch: missing\nprofiles:\n  default: []\n");
+        await Cli.Fail("SOURCE_UNAVAILABLE", "init", "--steam-username", "alice");
     }
 
     // ------------------------------------------------------------------ anonymous Workshop

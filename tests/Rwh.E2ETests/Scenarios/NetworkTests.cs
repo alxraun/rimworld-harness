@@ -19,7 +19,7 @@ public static class NetworkTests
     public static Task Workshop() => External.Run("workshop");
 
     // scenario: steam
-    // summary: SteamCMD lookup, auth refusal, optional full download
+    // summary: SteamCMD lookup, auth refusal, optional game depot download and refresh
     // requires: cli network
     // timeout: 1800
     // verifies: m-game-installation.copy, m-steamcmd.executable, m-steamcmd.session, m-steamcmd.verify-secret
