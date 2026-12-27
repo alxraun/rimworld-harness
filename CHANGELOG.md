@@ -5,13 +5,26 @@ Notable changes to RimWorldHarness. The format follows
 [Semantic Versioning](https://semver.org/). `scripts/release.py` publishes the
 section of the released version as the GitHub release notes.
 
-## [Unreleased] - 2026-12-27
+## [0.2.1] - 2026-12-27
+
+### Added
+
+- Set `RWH_DEBUG=1` to enable structured logs across the CLI, supervisor and runtime.
 
 ### Changed
 
-- Game installation skips the root `steamapps` directory. SteamCMD downloads
-  native game depots and licensed DLC for the selected branch without syncing
-  Workshop subscriptions. `game.dlc` still controls activation at launch.
+- RWH skips the root `steamapps` directory during installation. SteamCMD downloads
+  the game and licensed DLC for the selected branch without syncing Workshop subscriptions.
+- Session commands now use authenticated file queues in the project instead of named pipes.
+- Clarified sandbox permissions and session privacy in `SECURITY.md`.
+
+### Fixed
+
+- `rwh exec` preserves script output on cancellation.
+- On Windows, the game no longer holds the caller's output pipe open.
+- On Windows, `rwh clean` removes the project's AppContainer registry entry
+  if it remains after profile deletion.
+- Mod inventories now use consistent paths across platforms.
 
 ## [0.2.0] - 2026-12-26
 
