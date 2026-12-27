@@ -48,6 +48,10 @@ static class Processes
         start.Environment["RWH_TOKEN"]=keys.Game;
         start.Environment["RWH_RUN"]=s.Run.ToString();
         start.Environment["RWH_DIRECTORY"]=Path.GetFullPath(s.Folder);
+        // Diagnostic gate must reach the confined process; without it a swallowed
+        // failure there produces no evidence at all (s-sandbox.environment allows
+        // validated necessities; RWH_DEBUG is one).
+        if(Environment.GetEnvironmentVariable("RWH_DEBUG") is { } debug) start.Environment["RWH_DEBUG"]=debug;
         start.ArgumentList.Add("-savedatafolder=../AppData");
         foreach(string arg in s.Args) start.ArgumentList.Add(arg);
         string logs=Path.GetFullPath(s.Logs);

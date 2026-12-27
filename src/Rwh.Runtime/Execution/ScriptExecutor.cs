@@ -28,7 +28,7 @@ internal sealed class ScriptExecutor(CompilerLoader.Execute compile, GameSynchro
         using var source=new CancellationTokenSource();
         if(Interlocked.CompareExchange(ref current,source,null)!=null)
         {
-            await wire.Send("error",new {code="EXEC_BUSY",message="Another script is running."});
+            { Log.Warning("exec.busy"); await wire.Send("error",new {code="EXEC_BUSY",message="Another script is running."}); }
             return;
         }
         using var end=new CancellationTokenSource();
@@ -74,7 +74,7 @@ internal sealed class ScriptExecutor(CompilerLoader.Execute compile, GameSynchro
             finally { Interlocked.Exchange(ref current,null); }
         }
         if(!connected) return;
-        if(error==null) await wire.Send("done");
-        else await wire.Send("error",new {code=error,message});
+        if(error==null) { await wire.Send("done"); Log.Info("exec.done"); }
+        else { await wire.Send("error",new {code=error,message}); Log.Warning("exec.error",("code",error)); }
     }
 }

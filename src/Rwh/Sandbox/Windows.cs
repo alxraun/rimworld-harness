@@ -75,7 +75,9 @@ internal static unsafe partial class Windows
     public static void Clean()
     {
         string profile = Profile;
+        Rwh.Protocol.Log.Info("appcontainer.clean.start",("profile",profile));
         int result = DeleteAppContainerProfile(profile);
+        Rwh.Protocol.Log.Debug("appcontainer.clean.result",("profile",profile),("hr",result.ToString("X8")));
         if (result != unchecked((int)0x80070002) && result != unchecked((int)0x80070490))
             Marshal.ThrowExceptionForHR(result);
 
@@ -145,6 +147,7 @@ internal static unsafe partial class Windows
         try
         {
             var profile = Profile;
+            Rwh.Protocol.Log.Debug("appcontainer.launch",("profile",profile),("group",group));
             int result = CreateAppContainerProfile(profile, profile, profile, 0, 0, out sid);
             if (result == unchecked((int)0x800700B7))
                 result = DeriveAppContainerSidFromAppContainerName(profile, out sid);

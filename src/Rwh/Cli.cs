@@ -139,6 +139,7 @@ static class Cli
 
     static async Task<object> Dispatch(Options o,CancellationToken ct)
     {
+        Rwh.Protocol.Log.Debug("cli.dispatch",("command",o.Command));
         if(o.Version)return new {version=Build.Product,commit=Build.Commit,@interface=Build.Interface};
         if(o.Help)return new {help=o.Topic==null?Help.Text(o.Command):Help.Topic(o.Topic)};
         if(o.Command=="exec"&&o.File==null&&o.Operands.Count==0&&!Console.IsInputRedirected)
@@ -174,6 +175,17 @@ static class Cli
         if(OperatingSystem.IsMacOS()&&args.FirstOrDefault()=="__rwh_group")return Mac.Group(args);
         using var cancel=new CancellationTokenSource();
         Console.CancelKeyPress+=(_,e)=>{e.Cancel=true;cancel.Cancel();};
+        // The CLI is an entry point: under RWH_DEBUG bind its own log file. Never
+        // stderr (the stderr contract) and never stdout (the JSON contract).
+        StreamWriter? cliLog=null;
+        if(Rwh.Protocol.Log.IsEnabled)
+        {
+            var dir=Path.Combine(Path.GetTempPath(),"rwh");
+            Directory.CreateDirectory(dir);
+            // Concurrent rwh processes append to the same log; share everything.
+            cliLog=new StreamWriter(File.Open(Path.Combine(dir,"cli.log"),FileMode.Append,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete)){AutoFlush=true};
+            Rwh.Protocol.Log.Sink=cliLog.WriteLine;
+        }
         JsonObject response;
         Options? options = null;
         try

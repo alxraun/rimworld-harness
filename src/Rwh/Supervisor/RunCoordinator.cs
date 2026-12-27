@@ -21,6 +21,7 @@ sealed class RunCoordinator(RunState s,Keys keys)
     async Task Prepare(Options request)
     {
         var ct=stop.Token;
+        Log.Debug("run.prepare");
         await ModManager.Prepare(s.Manifest,request.SteamPath,request.SteamUser,s.Log,ct);
         await HookRunner.Run(s,false,ct);
         if(s.Errors.Count!=0)return;
@@ -37,6 +38,8 @@ sealed class RunCoordinator(RunState s,Keys keys)
 
     public async Task Run(Process? game,bool resume,Options request)
     {
+        Rwh.Protocol.Log.Sink = w => s.Log(w);
+        Log.Info("run.begin",new ("resume",resume),("run",(object)s.Run));
         if(!resume)
         {
             try
@@ -51,11 +54,13 @@ sealed class RunCoordinator(RunState s,Keys keys)
                     s.Step="starting game";
                     s.Lifecycle.Save(RunPhase.Starting);
                     s.Log($"Process {game.Id} started");
+                    Log.Info("run.game.started",("pid",game.Id));
                 }
             }
             catch(OperationCanceledException) when(stop.IsCancellationRequested){ s.Reason="cancelled"; }
             catch(Exception e)
             {
+                Log.Error("run.start.failed",e,("intent",s.Intent));
                 s.Lifecycle.Fault(e is Failure f?f.Code:s.Intent?"GAME_START_FAILED":"IO_ERROR",e.Message,(e as Failure)?.Details);
                 if(game!=null) { s.Lifecycle.Save(RunPhase.Starting);watch.TrySetResult(s.Errors.Last()); }
             }
@@ -69,6 +74,7 @@ sealed class RunCoordinator(RunState s,Keys keys)
             }
         }
         s.Lifecycle.BeginFinalization();
+        Log.Info("run.finalize",("reason",s.Reason));
         try
         {
             if(s.Launched!=null) await HookRunner.Run(s,true,default);
@@ -79,6 +85,7 @@ sealed class RunCoordinator(RunState s,Keys keys)
             s.Lifecycle.Fault("STOP_FAILED",e is Failure f?f.Message:e.Message);
         }
         s.Log($"Finalized {s.Reason} exitCode={s.ExitCode}");
+        Log.Info("run.end",("reason",s.Reason),("exitCode",s.ExitCode));
         s.Lifecycle.Save(s.Errors.Count==0?RunPhase.Finished:RunPhase.Failed);
         watch.TrySetResult(s.Errors.LastOrDefault()??new Issue("RUN_CANCELLED","Preparation cancelled."));
     }

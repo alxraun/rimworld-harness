@@ -53,7 +53,7 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
                     tail = new Batch(type,text);
                     if (queue.Writer.TryWrite(tail)) return;
                 }
-                overflow = closed = true;
+                overflow = closed = true; Log.Warning("router.overflow");
                 queue.Writer.TryComplete();
                 _ = execution.CancelAsync();
             }

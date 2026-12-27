@@ -9,6 +9,8 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
     internal static void Start(string modRoot)
     {
         string token=Session.Get("TOKEN");
+        Session.BindDebugSink();
+        Log.Info("runtime.start",("version",Wire.Version));
         Environment.SetEnvironmentVariable("RWH_TOKEN",null);
         var executor = new ScriptExecutor(CompilerLoader.Load(modRoot), GameScheduler.Thread);
         var server = new RuntimeServer(executor, GameScheduler.Thread);
@@ -21,13 +23,14 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
                 Session.Log($"Starting {Wire.Version}");
                 await Wire.Serve(Session.Get("CHANNEL"),Session.Run,token,server.Handle,Session.Log,default);
             }
-            catch(Exception e) { Session.Log(e.ToString()); }
+            catch(Exception e) { Log.Error("runtime.serve.failed",e); Session.Log(e.ToString()); }
         });
     }
 
     async Task Handle(Wire wire,JsonObject req)
     {
         string? type=(string?)req["type"];
+        Log.Debug("runtime.request",("type",type));
         switch(type)
         {
             case "exec": await scripts.ExecuteAsync(wire,req); return;

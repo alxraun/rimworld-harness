@@ -113,6 +113,7 @@ public sealed class Wire : IDisposable
         {
             await wire.Send("hello",new {version=Version},ct).ConfigureAwait(false);
             var reply=await wire.Read(ct).ConfigureAwait(false);
+            Log.Debug("connect.hello",("id",id),("reply",reply["type"]?.ToString()),("version",reply["version"]?.ToString()));
             if((string?)reply["type"]!="hello" || (string?)reply["version"]!=Version)
                 throw new ProtocolError(Mismatch((string?)reply["version"]));
             if(string.IsNullOrEmpty(wire.challenge)) throw new IOException("Missing IPC challenge");
@@ -130,7 +131,9 @@ public sealed class Wire : IDisposable
     public static async Task Serve(string name,long run,string token,Func<Wire,JsonObject,Task> handle,
                                    Action<string> log,CancellationToken ct)
     {
-        using var queue=new QueueDirectory(name);
+        QueueDirectory queue;
+        try { queue=new QueueDirectory(name); }
+        catch(Exception e) { Log.Error("serve.queue.failed",e,("name",name)); throw; }
         var active=new Dictionary<string,Task>();
         long nextSweep=long.MinValue;
         bool warned=false;
@@ -161,9 +164,10 @@ public sealed class Wire : IDisposable
                     string id=Path.GetFileNameWithoutExtension(entry.Name);
                     if(!Guid.TryParseExact(id,"N",out _) || active.ContainsKey(id)) continue;
                     try { queue.Move(entry.Name,id+".claimed"); }
-                    catch(IOException) { continue; }
+                    catch(Exception e) { Log.Warning("serve.claim.failed",("id",id),("error",e)); continue; }
                     active.Add(id,Handle(id));
                     delay=4;
+                    Log.Debug("serve.claimed",("id",id),("active",active.Count));
                 }
                 await Task.Delay(delay,ct).ConfigureAwait(false);
                 delay=Math.Min(delay*2,50);

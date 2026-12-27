@@ -20,6 +20,7 @@ static class SupervisorHost
     // A single startup response hands off to the authenticated watch channel.
     public static async Task<int> MainLoop(bool resume,string? receipt=null)
     {
+        Log.Info("supervisor.start",("resume",resume),("pid",Environment.ProcessId));
         // An accepted Run keeps going when the CLI terminal sends Ctrl+C or closes.
         using var interrupt=OperatingSystem.IsWindows()?null:PosixSignalRegistration.Create(PosixSignal.SIGINT,c=>c.Cancel=true);
         using var hangup=OperatingSystem.IsWindows()?null:PosixSignalRegistration.Create(PosixSignal.SIGHUP,c=>c.Cancel=true);
@@ -81,6 +82,7 @@ static class SupervisorHost
         }
         catch(Exception e)
         {
+            Log.Error("supervisor.failed",e);
             if(!announced) Announce(Cli.Error(e));
             else RunStore.Load()?.Log(e.ToString());
             return 1;

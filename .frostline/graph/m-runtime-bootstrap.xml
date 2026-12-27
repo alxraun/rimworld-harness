@@ -4,13 +4,14 @@
   <statements>
     <identity>The mandatory mod RWH Runtime uses packageId rwh.runtime, directory RwhRuntime/, assembly RwhRuntime.dll and namespace RwhRuntime.</identity>
     <lifetime>Initialize the in-game server and load the scripting module in the game process. Each new game process owns its own state.</lifetime>
+    <logging>With RWH_DEBUG enabled, Runtime records runtime.start in the Run log without recursively logging the sink’s own directory opens.</logging>
     <deployment>Verify metadata, actual mod order, assembly loading and namespace access from exec at each launch. An active game keeps its loaded Runtime.</deployment>
   </statements>
   <codemap>
   <![CDATA[
 * `RwhRuntime.RuntimeMod` : `Verse.Mod`
 * `RuntimeMod` -> `LongEventHandler.ExecuteWhenFinished` -> `RuntimeServer.Start`
-* `Session.Log` -> `Rwh.Protocol.QueueDirectory.Append` -> `logs/rwh.log`
+* `Session.Log` -> `Rwh.Protocol.QueueDirectory.ForLog` -> `QueueDirectory.Append` -> `logs/rwh.log`
 * `BootCompleted` -> `Game.OnBoot`
 * `RuntimeTicks` : `Verse.GameComponent`
 * `src/Rwh.Runtime/Rwh.Runtime.csproj` -> `RwhRuntime.dll` -> `Runtime.zip`

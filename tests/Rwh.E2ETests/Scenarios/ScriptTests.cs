@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-scripting.xml, @.frostline/graph/m-runtime-server.xml, @.frostline/graph/m-runtime-client.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-testing.xml
+// parents: @.frostline/graph/m-runtime-bootstrap.xml, @.frostline/graph/s-scripting.xml, @.frostline/graph/m-runtime-server.xml, @.frostline/graph/m-runtime-client.xml, @.frostline/graph/m-recovery.xml, @.frostline/graph/s-testing.xml
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -17,11 +17,17 @@ public static class ScriptTests
     // requires: cli sandbox game
     // serial: real game timing windows
     // timeout: 300
-    // verifies: m-runtime-server.isolation, m-runtime-server.slot, m-script-output.delivery, m-compilation.imports, m-compilation.import-check, m-script-sources.paths
+    // verifies: m-runtime-bootstrap.logging, m-runtime-server.isolation, m-runtime-server.slot, m-script-output.delivery, m-compilation.imports, m-compilation.import-check, m-script-sources.paths
     public static async Task GameExecBasic()
     {
         await Game.Mount();
-        await Game.Run();
+        var debug = Environment.GetEnvironmentVariable("RWH_DEBUG");
+        Environment.SetEnvironmentVariable("RWH_DEBUG", "1");
+        try { await Game.Run(); }
+        finally { Environment.SetEnvironmentVariable("RWH_DEBUG", debug); }
+        var log = Stand.Text(".rwh/runs/0001/logs/rwh.log");
+        Cli.Check(log.Contains("Runtime [RuntimeServer:Start][INFO] runtime.start ", StringComparison.Ordinal),
+            "debug logging reaches the Run log during Runtime startup", "runtime.start", Cli.Truncate(log, 300));
         var burst = await Cli.Call("exec", """
             if (System.Environment.GetEnvironmentVariable("RWH_TOKEN") != null) throw new Exception("Game token still present");
             for (int i=0; i<20000; i++) Console.Write('x');

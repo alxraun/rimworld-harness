@@ -16,7 +16,12 @@ internal sealed class QueueDirectory : IDisposable
     const int Missing=2, SharingViolation=32, AccessDenied=5;
     enum Mode { Append, Read, Create, Lease, Probe, Gate }
 
-    public QueueDirectory(string path)
+    public QueueDirectory(string path) : this(path, tracePins: true) { }
+
+    // The log sink uses the same safe opens. Reporting its own pins would re-enter it.
+    public static QueueDirectory ForLog(string path) => new(path, tracePins: false);
+
+    QueueDirectory(string path, bool tracePins)
     {
         string full=Path.GetFullPath(path);
         local=Path.GetFileName(full)=="host"?hostGate:gameGate;
@@ -39,7 +44,7 @@ internal sealed class QueueDirectory : IDisposable
                     // has no rights over; those parents are out of its reach anyway, so
                     // skip the pin and keep protecting everything below the refusal.
                     try { pins.Add(WindowsOpen(current,Mode.Read,true)!); }
-                    catch(Denied) { }
+                    catch(Denied e) { if(tracePins) Log.Debug("queue.pin.skipped",("path",current),("error",e.Message)); }
                 }
                 else
                 {
@@ -52,7 +57,13 @@ internal sealed class QueueDirectory : IDisposable
             if(pins.Count==0) throw new IOException("Invalid IPC directory");
             this.path=OperatingSystem.IsLinux()?"/proc/self/fd/"+Dir:current;
         }
-        catch { Dispose();throw; }
+        catch(Exception e)
+        {
+            Dispose();
+            if(tracePins) Log.Error("queue.pin.failed",e,("path",full),("parts",pins.Count));
+            throw;
+        }
+        if(tracePins) Log.Debug("queue.pinned",("path",this.path));
     }
 
     public void Dispose()
@@ -225,9 +236,14 @@ internal sealed class QueueDirectory : IDisposable
     {
         Check(from);
         Check(to);
-        if(OperatingSystem.IsWindows()) File.Move(Path.Combine(path,from),Path.Combine(path,to));
+        if(OperatingSystem.IsWindows())
+        {
+            File.Move(Path.Combine(path,from),Path.Combine(path,to));
+            Log.Debug("queue.moved",("from",from),("to",to));
+        }
         // RENAME_EXCL on Darwin, RENAME_NOREPLACE on Linux.
-        else if((mac?renameatx_np(Dir,from,Dir,to,4):renameat2(Dir,from,Dir,to,1))!=0) throw Error(Marshal.GetLastPInvokeError());
+                else if((mac?renameatx_np(Dir,from,Dir,to,4):renameat2(Dir,from,Dir,to,1))!=0) throw Error(Marshal.GetLastPInvokeError());
+                Log.Debug("queue.moved",("from",from),("to",to));
     }
 
     public IEnumerable<FileInfo> Entries()=>new DirectoryInfo(path).EnumerateFiles();

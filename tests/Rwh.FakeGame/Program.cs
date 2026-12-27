@@ -30,6 +30,16 @@ string root=Get("DIRECTORY");
 string log=Path.Combine(root,"logs","Player.log");
 Directory.CreateDirectory(Path.GetDirectoryName(log)!);
 File.WriteAllText(log,"Stand-in started\n");
+StreamWriter? keep=null;
+{   // Surface RWH_DEBUG transport diagnostics in the stand-in's Player.log.
+    // One shared append handle: the supervisor holds this file for the game's
+    // redirected stdout, so later writes must go through the open writer instead
+    // of fresh opens that fail on Windows file sharing.
+    keep=new StreamWriter(File.Open(log,FileMode.Append,FileAccess.Write,FileShare.Read)){AutoFlush=true};
+    Console.SetOut(keep); Console.SetError(keep);
+    Rwh.Protocol.Log.Sink=keep.WriteLine;
+    AppDomain.CurrentDomain.UnhandledException+=(_,e)=>keep.WriteLine("Unhandled: "+e.ExceptionObject);
+}
 File.WriteAllText(Path.Combine(root,"args.json"),JsonSerializer.Serialize(new {args,pid=Environment.ProcessId,
     cwd=Environment.CurrentDirectory,temp=Path.GetTempPath(),env=Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
         .Select(e=>(string)e.Key).OrderBy(k=>k,StringComparer.Ordinal).ToArray()}));
@@ -125,8 +135,8 @@ var serve=Wire.Serve(Get("CHANNEL"),long.Parse(Get("RUN")),Get("TOKEN"),async(wi
             await wire.Send("error",new {code="RUNTIME_UNAVAILABLE",message="The stand-in process has no RWH Runtime."});
             break;
     }
-},s=>File.AppendAllText(log,s+"\n"),default);
+},s=>keep?.WriteLine(s),default);
 if(Value("selfexit") is {} ms&&ms>0)_=Task.Run(async()=>{await ready.Task;await Task.Delay(ms);exit.TrySetResult();});
 exit.Task.Wait();
-File.AppendAllText(log,"Stand-in stopped\n");
+keep?.WriteLine("Stand-in stopped\n");
 return Value("exit");

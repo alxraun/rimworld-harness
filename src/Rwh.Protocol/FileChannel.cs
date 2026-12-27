@@ -84,7 +84,7 @@ internal sealed class FileChannel : IDisposable
                 }
                 ct.ThrowIfCancellationRequested();
                 queue.Move(temp,path);
-                sent++;
+                sent++; Log.Debug("frame.sent",("id",prefix),("seq",sent-1),("bytes",payload.Length));
             }
             finally { queue.Delete(temp); }
         });
@@ -121,7 +121,7 @@ internal sealed class FileChannel : IDisposable
                 throw new IOException("Invalid IPC authentication");
         }
         finally { queue.Delete(path); }
-        received++;
+        received++; Log.Debug("frame.received",("id",prefix),("seq",received-1),("bytes",data.Length));
         return data;
     }
 

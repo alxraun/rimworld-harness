@@ -17,6 +17,7 @@ static class StandLock
         catch(UnauthorizedAccessException) when(OperatingSystem.IsWindows())
         {
             // A concurrent clean may still hold a delete-pending handle.
+            Rwh.Protocol.Log.Warning("standlock.retry");
             Thread.Sleep(10);
             return OpenLock();
         }
