@@ -356,6 +356,7 @@ public static class External
         }
         // Authorized download of the full game into the stand.
         JsonObject init = Call("init", "--source", "steamcmd", "--steam-username", username);
+        Cli.Check(!Directory.Exists(At(".rwh/game/RimWorld/steamapps")), "SteamCMD cache is absent from the installed game");
         string downloaded = GameVersion();
         Cli.Check((string?)init["source"] == "steamcmd" && Version.TryParse(downloaded, out var v) && v >= new Version(1, 7) &&
             (string?)JsonNode.Parse(Text(".rwh/state/source.json"))!["kind"] == "steamcmd" && !Directory.Exists(At(".rwh/game/Incoming")),

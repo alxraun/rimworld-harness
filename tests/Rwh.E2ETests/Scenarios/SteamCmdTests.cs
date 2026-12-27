@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/m-steamcmd.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-commands.xml
+// parents: @.frostline/graph/m-game-installation.xml, @.frostline/graph/m-steamcmd.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-commands.xml
 using System.Text;
 
 namespace Rwh.E2ETests;
@@ -34,6 +34,12 @@ public static class SteamCmdTests
               env | cut -d= -f1 | grep -E '^(RWH_|HOME$)' | sort | sed 's/^/  env /'
             } >> "$log"
             case "$RWH_FAKE_MODE" in
+              game)
+                [ -n "$dir" ] && [ -n "$RWH_FAKE_GAME" ] || exit 99
+                cp -R "$RWH_FAKE_GAME/." "$dir/" || exit 99
+                mkdir -p "$dir/steamapps/workshop/content/294100/123" || exit 99
+                echo "Success! App '294100' fully installed."
+                exit 0 ;;
               ok|exit7)
                 mod="$dir/steamapps/workshop/content/294100/$item"
                 mkdir -p "$mod/About"
@@ -80,6 +86,21 @@ public static class SteamCmdTests
         string env = string.Join('\n', calls.SelectMany(c => c.Split('\n').Where(l => l.Contains("  env "))));
         Cli.Check(env.Length > 0 && !env.Contains("RWH_STEAM_CONFIG_FILE") && !env.Contains("RWH_STEAM_CONFIG_BASE64"),
             description, "no RWH_STEAM_CONFIG_* in the SteamCMD environment", env);
+    }
+
+    // scenario: steamcmd/game
+    // summary: exclude SteamCMD Workshop downloads from the published game
+    // requires: cli
+    // verifies: m-game-installation.copy
+    public static async Task SteamGame()
+    {
+        if (SteamStandIn("game") == "") return;
+        Environment.SetEnvironmentVariable("RWH_FAKE_GAME", Cli.Install);
+        Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_FILE", null);
+        Environment.SetEnvironmentVariable("RWH_STEAM_CONFIG_BASE64", null);
+        await Cli.Call("init", "--source", "steamcmd", "--steam-username", "alice");
+        Cli.Check(Stand.Exists(".rwh/game/RimWorld/Version.txt") && !Directory.Exists(Stand.At(".rwh/game/RimWorld/steamapps")),
+            "SteamCMD publishes the game without its Workshop cache");
     }
 
     // ------------------------------------------------------------------ anonymous Workshop

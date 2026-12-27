@@ -75,6 +75,7 @@ static class GameInstallation
         {
             ct.ThrowIfCancellationRequested();
             string name=item.Name;
+            if(root && name.Equals("steamapps",StringComparison.OrdinalIgnoreCase) && item is DirectoryInfo) continue;
             if(name.Equals("Mods",StringComparison.OrdinalIgnoreCase) &&
                 (root || Path.GetFullPath(item.FullName)==excluded)) continue;
             if(Path.GetFullPath(item.FullName)==Path.GetFullPath(".rwh")) throw new Failure("SOURCE_UNAVAILABLE","Recursive game copy");

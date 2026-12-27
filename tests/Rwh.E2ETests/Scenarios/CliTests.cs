@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/s-cli.xml, @.frostline/graph/s-workspace.xml, @.frostline/graph/m-configuration.xml, @.frostline/graph/m-output.xml
+// parents: @.frostline/graph/m-game-installation.xml, @.frostline/graph/s-cli.xml, @.frostline/graph/s-workspace.xml, @.frostline/graph/m-configuration.xml, @.frostline/graph/m-output.xml
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
@@ -446,7 +446,7 @@ public static class CliTests
     // scenario: init/source
 // summary: version validation, saved source vs ENV vs explicit --game-path, no implicit switch
 // requires: cli sandbox
-// verifies: m-game-installation.choice, m-game-installation.priority, m-game-installation.validate
+// verifies: m-game-installation.choice, m-game-installation.priority, m-game-installation.validate, m-game-installation.copy
     public static async Task InitSource()
     {
         string exe = Path.Combine(Cli.Install, Install.Executable);
@@ -458,7 +458,14 @@ public static class CliTests
         Cli.Check(((string?)mismatch["message"])!.Contains("1.6.4541", StringComparison.Ordinal) && ((string?)mismatch["message"])!.Contains("1.7", StringComparison.Ordinal), "GAME_VERSION_MISMATCH names found and required versions", "Found 1.6.4541, require 1.7+", mismatch);
         Cli.Check(!Stand.Exists(".rwh/game/RimWorld") && !Stand.Exists("rwh.yaml") && !Directory.Exists(Stand.At(".rwh/game/Incoming")), "refused version leaves no installation, manifest or staging", "nothing created", Stand.SnapshotDirectory(Stand.At(".rwh")));
         // A version above the 1.7 minimum is a subsequent compatible version and is accepted.
+        var workshop = Directory.CreateDirectory(Path.Combine(newer, "steamapps/workshop/content/294100/123"));
+        string marker = Path.Combine(workshop.FullName, "marker");
+        File.WriteAllText(marker, "subscription");
+        Directory.CreateDirectory(Path.Combine(newer, "Data/steamapps"));
         await Cli.Call("init", "--game-path", newer);
+        Cli.Check(!Directory.Exists(Stand.At(".rwh/game/RimWorld/steamapps")) &&
+            Directory.Exists(Stand.At(".rwh/game/RimWorld/Data/steamapps")) && File.ReadAllText(marker) == "subscription",
+            "init skips only root steamapps and leaves the source intact");
 
         string broken = Install.Build(exe, Stand.ScenarioAt("install-broken"));
         File.Delete(Path.Combine(broken, "Assembly-CSharp.dll"));

@@ -1,4 +1,4 @@
-// parents: @.frostline/graph/ss-mod-sources.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-github-source.xml, @.frostline/graph/m-steamcmd.xml
+// parents: @.frostline/graph/m-game-installation.xml, @.frostline/graph/ss-mod-sources.xml, @.frostline/graph/m-workshop-source.xml, @.frostline/graph/m-github-source.xml, @.frostline/graph/m-steamcmd.xml
 namespace Rwh.E2ETests;
 
 public static class NetworkTests
@@ -22,6 +22,6 @@ public static class NetworkTests
     // summary: SteamCMD lookup, auth refusal, optional full download
     // requires: cli network
     // timeout: 1800
-    // verifies: m-steamcmd.executable, m-steamcmd.session, m-steamcmd.verify-secret
+    // verifies: m-game-installation.copy, m-steamcmd.executable, m-steamcmd.session, m-steamcmd.verify-secret
     public static Task Steam() => External.Run("steam");
 }

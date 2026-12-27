@@ -122,7 +122,13 @@ static class Workspace
             using(o.Step(src.Path!=null?"Copying game from "+src.Path:"Downloading game with SteamCMD"))
             {
                 if(src.Path!=null) Copy(src.Path,Stage,true,o.Progress,ct);
-                else await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
+                else
+                {
+                    await ModManager.InstallGame(Path.GetFullPath(Stage),m.Game.Branch,o.SteamPath,o.SteamUser,o.Progress,ct);
+                    // SteamCMD may place subscribed Workshop items inside its installation directory.
+                    CheckPath(Stage);
+                    Remove(Path.Combine(Stage,"steamapps"));
+                }
                 version=Verify(Stage,m.Game.Version);
             }
             bool had=Directory.Exists(Install);
