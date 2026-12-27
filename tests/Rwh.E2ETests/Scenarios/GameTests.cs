@@ -298,7 +298,8 @@ public static class GameTests
         Cli.Check(s1.Split('|')[1] == Regex.Match(stoppedOut, @"held=(\d+)").Groups[1].Value, "the held snapshot S1 is unchanged after more cycles, Reset and Stop", s1, stoppedOut);
         var foreign = await Game.Exec("await Rwh.WaitTicks(5); var s = Rwh.DPA.Snapshot(); Console.WriteLine($\"{TestMod.Probe.Calculate(1)}|{s.Entries.Count}\");");
         Cli.Equal("2|0\n", Game.Out2(foreign), "the game and the foreign patch keep working after Stop; nothing new is measured");
-        var restart = await Game.Exec(DpaHead + "Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick); " + DpaHook(3, "both") + " await Rwh.WaitTicks(10); " + DpaEntry);
+        var restart = await Game.Exec(DpaHead + "Rwh.DPA.Start(typeof(TestMod.Probe).GetMethod(\"Calculate\", new[] { typeof(string) })!, DpaMode.Tick); " + DpaHook(3, "both") +
+            " for (int i = 0; i < 1200 && (Rwh.DPA.Snapshot().Entries.FirstOrDefault(x => x.Method.Name == \"Calculate\")?.TotalCalls ?? 0) < 3; i++) await Rwh.WaitTicks(1); " + DpaEntry);
         var rs = Game.Last(restart);
         Cli.Check(rs.Contains("|Tick|", StringComparison.Ordinal), "immediately after Stop a new measurement with another target and mode starts without DPA_BUSY", "…|Tick", rs);
         Cli.Check(rs.Contains("Calculate(System.String)=3", StringComparison.Ordinal) && !rs.Contains("Calculate(Int32)", StringComparison.Ordinal), "the new measurement holds only the new target's data", "Calculate(System.String)=3 and no Calculate(Int32)", rs);
