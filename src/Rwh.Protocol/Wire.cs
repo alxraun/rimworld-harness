@@ -86,8 +86,13 @@ public sealed class Wire : IDisposable
                     break;
                 case "exec":
                     if ((int?)obj["timeoutSeconds"] is not (>= 0 and <= 4294967) ||
-                        string.IsNullOrEmpty((string?)obj["entry"]) || obj["links"] is not JsonArray ||
-                        obj["sources"] is not JsonObject sources || sources[(string)obj["entry"]!] == null)
+                        string.IsNullOrEmpty((string?)obj["entry"]) || obj["links"] is not JsonArray links ||
+                        obj["sources"] is not JsonObject sources || !sources.ContainsKey((string)obj["entry"]!) ||
+                        sources.Any(pair=>pair.Value is not JsonValue value || !value.TryGetValue<string>(out _)) ||
+                        links.Any(item=>item is not JsonObject link ||
+                            (string?)link["literal"] is null ||
+                            (string?)link["from"] is not string from || !sources.ContainsKey(from) ||
+                            (string?)link["target"] is not string target || !sources.ContainsKey(target)))
                         throw new IOException("Invalid IPC script request");
                     break;
             }

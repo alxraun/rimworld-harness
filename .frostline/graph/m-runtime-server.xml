@@ -2,7 +2,7 @@
 <m-runtime-server>
   <purpose>Serve authenticated concurrent game requests.</purpose>
   <statements>
-    <isolation>Expose only m-messages.game, m-messages.script and cancellation after handshake, never host control. Allow exec before full readiness and during tests when technically available.</isolation>
+    <isolation>Expose only m-messages.game, m-messages.script and cancellation after handshake, never host control. Clear RWH_TOKEN from the environment on startup. Capture readiness on the game thread and send the reply off that thread. Allow exec before full readiness and during tests when technically available.</isolation>
     <slot>Atomically reserve one script slot with fresh cancellation source. Expose idle, running or cancelling. Reject competitors immediately with EXEC_BUSY until actual completion even after timeout or disconnect. Game exit discards scripts.</slot>
     <transitions>When RWHR is available, verify idle before the call, running during execution and cancelling after a cancellation request on a script with a controlled completion delay. In both latter states verify EXEC_BUSY. After actual completion verify idle while the stand is still busy. When there is no session and when the connection is lost during execution, the execState field is present and equals JSON null. After reconnection verify the current state.</transitions>
   </statements>
@@ -10,6 +10,7 @@
   <![CDATA[
 * `RwhRuntime.RuntimeServer.Start` -> `Session.Get` + `Session.Run` -> `Rwh.Protocol.Wire.Serve` -> `RuntimeServer.Handle`
 * `readiness` -> `GameSynchronizationContext.Dispatch` -> `Game.Initialized` + `Game.Adapted` + `Game.OrderedMods` + `Game.Headless` + `Game.Rendering`
+* `RuntimeServer.Handle` -> `GameSynchronizationContext.Dispatch` -> `Wire.Send`
 * `probe` -> `GameSynchronizationContext.Dispatch` + `ScriptExecutor.State`
 * `exec` -> `ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute`
 * `cancel` -> `ScriptExecutor.CancelOnLoss` -> `CancellationTokenSource.CancelAsync`

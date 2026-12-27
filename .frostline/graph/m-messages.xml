@@ -4,7 +4,7 @@
   <statements>
     <frame>Each object has integer v=1, numeric run, correlation string id and string type. Authenticate frames with the channel key. First hello includes version. Reply hello includes recipient version and a challenge echoed on subsequent messages.</frame>
     <game>readiness returns initialized, adapted, capabilities (headless and rendering) and orderedMods or null while unknown. probe returns responsive and execState. shutdown requests unsaved exit, host confirms. Data replies use done.</game>
-    <script>exec supplies entry, sources name to text, links from source and literal to target and timeoutSeconds. Respond EXEC_BUSY or accepted before compilation with remainingMs or null if unlimited. Ordered stdout and stderr frames carry text, then done or error with code, message and optional details.</script>
+    <script>exec supplies entry, sources name to text, links from source and literal to target and timeoutSeconds. Require string source bodies and resolve entry and both link endpoints within the packet. Respond EXEC_BUSY or accepted before compilation with remainingMs or null if unlimited. Ordered stdout and stderr frames carry text, then done or error with code, message and optional details.</script>
     <cancel>cancel targets active exec id, repeated or late cancel cannot affect other requests. Disconnection also requests cancellation.</cancel>
   </statements>
   <codemap>

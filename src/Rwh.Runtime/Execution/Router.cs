@@ -13,7 +13,21 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
     {
         const int MaxPendingChars = 16 * 1024 * 1024;
         const int ChunkChars = 64 * 1024;
-        readonly Channel<(string Type,string Text)> queue = Channel.CreateBounded<(string,string)>(
+        sealed class Batch(string type,string text)
+        {
+            public readonly string Type=type;
+            StringBuilder? combined;
+            public string Value=>combined?.ToString()??text;
+
+            public bool TryAppend(string next)
+            {
+                if ((combined?.Length ?? text.Length) + next.Length > ChunkChars) return false;
+                (combined ??= new StringBuilder(text)).Append(next);
+                return true;
+            }
+        }
+        Batch? tail;
+        readonly Channel<Batch> queue = Channel.CreateBounded<Batch>(
             new BoundedChannelOptions(8192) { SingleReader = true });
         readonly Task drain;
         readonly CancellationTokenSource execution;
@@ -32,7 +46,13 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
             lock (queue)
             {
                 if (closed || text.Length == 0) return;
-                if (Interlocked.Add(ref pending, text.Length) <= MaxPendingChars && queue.Writer.TryWrite((type,text))) return;
+                if (text.Length <= MaxPendingChars - pending)
+                {
+                    pending += text.Length;
+                    if (tail != null && tail.Type == type && tail.TryAppend(text)) return;
+                    tail = new Batch(type,text);
+                    if (queue.Writer.TryWrite(tail)) return;
+                }
                 overflow = closed = true;
                 queue.Writer.TryComplete();
                 _ = execution.CancelAsync();
@@ -43,16 +63,21 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
         {
             try
             {
-                await foreach (var (type,value) in queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                await foreach (var batch in queue.Reader.ReadAllAsync().ConfigureAwait(false))
                 {
+                    lock (queue)
+                    {
+                        if (tail == batch) tail = null;
+                    }
+                    string value = batch.Value;
                     for (int i = 0; i < value.Length;)
                     {
                         int count = Math.Min(ChunkChars,value.Length-i);
                         if (i+count < value.Length && char.IsHighSurrogate(value[i+count-1])) count--;
-                        await wire.Send(type,new { text=value.Substring(i,count) }).ConfigureAwait(false);
+                        await wire.Send(batch.Type,new { text=value.Substring(i,count) }).ConfigureAwait(false);
                         i += count;
                     }
-                    Interlocked.Add(ref pending,-value.Length);
+                    lock (queue) pending -= value.Length;
                 }
             }
             catch (Exception e) when (e is IOException or ObjectDisposedException)
@@ -63,7 +88,7 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
             }
         }
 
-        public async Task CloseAsync()
+        public async Task<bool> CloseAsync()
         {
             lock (queue)
             {
@@ -71,7 +96,7 @@ internal sealed class Router(TextWriter original,string channel) : TextWriter
                 queue.Writer.TryComplete();
             }
             await drain.ConfigureAwait(false);
-            if (overflow) throw new IOException("Script output exceeded the pending output limit.");
+            return !overflow;
         }
     }
 

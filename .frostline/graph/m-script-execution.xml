@@ -15,6 +15,6 @@
 * `ScriptExecutor.ExecuteAsync` -> `RwhRuntime.Scripting.Compiler.Execute` -> `GameSynchronizationContext.Dispatch`
 * `RuntimeException` => `RuntimeException.Code`
 * `CancellationTokenSource.IsCancellationRequested` == `true` => `EXEC_TIMEOUT`
-* `ScriptExecutor.ExecuteAsync` -> `Game.ReleaseInput` -> `GameScheduler.ClearWaits` -> `Router.Sink.Close` -> `Interlocked.Exchange`]]>
+* `ScriptExecutor.ExecuteAsync` -> `Game.ReleaseInput` -> `GameScheduler.ClearWaits` -> `Router.Sink.CloseAsync` -> `Interlocked.Exchange`]]>
   </codemap>
 </m-script-execution>

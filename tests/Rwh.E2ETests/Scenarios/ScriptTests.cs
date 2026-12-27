@@ -17,11 +17,16 @@ public static class ScriptTests
     // requires: cli sandbox game
     // serial: real game timing windows
     // timeout: 300
-    // verifies: m-runtime-server.slot, m-script-output.delivery, m-compilation.imports, m-compilation.import-check, m-script-sources.paths
+    // verifies: m-runtime-server.isolation, m-runtime-server.slot, m-script-output.delivery, m-compilation.imports, m-compilation.import-check, m-script-sources.paths
     public static async Task GameExecBasic()
     {
         await Game.Mount();
         await Game.Run();
+        var burst = await Cli.Call("exec", """
+            if (System.Environment.GetEnvironmentVariable("RWH_TOKEN") != null) throw new Exception("Game token still present");
+            for (int i=0; i<20000; i++) Console.Write('x');
+            """);
+        Cli.Equal(new string('x',20000), (string?)burst["stdout"], "short writes are delivered without overflow");
         var hello = await Cli.Call("exec", "Console.WriteLine(\"42\");");
         Cli.Equal("42" + Stand.Nl, (string?)hello["stdout"], "explicit stdout");
         Cli.Equal("", (string?)hello["stderr"], "stderr is present and empty");

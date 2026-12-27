@@ -8,6 +8,8 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
 {
     internal static void Start(string modRoot)
     {
+        string token=Session.Get("TOKEN");
+        Environment.SetEnvironmentVariable("RWH_TOKEN",null);
         var executor = new ScriptExecutor(CompilerLoader.Load(modRoot), GameScheduler.Thread);
         var server = new RuntimeServer(executor, GameScheduler.Thread);
         Console.SetOut(new Router(Console.Out,"stdout"));
@@ -17,7 +19,7 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
             try
             {
                 Session.Log($"Starting {Wire.Version}");
-                await Wire.Serve(Session.Get("CHANNEL"),Session.Run,Session.Get("TOKEN"),server.Handle,Session.Log,default);
+                await Wire.Serve(Session.Get("CHANNEL"),Session.Run,token,server.Handle,Session.Log,default);
             }
             catch(Exception e) { Session.Log(e.ToString()); }
         });
@@ -37,8 +39,17 @@ internal sealed class RuntimeServer(ScriptExecutor scripts, GameSynchronizationC
                 await Task.WhenAny(ping,Task.Delay(500));
                 await wire.Send("done",new {responsive=ping.IsCompletedSuccessfully,execState=scripts.State}); return;
             case "readiness":
-                await thread.Dispatch(()=>wire.Send("done",new { Game.Initialized,Game.Adapted,Game.OrderedMods,
-                    capabilities=new {Game.Headless,Game.Rendering} }));
+                object? snapshot=null;
+                await thread.Dispatch(()=>
+                {
+                    snapshot=new { Game.Initialized,Game.Adapted,Game.OrderedMods,
+                        capabilities=new {Game.Headless,Game.Rendering} };
+                    return Task.CompletedTask;
+                }).ConfigureAwait(false);
+                await wire.Send("done",snapshot);
+                return;
+            default:
+                await wire.Send("error",new {code="IPC_ERROR",message="Unexpected game request."});
                 return;
         }
     }
