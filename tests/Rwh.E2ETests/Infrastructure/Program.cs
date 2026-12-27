@@ -453,6 +453,15 @@ public static class Program
                 json["blocked"]?.GetValue<string>(), sw.ElapsedMilliseconds, lines.ToArray(), json["commandMs"] as JsonObject);
         // No result line: the scenario crashed or hung. Report the raw output honestly.
         if (err.Length > 0) lines.Add("stderr: " + err.TrimEnd());
+        string? fallback = Path.Combine(dir, "E2E-Result.txt");
+        if (json == null && File.Exists(fallback))
+        {
+            string line = File.ReadAllLines(fallback).LastOrDefault(l => l.StartsWith("E2E-Result ", StringComparison.Ordinal)) ?? "";
+            if (JsonNode.Parse(line["E2E-Result ".Length..])?.AsObject() is JsonObject recovered)
+                return new TestResult(scenario.Name, scenario.Stand, (string)recovered["status"]!, recovered["checks"]?.GetValue<int>() ?? 0,
+                    recovered["failures"]?.AsArray().Select(f => (string?)f ?? "").ToArray() ?? [], recovered["error"]?.GetValue<string>(),
+                    recovered["blocked"]?.GetValue<string>(), sw.ElapsedMilliseconds, lines.ToArray(), recovered["commandMs"] as JsonObject);
+        }
         return new TestResult(scenario.Name, scenario.Stand, status == "timeout" ? "timeout" : "failed", 0, [],
             status == "timeout" ? $"scenario exceeded {scenario.TimeoutMs} ms and was killed (exit {process.ExitCode})" : $"scenario process exited with {process.ExitCode} without E2E-Result",
             null, sw.ElapsedMilliseconds, lines.ToArray());
@@ -545,6 +554,10 @@ public static class Program
         Console.Out.Flush();
         await Console.Out.WriteLineAsync("E2E-Result " + result.ToJsonString());
         await Console.Out.FlushAsync();
+        // A supervisor left running for a shared session holds this process's standard
+        // output pipe past its exit, so the parent's bounded read can come back empty.
+        // Mirror the result line into the scenario directory for the parent to fall back to.
+        File.WriteAllText(Path.Combine(dir, "E2E-Result.txt"), "E2E-Result " + result.ToJsonString());
         return 0;
     }
 }

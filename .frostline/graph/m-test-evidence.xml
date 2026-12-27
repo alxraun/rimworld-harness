@@ -7,7 +7,7 @@
   <codemap>
   <![CDATA[
 * `Cli.Check` -> `CheckException` | `Cli.Failures`
-* `Program.Child` -> `E2E-Result` -> `Program.RunChild` -> `TestResult`
+* `Program.Child` -> `E2E-Result` on stdout mirrored to `E2E-Result.txt` -> `Program.RunChild` -> `TestResult`
 * `Cli.CommandTimings` -> `commandMs`
 * `TestResult.ToJson` -> `scenario.json` + `results.json`
 * `Program.Summary` -> `summary.md`
