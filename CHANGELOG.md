@@ -5,6 +5,20 @@ Notable changes to RimWorldHarness. The format follows
 [Semantic Versioning](https://semver.org/). `scripts/release.py` publishes the
 section of the released version as the GitHub release notes.
 
+## [0.2.2] - 2026-12-28
+
+### Changed
+
+- The Skill and `rwh --help cli` now advise sandboxed agents to request permission
+  to run `rwh run` outside their sandbox in all modes, including `-NoWindow` and
+  `-Headless`. Agents can use `rwh exec`, `rwh status` and `rwh stop` inside the sandbox.
+
+### Fixed
+
+- `rwh init` and `rwh reset` now set an initial window size of 1280×720 in
+  `Prefs.xml` so RimWorld starts in windowed mode instead of falling back to
+  fullscreen. Regression tests check both commands for windowed mode and explicit dimensions.
+
 ## [0.2.1] - 2026-12-27
 
 ### Added
