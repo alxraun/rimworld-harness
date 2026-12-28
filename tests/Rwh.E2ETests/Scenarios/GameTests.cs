@@ -551,7 +551,10 @@ public static class GameTests
         Cli.Check(!manifest.Contains("/bin/sh") && !manifest.Contains("cmd.exe") && !manifest.Contains(":\\") && !Path.IsPathFullyQualified(rel), "the shared manifest carries no OS-specific paths or shells", rel, manifest);
         // Game path is local: the stand was initialised from the host's installation; the source is recorded per machine.
         var init = await Cli.Call("init");
-        string installed = File.ReadLines(Path.Combine(Cli.GamePath!, "Version.txt")).First().Split(' ')[0];
+        // Version.txt sits at the installation root, inside the .app bundle on macOS.
+        string sourceVersion = File.Exists(Path.Combine(Cli.GamePath!, "RimWorld.app", "Version.txt"))
+            ? Path.Combine(Cli.GamePath!, "RimWorld.app", "Version.txt") : Path.Combine(Cli.GamePath!, "Version.txt");
+        string installed = File.ReadLines(sourceVersion).First().Split(' ')[0];
         Cli.Check((string?)init["source"] == "local" && (string?)init["version"] == installed, "init on this machine keeps the locally selected game source and its version", "local " + installed, init);
         var run = await Game.Run("default");
         long n = Game.Number(run);

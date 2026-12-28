@@ -54,7 +54,13 @@ public static class External
         !Directory.Exists(At(".rwh/state/mod-backup")) && !File.Exists(At(".rwh/state/mod-publish.json")) &&
         !Directory.Exists(At(".rwh/game/Incoming")) && !Directory.Exists(At(".rwh/game/Previous")),
         "temporary stage, backup and journal directories are removed");
-    static string GameVersion() => Regex.Match(Text(".rwh/game/RimWorld/Version.txt"), @"\d+\.\d+(?:\.\d+)*").Value;
+    // Version.txt sits at the installation root, inside the .app bundle on macOS.
+    public static string InstallVersionPath()
+    {
+        string bundle = Path.Combine(".rwh/game/RimWorld", "RimWorld.app", "Version.txt");
+        return File.Exists(At(bundle)) ? bundle : ".rwh/game/RimWorld/Version.txt";
+    }
+    static string GameVersion() => Regex.Match(Text(InstallVersionPath()), @"\d+\.\d+(?:\.\d+)*").Value;
 
     // Nothing derived from the Steam secret may reach stand files or CLI output.
     static void NoSecret(params string?[] values)
