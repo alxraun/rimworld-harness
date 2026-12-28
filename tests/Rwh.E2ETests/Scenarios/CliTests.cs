@@ -225,14 +225,23 @@ public static class CliTests
     }
 
     // -------------------------------------------------------------------------------- init: new project and repeat init
+    static void CheckWindowedPrefs()
+    {
+        var prefs = System.Xml.Linq.XElement.Parse(Stand.Text(".rwh/game/AppData/Config/Prefs.xml"));
+        Cli.Check((bool?)prefs.Element("fullscreen") == false &&
+            (int?)prefs.Element("screenWidth") > 0 && (int?)prefs.Element("screenHeight") > 0,
+            "windowed mode has explicit dimensions to prevent native fullscreen fallback", prefs.ToString());
+    }
+
     // scenario: init/new-project
 // summary: init creates an empty profile even in a mod root, repeat init keeps user data
 // requires: cli sandbox
-// verifies: p-rwh.new-project, m-project.creation, m-project.repeat, m-skill.files, m-game-installation.copy
+// verifies: s-workspace.agent-prefs, p-rwh.new-project, m-project.creation, m-project.repeat, m-skill.files, m-game-installation.copy
     public static async Task InitNewProject()
     {
         string otherSkill = Stand.Write(".agents/skills/other/SKILL.md", "other skill\n");
         var initial = await Cli.InitStand();
+        CheckWindowedPrefs();
         Cli.Equal("local", (string?)initial["source"], "init reports the local source");
         Cli.Equal(Install.Version, (string?)initial["version"], "init reports the actual version");
         Cli.Equal(".rwh/game/RimWorld/", (string?)initial["game"], "init reports the game directory");
@@ -707,7 +716,7 @@ public static class CliTests
     // scenario: maintenance/confirm
 // summary: reset/clean confirmation, targets, busy stand STAND_BUSY, what is kept or removed
 // requires: cli sandbox
-// verifies: m-commands.noninteractive, s-workspace.maintenance, s-workspace.preservation
+// verifies: s-workspace.agent-prefs, m-commands.noninteractive, s-workspace.maintenance, s-workspace.preservation
     public static async Task MaintenanceConfirm()
     {
         await Cli.InitStand();
@@ -739,6 +748,7 @@ public static class CliTests
 
         // reset --yes recreates AppData and standard Mods, keeps everything else.
         var reset = await Cli.Call("reset", "--yes");
+        CheckWindowedPrefs();
         Cli.Equal(".rwh/game/AppData/,.rwh/game/RimWorld/Mods/", string.Join(",", reset["reset"]!.AsArray().Select(t => (string?)t)), "reset lists the recreated resources");
         Cli.Equal("[\"reset deletes saved games.\"]", reset["warnings"]!.ToJsonString(), "reset warns about saved games");
         Cli.Check(!Stand.Exists(".rwh/game/AppData/Temp/keep.txt") && !Stand.Exists(".rwh/game/AppData/Config/user.xml") && Directory.Exists(Stand.At(".rwh/game/AppData/Temp")), "reset removes AppData content and recreates Temp");

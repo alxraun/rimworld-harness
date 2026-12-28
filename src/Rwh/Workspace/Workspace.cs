@@ -33,7 +33,9 @@ static class Workspace
         string path = Path.Combine(dir, "Prefs.xml");
         var root = new XElement("PrefsData",
             new XElement("devMode", true), new XElement("runInBackground", true),
-            new XElement("fullscreen", false));
+            // Without both dimensions PrefsData.Apply falls back to native resolution.
+            new XElement("screenWidth", 1280), new XElement("screenHeight", 720),
+            new XElement("windowedSizeLogical", true), new XElement("fullscreen", false));
         string temp = path+".tmp";
         SafePath.Remove(temp);
         using (var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write)) root.Save(file);
