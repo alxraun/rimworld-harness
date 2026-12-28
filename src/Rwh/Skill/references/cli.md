@@ -30,6 +30,12 @@ stages          plain mode only: one stderr line per key stage (init copy, Run
 
 ## Run
 
+- Request permission to run `rwh run` outside the agent sandbox in every mode,
+  including `-NoWindow` and `-Headless`. Rendered modes also need access to the
+  display and GPU drivers (e.g. Vulkan).
+- Run `rwh exec`, `rwh status` and `rwh stop` inside the agent sandbox without
+  escalation. They communicate with the existing session through workspace files.
+
 ```sh
 rwh status --json                   # shared session, even with broken YAML
 rwh run                             # visible, profile default
